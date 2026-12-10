@@ -1,8 +1,4 @@
 import {
-    calculateFacingAngle
-} from "./rendering/player-appearance";
-
-import {
     drawPlayer
 } from "./rendering/player-renderer";
 
@@ -46,8 +42,19 @@ import {
 } from "./game/gameplay-map";
 
 import {
-    calculateCamera
+    calculateCamera,
+    screenToWorld
 } from "./rendering/camera";
+
+import {
+    createMouseTracker
+} from "./input/mouse-tracker";
+
+import {
+    calculateAimAngle,
+    encodeAimAngle,
+    decodeAimAngle
+} from "../src/input/aim";
 
 const canvas = document.getElementById(
     "c"
@@ -57,6 +64,12 @@ const hud = document.getElementById("hud")!;
 
 const view = canvas2d(canvas);
 const input = controls(canvas);
+
+const mouseTracker = createMouseTracker(canvas);
+
+// Latest local aiming direction, encoded
+// for transmission to the multiplayer room.
+let localAim = 0;
 
 const SCALE = GAME_CONFIG.world.physicsScale;
 
@@ -102,6 +115,8 @@ const game = await playInWorker({
                 my * 127
             ],
 
+            aim: localAim,
+
             buttons: {
                 boost: false
             }
@@ -110,8 +125,6 @@ const game = await playInWorker({
 });
 
 const player = game.player;
-
-const playerFacingAngles = new Map<string, number>();
 
 game.onFrame(({ state, self }) => {
     const ctx = view.begin("#161b22");
@@ -174,6 +187,33 @@ game.onFrame(({ state, self }) => {
         GAME_CONFIG.camera.defaultZoom
     );
 
+    // Retrieve the current cursor position
+    // in canvas screen coordinates.
+    const mousePosition = mouseTracker.getPosition(
+        view.width,
+        view.height
+    );
+
+    if (mousePosition) {
+        // Convert the mouse position into
+        // Fortress world coordinates.
+        const mouseWorldPosition = screenToWorld(
+            mousePosition,
+            camera
+        );
+
+        // Calculate the direction from the
+        // player toward the mouse cursor.
+        const aimAngle = calculateAimAngle(
+            playerPosition,
+            mouseWorldPosition,
+            decodeAimAngle(localAim)
+        );
+
+        // Store the latest encoded direction.
+        localAim = encodeAimAngle(aimAngle);
+    }
+
     ctx.save();
 
     // Apply the camera transformation.
@@ -202,52 +242,41 @@ game.onFrame(({ state, self }) => {
     }
 
     
-// Associate physics bodies with player states.
-const playerEntries = Object.entries(
-    renderState.players
-) as [string, PlayerState][];
 
-const playersByBody = new Map<
-    number,
-    {
-        id: string;
-        state: PlayerState;
+    // Associate physics bodies with player states.
+    const playerEntries = Object.entries(
+        renderState.players
+    ) as [string, PlayerState][];
+
+    const playersByBody = new Map<
+        number,
+        {
+            id: string;
+            state: PlayerState;
+        }
+    >();
+
+    for (const [id, state] of playerEntries) {
+        playersByBody.set(state.body, {
+            id,
+            state
+        });
     }
->();
 
-for (const [id, state] of playerEntries) {
-    playersByBody.set(state.body, {
-        id,
-        state
-    });
-}
+    // Draw characters in vertical world order.
+    const orderedBodies = [
+        ...renderState.bodies
+    ] as {
+        id: number;
+        x: number;
+        y: number;
+    }[];
 
-// Remove disconnected players from the
-// orientation cache.
-const activePlayerIds = new Set(
-    playerEntries.map(([id]) => id)
-);
+    orderedBodies.sort(
+        (a, b) => a.y - b.y || a.id - b.id
+    );
 
-for (const id of playerFacingAngles.keys()) {
-    if (!activePlayerIds.has(id)) {
-        playerFacingAngles.delete(id);
-    }
-}
-
-// Sort characters by their vertical positions.
-const orderedBodies = [
-    ...renderState.bodies
-] as {
-    id: number;
-    x: number;
-    y: number;
-}[];
-
-orderedBodies.sort(
-    (a, b) => a.y - b.y || a.id - b.id
-);
-
-    // Render the human sprites.
+    // Render synchronized player characters.
     for (const body of orderedBodies) {
         const entry = playersByBody.get(body.id);
 
@@ -260,17 +289,15 @@ orderedBodies.sort(
             state: playerState
         } = entry;
 
-        const previousAngle =
-            playerFacingAngles.get(id) ?? 0;
-
-        const angle = calculateFacingAngle(
-            playerState.move,
-            previousAngle
-        );
-
-        playerFacingAngles.set(id, angle);
-
         const isLocal = id === player;
+
+        // Local player: immediate mouse response.
+        // Remote players: synchronized aiming state.
+        const angle = decodeAimAngle(
+            isLocal
+                ? localAim
+                : playerState.aim
+        );
 
         drawPlayer(ctx, {
             x: body.x * SCALE,
@@ -290,6 +317,7 @@ orderedBodies.sort(
         });
     }
 
+
     ctx.restore();
 
     const localPlayer =
@@ -299,6 +327,10 @@ orderedBodies.sort(
         `(${Math.round(playerPosition.x)}, ` +
         `${Math.round(playerPosition.y)})`;
 
+    // Convert the encoded aiming direction to degrees.
+    const aimDegrees =
+        decodeAimAngle(localAim) * 180 / Math.PI;
+
     // Development HUD.
     hud.textContent =
         `Fortress | ` +
@@ -306,6 +338,7 @@ orderedBodies.sort(
         `Frame: ${game.frame} | ` +
         `Position: ${position} | ` +
         `Zoom: ${camera.zoom.toFixed(1)}x | ` +
+        `Aim: ${aimDegrees.toFixed(1)}° | ` +
         `Health: ${localPlayer?.health ?? 0} | ` +
         `Stamina: ${localPlayer?.stamina ?? 0}`;
 });

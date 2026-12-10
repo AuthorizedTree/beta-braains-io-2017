@@ -66,7 +66,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "1",
+    version: "2",
 
     tickRate: TICK_RATE,
 
@@ -75,6 +75,9 @@ export default defineSim({
     // Preserve the template's existing input format.
     input: {
         move: ["i8", "i8"],
+
+        aim: "u16",
+
         buttons: {
             flags: ["boost"]
         }
@@ -263,11 +266,16 @@ export default defineSim({
             return;
         }
 
+        // Keyboard-controlled movement.
         player.move = decodeMovement(
             input.move[0],
             input.move[1]
         );
+
+        // Independent mouse-controlled orientation.
+        player.aim = input.aim;
     },
+
 
     /**
      * Advance the deterministic simulation.
@@ -336,7 +344,8 @@ export default defineSim({
             Math.round(position.x * 100),
             Math.round(position.y * 100),
             Math.round(velocity.x * 100),
-            Math.round(velocity.y * 100)
+            Math.round(velocity.y * 100),
+            player.aim
         ].join(",");
     },
 

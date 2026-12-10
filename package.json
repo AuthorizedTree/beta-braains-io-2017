@@ -14,7 +14,7 @@
     "prepare:maps": "node scripts/prepare-runtime-maps.mjs",
     "validate:fortress": "node scripts/validate-fortress-layout.mjs",
     "test:world": "node --test tests/world/*.test.mjs",
-    "test:unit": "node --test tests/maps/*.test.mjs tests/world/*.test.mjs tests/game/*.test.mjs tests/players/*.test.mjs tests/rendering/*.test.mjs",
+    "test:unit": "node --test tests/maps/*.test.mjs tests/world/*.test.mjs tests/game/*.test.mjs tests/players/*.test.mjs tests/rendering/*.test.mjs tests/input/*.test.mjs",
     "test:game": "node --test tests/game/*.test.mjs",
     "test:players": "node --test tests/players/*.test.mjs",
     "test:rendering": "node --test tests/rendering/*.test.mjs",
@@ -23,7 +23,8 @@
     "prepare:game": "npm run convert:maps && npm run prepare:maps && npm run generate:collisions && npm run validate:fortress",
     "typecheck": "tsc --noEmit",
     "test:simulation": "moddio test",
-    "verify": "npm run prepare:game && npm run test:unit && npm run typecheck && npm run test:simulation"
+    "verify": "npm run prepare:game && npm run test:unit && npm run typecheck && npm run test:simulation",
+    "test:input": "node --test tests/input/*.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

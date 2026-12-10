@@ -6,6 +6,9 @@ export interface PlayerState {
 
     move: [number, number];
 
+    // Encoded unsigned 16-bit aiming direction.
+    aim: number;
+
     health: number;
     stamina: number;
 
@@ -25,6 +28,7 @@ export function createPlayerState(
         spawnSlot,
 
         move: [0, 0],
+        aim: 0,
 
         health,
         stamina,
