@@ -1,3 +1,6 @@
+import {
+    drawFortressOverlay
+} from "./world-overlay";
 
 import {
     loadMapManifest,
@@ -74,6 +77,14 @@ export async function startMapPreview(): Promise<void> {
         try {
             const map = await loadMap(definition);
             const canvas = createMapCanvas(map);
+
+            if (definition.id === "fortress-v1") {
+                const context = canvas.getContext("2d");
+
+                if (context) {
+                    drawFortressOverlay(context);
+                }
+            }
 
             Object.assign(canvas.style, {
                 position: "static",

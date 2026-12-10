@@ -4,40 +4,75 @@
 
 Original map files must never be modified.
 
-All repairs and compatibility conversions will be performed on separate copies under `maps/processed/`.
+All repairs and compatibility conversions are performed on separate copies under `maps/processed/`.
 
-## Restoration Priority
+Browser-accessible runtime map assets are generated under `assets/maps/`.
 
-| Priority | Map | Reason |
-|---:|---|---|
-| 1 | Two Houses (Old) | Valid map and available tilesheet |
-| 2 | Lab Escape | Valid map and available tilesheet |
-| 3 | Fortress V1 | Older map with available supplemental assets |
-| 4 | Christmas Town | Recoverable tile layer inconsistencies |
-| 5 | Halloween | Requires investigation of missing debris graphics |
-| 6 | Fortress V2 | Original tilesheet is missing |
+## Map Status
+
+| Map | Role | Status |
+|---|---|---|
+| Fortress V1 | Lobby | Converted and visually inspected; provisional tilesheet |
+| Two Houses (Old) | Destination | Converted |
+| Lab Escape | Destination | Converted |
+| Christmas Town | Destination | Repaired and converted |
+| Halloween | Destination | 17 unresolved debris objects |
+| Fortress V2 | Archive | Missing original tilesheet |
 
 ## Restoration Requirements
 
-- [ ] Preserve original JSON files
-- [ ] Define a unified TypeScript map model
-- [ ] Support multiple tilesets
-- [ ] Support nonuniform tileset tile dimensions
-- [ ] Preserve tile transformation flags
-- [ ] Resolve local tilesheet paths
-- [ ] Convert original map files
-- [ ] Repair Christmas Town layer lengths
-- [ ] Investigate Halloween debris tile IDs
-- [ ] Verify Fortress V1 tilesheet compatibility
-- [ ] Implement map registry
-- [ ] Implement tilemap rendering
-- [ ] Implement map boundaries
+- [x] Preserve original JSON files
+- [x] Define TypeScript map interfaces
+- [x] Support multiple tilesets
+- [x] Support nonuniform tileset tile dimensions
+- [x] Preserve tile transformation flags
+- [x] Resolve local tilesheet paths
+- [x] Convert supported original map files
+- [x] Repair Christmas Town layer lengths
+- [x] Investigate Halloween debris tile IDs
+- [x] Perform preliminary Fortress V1 visual inspection
+- [x] Implement map registry
+- [x] Implement runtime map loading
+- [x] Implement initial tilemap rendering
+- [ ] Verify all destination maps against historical references
+- [ ] Fully resolve Halloween debris graphics
+- [ ] Recover Fortress V2 tilesheet
+- [ ] Implement physical map boundaries
 - [ ] Implement wall collisions
 - [ ] Implement dynamic debris objects
-- [ ] Verify multiplayer compatibility
+- [ ] Verify multiplayer map integration
 
-## Initial Playable Map
+## Fortress World Metadata
 
-Two Houses (Old) will serve as the first map used for gameplay development.
+Fortress V1 is the primary multiplayer lobby.
 
-Other maps will be integrated after the map loading and rendering foundation has been established.
+World dimensions: 3200 × 3200 pixels.
+
+Tile dimensions: 64 × 64 pixels.
+
+Initial development spawn positions:
+
+- (1568, 1952)
+- (1632, 1952)
+- (1568, 2016)
+- (1632, 2016)
+
+The provisional truck stopping position is (689, 2207), based on the annotated browser map preview.
+
+The initial truck interaction radius is 96 world pixels.
+
+Spawn positions and interaction radius are development defaults rather than historically confirmed values.
+
+## Gameplay Architecture
+
+Players initially spawn in Fortress.
+
+A dynamic truck transportation system provides access to scheduled gameplay destinations.
+
+Players select departures through a matchmaking interface and join volunteer queues.
+
+Destination maps contain debris underneath which randomly generated weapons of assorted rarity may be discovered.
+
+## Next Development Phase
+
+Integrate the restored map foundation with the authoritative multiplayer simulation, including player spawning, map boundaries, camera movement and collision geometry.
