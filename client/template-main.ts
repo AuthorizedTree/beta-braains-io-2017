@@ -2,10 +2,8 @@
 /**
  * Beta Braains.io 2017
  *
- * Fortress multiplayer gameplay renderer.
- *
- * Renders the recovered historical map and
- * synchronized multiplayer player entities.
+ * Fortress multiplayer gameplay renderer
+ * with a player-following camera.
  */
 
 import {
@@ -28,6 +26,10 @@ import {
     drawGameplayMap
 } from "./game/gameplay-map";
 
+import {
+    calculateCamera
+} from "./rendering/camera";
+
 const canvas = document.getElementById(
     "c"
 ) as HTMLCanvasElement;
@@ -37,7 +39,6 @@ const hud = document.getElementById("hud")!;
 const view = canvas2d(canvas);
 const input = controls(canvas);
 
-// Shared simulation configuration.
 const SCALE = GAME_CONFIG.world.physicsScale;
 
 const WORLD_WIDTH = FORTRESS_LAYOUT.world.width;
@@ -45,14 +46,13 @@ const WORLD_HEIGHT = FORTRESS_LAYOUT.world.height;
 
 const PLAYER_RADIUS = GAME_CONFIG.player.radius;
 
-// Load the restored historical map.
+// Load Fortress before joining the room.
 hud.textContent = "Loading Fortress...";
 
 const gameplayMap = await loadGameplayMap(
     GAME_CONFIG.world.initialMapId
 );
 
-// Ensure the visual and physical worlds agree.
 if (
     gameplayMap.map.pixelWidth !== WORLD_WIDTH ||
     gameplayMap.map.pixelHeight !== WORLD_HEIGHT
@@ -64,7 +64,6 @@ if (
 
 hud.textContent = "Connecting to Fortress...";
 
-// Connect to the multiplayer simulation.
 const game = await playInWorker({
     input: () => {
         const [mx, my] = input.move();
@@ -84,15 +83,11 @@ const game = await playInWorker({
 
 const player = game.player;
 
-// Render synchronized gameplay frames.
 game.onFrame(({ state, self }) => {
     const ctx = view.begin("#161b22");
 
-    // Identify the local player's physics body.
     const mine = state?.players[player]?.body;
 
-    // Merge predicted local movement with
-    // confirmed multiplayer state.
     const renderState = mergeSelf(
         state,
         self,
@@ -104,7 +99,6 @@ game.onFrame(({ state, self }) => {
         return;
     }
 
-    // The current client only supports Fortress.
     if (
         renderState.mapId !==
         gameplayMap.map.definition.id
@@ -113,34 +107,67 @@ game.onFrame(({ state, self }) => {
         return;
     }
 
-    // Temporarily fit the entire map on screen.
-    const padding = 30;
-
-    const scale = Math.min(
-        Math.max(1, view.width - padding * 2) /
-            WORLD_WIDTH,
-
-        Math.max(1, view.height - padding * 2) /
-            WORLD_HEIGHT
+    // Retrieve the predicted local player.
+    const localBody = renderState.bodies.find(
+        (body: { id: number }) =>
+            body.id === mine
     );
 
-    const offsetX =
-        (view.width - WORLD_WIDTH * scale) / 2;
+    if (!localBody) {
+        hud.textContent = "Spawning...";
+        return;
+    }
 
-    const offsetY =
-        (view.height - WORLD_HEIGHT * scale) / 2;
+    if (view.width <= 0 || view.height <= 0) {
+        return;
+    }
+
+    const playerPosition = {
+        x: localBody.x * SCALE,
+        y: localBody.y * SCALE
+    };
+
+    // Follow the local player.
+    const camera = calculateCamera(
+        playerPosition,
+
+        {
+            width: view.width,
+            height: view.height
+        },
+
+        {
+            width: WORLD_WIDTH,
+            height: WORLD_HEIGHT
+        },
+
+        GAME_CONFIG.camera.defaultZoom
+    );
 
     ctx.save();
 
-    ctx.translate(offsetX, offsetY);
-    ctx.scale(scale, scale);
+    // Apply the camera transformation.
+    ctx.translate(
+        camera.offsetX,
+        camera.offsetY
+    );
+
+    ctx.scale(
+        camera.zoom,
+        camera.zoom
+    );
+
+    ctx.translate(
+        -camera.x,
+        -camera.y
+    );
 
     ctx.imageSmoothingEnabled = false;
 
-    // Render the cached Fortress map.
+    // Draw the cached Fortress map.
     drawGameplayMap(ctx, gameplayMap);
 
-    // Render synchronized multiplayer characters.
+    // Draw all synchronized players.
     for (const body of renderState.bodies) {
         const x = body.x * SCALE;
         const y = body.y * SCALE;
@@ -155,8 +182,6 @@ game.onFrame(({ state, self }) => {
             Math.PI * 2
         );
 
-        // Blue: local player.
-        // Green: other multiplayer characters.
         ctx.fillStyle =
             body.id === mine
                 ? "#38bdf8"
@@ -172,26 +197,20 @@ game.onFrame(({ state, self }) => {
 
     ctx.restore();
 
-    // Retrieve local player state.
     const localPlayer =
         renderState.players[player];
 
-    const localBody = renderState.bodies.find(
-        (body: { id: number }) =>
-            body.id === mine
-    );
+    const position =
+        `(${Math.round(playerPosition.x)}, ` +
+        `${Math.round(playerPosition.y)})`;
 
-    const position = localBody
-        ? `(${Math.round(localBody.x * SCALE)}, ` +
-          `${Math.round(localBody.y * SCALE)})`
-        : "Spawning...";
-
-    // Temporary development HUD.
+    // Development HUD.
     hud.textContent =
         `Fortress | ` +
         `Players: ${Object.keys(renderState.players).length} | ` +
         `Frame: ${game.frame} | ` +
         `Position: ${position} | ` +
+        `Zoom: ${camera.zoom.toFixed(1)}x | ` +
         `Health: ${localPlayer?.health ?? 0} | ` +
         `Stamina: ${localPlayer?.stamina ?? 0}`;
 });

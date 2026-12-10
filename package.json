@@ -14,9 +14,10 @@
     "prepare:maps": "node scripts/prepare-runtime-maps.mjs",
     "validate:fortress": "node scripts/validate-fortress-layout.mjs",
     "test:world": "node --test tests/world/*.test.mjs",
-    "test:unit": "node --test tests/maps/*.test.mjs tests/world/*.test.mjs tests/game/*.test.mjs tests/players/*.test.mjs",
+    "test:unit": "node --test tests/maps/*.test.mjs tests/world/*.test.mjs tests/game/*.test.mjs tests/players/*.test.mjs tests/rendering/*.test.mjs",
     "test:game": "node --test tests/game/*.test.mjs",
-    "test:players": "node --test tests/players/*.test.mjs"
+    "test:players": "node --test tests/players/*.test.mjs",
+    "test:rendering": "node --test tests/rendering/*.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
