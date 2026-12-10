@@ -23,7 +23,6 @@ import {
 
 import {
     canvas2d,
-    controls,
     mergeSelf,
     playInWorker
 } from "@moddio/client/browser";
@@ -51,6 +50,10 @@ import {
 } from "./input/mouse-tracker";
 
 import {
+    createKeyboardTracker
+} from "./input/keyboard";
+
+import {
     calculateAimAngle,
     encodeAimAngle,
     decodeAimAngle
@@ -66,14 +69,18 @@ const canvas = document.getElementById(
 
 const hud = document.getElementById("hud")!;
 
-const view = canvas2d(canvas);
-const input = controls(canvas);
 
+const view = canvas2d(canvas);
+
+// Independent keyboard movement tracker.
+const keyboard = createKeyboardTracker();
+
+// Independent mouse aiming tracker.
 const mouseTracker = createMouseTracker(canvas);
 
-// Latest local aiming direction, encoded
-// for transmission to the multiplayer room.
+// Latest encoded local aiming direction.
 let localAim = 0;
+
 
 const SCALE = GAME_CONFIG.world.physicsScale;
 
@@ -111,14 +118,17 @@ hud.textContent = "Connecting to Fortress...";
 
 const game = await playInWorker({
     input: () => {
-        const [mx, my] = input.move();
+        // Retrieve the current keyboard movement.
+        const [mx, my] = keyboard.move();
 
         return {
+            // Encode movement using signed bytes.
             move: [
                 mx * 127,
                 my * 127
             ],
 
+            // Independent mouse aiming.
             aim: localAim,
 
             buttons: {
@@ -393,6 +403,8 @@ game.onFrame(({ state, self }) => {
     // Convert the encoded aiming direction to degrees.
     const aimDegrees =
         decodeAimAngle(localAim) * 180 / Math.PI;
+    
+    const [moveX, moveY] = keyboard.move();
 
     // Development HUD.
     hud.textContent =
@@ -401,6 +413,7 @@ game.onFrame(({ state, self }) => {
         `Frame: ${game.frame} | ` +
         `Position: ${position} | ` +
         `Zoom: ${camera.zoom.toFixed(1)}x | ` +
+        `Move: [${moveX}, ${moveY}] | ` +
         `Aim: ${aimDegrees.toFixed(1)}° | ` +
         `Health: ${localPlayer?.health ?? 0} | ` +
         `Stamina: ${localPlayer?.stamina ?? 0}`;
