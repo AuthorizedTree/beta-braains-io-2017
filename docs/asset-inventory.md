@@ -4,21 +4,63 @@
 
 | Asset | Status |
 |---|---|
-| Two Houses JSON | Recovered |
-| Lab Escape JSON | Recovered |
-| Halloween JSON | Recovered; debris issues |
-| Fortress JSON | Recovered |
-| Christmas Town JSON | Recovered; layer length issues |
+| Two Houses JSON | Recovered; structurally valid |
+| Lab Escape JSON | Recovered; structurally valid |
+| Halloween JSON | Recovered; invalid debris tile IDs |
+| Fortress V1 JSON | Recovered; multiple tilesets |
+| Fortress V2 JSON | Recovered; structurally valid |
+| Christmas Town JSON | Recovered; excess tile entries |
 
 ## Tilesheets
 
 | Asset | Status |
 |---|---|
-| Two Houses | Download and verify |
-| Lab Escape | Download and verify |
-| Halloween | Download and verify |
-| Fortress | Missing source image |
-| Christmas Town | Download and verify |
+| Two Houses | Recovered and validated |
+| Lab Escape | Recovered and validated |
+| Halloween | Recovered and validated |
+| Christmas Town | Recovered and validated |
+| Fortress V1 primary tilesheet | Provisional replacement |
+| Fortress V1 1x8 | Downloaded |
+| Fortress V1 2x3 | Downloaded |
+| Fortress V1 3x4 | Downloaded |
+| Fortress V1 1x3 | Downloaded |
+| Fortress V2 primary tilesheet | Missing |
+
+## Shared Tilesheet Discovery
+
+The recovered Halloween and Christmas Town tilesheets are identical.
+
+Both tilesheets contain 1404 tiles arranged in 27 columns and 52 rows, with 64x64 pixel tiles.
+
+The same specifications are declared by the original Fortress V1 primary tileset.
+
+A copy of the shared tilesheet is being used provisionally for Fortress V1. Matching dimensions and tile counts do not establish historical visual compatibility.
+
+## Known Map Issues
+
+### Halloween
+
+17 debris objects reference tile IDs outside the declared tileset range.
+
+The original object definitions must be preserved while the corresponding graphics are investigated.
+
+### Christmas Town
+
+Four tile layers each contain 385 excess entries.
+
+All excess entries are zeros. The original map remains unmodified until the map conversion phase.
+
+### Fortress V1
+
+The primary tilesheet is a provisional replacement and requires visual verification.
+
+The four supplemental tilesets have been downloaded.
+
+### Fortress V2
+
+The original 2560x4928 tilesheet is missing.
+
+Its tile ID mapping differs from the other recovered maps.
 
 ## Player Sprites
 
@@ -63,4 +105,6 @@
 
 ## Asset Permissions
 
-The permissions for redistributing original third-party assets have not yet been established. Keep recovered assets local until their permitted uses are confirmed.
+Permissions for redistributing original third-party assets have not yet been established.
+
+Recovered assets must remain local until their permitted uses are confirmed.

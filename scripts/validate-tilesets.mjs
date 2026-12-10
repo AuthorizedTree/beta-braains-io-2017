@@ -2,11 +2,71 @@ import fs from "node:fs";
 import path from "node:path";
 
 const tilesets = [
-    { file: "two-houses.png", width: 1728, height: 1280 },
-    { file: "lab-escape.png", width: 1728, height: 1280 },
-    { file: "halloween.png", width: 1728, height: 3328 },
-    { file: "christmas-town.png", width: 1728, height: 3328 },
-    { file: "fortress.png", width: 2560, height: 4928 }
+    // Two Houses
+    {
+        file: "two-houses.png",
+        width: 1728,
+        height: 1280
+    },
+
+    // Lab Escape
+    {
+        file: "lab-escape.png",
+        width: 1728,
+        height: 1280
+    },
+
+    // Halloween
+    {
+        file: "halloween.png",
+        width: 1728,
+        height: 3328
+    },
+
+    // Christmas Town
+    {
+        file: "christmas-town.png",
+        width: 1728,
+        height: 3328
+    },
+
+    // Fortress V2
+    {
+        file: "fortress.png",
+        width: 2560,
+        height: 4928
+    },
+
+    // Fortress V1 primary tilesheet
+    // Provisional replacement using the shared tilesheet
+    {
+        file: "fortress-v1/tilesheet.png",
+        width: 1728,
+        height: 3328,
+        provisional: true
+    },
+
+    // Fortress V1 supplemental tilesets
+    {
+        file: "fortress-v1/1x8.png",
+        width: 512,
+        height: 64
+    },
+    {
+        file: "fortress-v1/2x3.png",
+        width: 512,
+        height: 192
+    },
+    {
+        file: "fortress-v1/3x4.png",
+        width: 384,
+        height: 256
+    },
+    {
+        file: "fortress-v1/1x3.png",
+        width: 192,
+        height: 1024
+    }
 ];
 
 const directory = path.resolve("assets/tilesets");
@@ -54,8 +114,12 @@ for (const tileset of tilesets) {
         continue;
     }
 
+    const status = tileset.provisional
+        ? "PROVISIONAL"
+        : "PASS";
+
     console.log(
-        `[PASS] ${tileset.file}: ${width}x${height}`
+        `[${status}] ${tileset.file}: ${width}x${height}`
     );
 }
 

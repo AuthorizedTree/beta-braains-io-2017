@@ -7,6 +7,7 @@ const expectedFiles = [
     "Two_Houses_Old_map.json",
     "Lab_Escape_map.json",
     "Halloween_map.json",
+    "Fortress_mapver1.json",
     "Fortess_mapver2.json",
     "Christmas_Town_map.json"
 ];
@@ -14,7 +15,7 @@ const expectedFiles = [
 let passed = 0;
 let failed = 0;
 
-function validateMap(map) {
+function validateMap(map, filename) {
     const errors = [];
 
     if (map.orientation !== "orthogonal") {
@@ -47,10 +48,14 @@ function validateMap(map) {
 
     const requiredLayers = [
         "floor",
-        "floor2",
         "walls",
         "trees"
     ];
+
+    // Fortress V1 does not contain a secondary floor layer.
+    if (filename !== "Fortress_mapver1.json") {
+        requiredLayers.push("floor2");
+    }
 
     for (const name of requiredLayers) {
         if (!map.layers.some(layer => layer.name === name)) {
@@ -164,7 +169,7 @@ for (const filename of expectedFiles) {
         console.log(`  Layers: ${map.layers.length}`);
         console.log(`  Tilesets: ${map.tilesets.length}`);
 
-        const errors = validateMap(map);
+        const errors = validateMap(map, filename);
 
         if (errors.length === 0) {
             console.log("  [PASS] Map structure is valid.");
