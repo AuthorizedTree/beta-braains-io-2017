@@ -1,9 +1,11 @@
 
 /**
- * Temporary Fortress multiplayer debug renderer.
+ * Beta Braains.io 2017
  *
- * Displays synchronized player positions before
- * integration of the restored tilemap.
+ * Fortress multiplayer gameplay renderer.
+ *
+ * Renders the recovered historical map and
+ * synchronized multiplayer player entities.
  */
 
 import {
@@ -21,6 +23,11 @@ import {
     FORTRESS_LAYOUT
 } from "../src/world/fortress-layout";
 
+import {
+    loadGameplayMap,
+    drawGameplayMap
+} from "./game/gameplay-map";
+
 const canvas = document.getElementById(
     "c"
 ) as HTMLCanvasElement;
@@ -30,6 +37,7 @@ const hud = document.getElementById("hud")!;
 const view = canvas2d(canvas);
 const input = controls(canvas);
 
+// Shared simulation configuration.
 const SCALE = GAME_CONFIG.world.physicsScale;
 
 const WORLD_WIDTH = FORTRESS_LAYOUT.world.width;
@@ -37,6 +45,26 @@ const WORLD_HEIGHT = FORTRESS_LAYOUT.world.height;
 
 const PLAYER_RADIUS = GAME_CONFIG.player.radius;
 
+// Load the restored historical map.
+hud.textContent = "Loading Fortress...";
+
+const gameplayMap = await loadGameplayMap(
+    GAME_CONFIG.world.initialMapId
+);
+
+// Ensure the visual and physical worlds agree.
+if (
+    gameplayMap.map.pixelWidth !== WORLD_WIDTH ||
+    gameplayMap.map.pixelHeight !== WORLD_HEIGHT
+) {
+    throw new Error(
+        "Gameplay map dimensions do not match simulation"
+    );
+}
+
+hud.textContent = "Connecting to Fortress...";
+
+// Connect to the multiplayer simulation.
 const game = await playInWorker({
     input: () => {
         const [mx, my] = input.move();
@@ -56,11 +84,15 @@ const game = await playInWorker({
 
 const player = game.player;
 
+// Render synchronized gameplay frames.
 game.onFrame(({ state, self }) => {
     const ctx = view.begin("#161b22");
 
+    // Identify the local player's physics body.
     const mine = state?.players[player]?.body;
 
+    // Merge predicted local movement with
+    // confirmed multiplayer state.
     const renderState = mergeSelf(
         state,
         self,
@@ -72,6 +104,16 @@ game.onFrame(({ state, self }) => {
         return;
     }
 
+    // The current client only supports Fortress.
+    if (
+        renderState.mapId !==
+        gameplayMap.map.definition.id
+    ) {
+        hud.textContent = "Unexpected gameplay map";
+        return;
+    }
+
+    // Temporarily fit the entire map on screen.
     const padding = 30;
 
     const scale = Math.min(
@@ -93,64 +135,12 @@ game.onFrame(({ state, self }) => {
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
 
-    // Temporary world background.
-    ctx.fillStyle = "#294436";
+    ctx.imageSmoothingEnabled = false;
 
-    ctx.fillRect(
-        0,
-        0,
-        WORLD_WIDTH,
-        WORLD_HEIGHT
-    );
+    // Render the cached Fortress map.
+    drawGameplayMap(ctx, gameplayMap);
 
-    // World boundaries.
-    ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 8;
-
-    ctx.strokeRect(
-        0,
-        0,
-        WORLD_WIDTH,
-        WORLD_HEIGHT
-    );
-
-    // Original Fortress spawn markers.
-    for (const point of FORTRESS_LAYOUT.playerSpawns) {
-        ctx.beginPath();
-
-        ctx.arc(
-            point.x,
-            point.y,
-            8,
-            0,
-            Math.PI * 2
-        );
-
-        ctx.fillStyle = "#64748b";
-        ctx.fill();
-    }
-
-    // Future truck transportation area.
-    const {
-        truckStop,
-        interactionRadius
-    } = FORTRESS_LAYOUT.transportation;
-
-    ctx.beginPath();
-
-    ctx.arc(
-        truckStop.x,
-        truckStop.y,
-        interactionRadius,
-        0,
-        Math.PI * 2
-    );
-
-    ctx.strokeStyle = "#f97316";
-    ctx.lineWidth = 6;
-    ctx.stroke();
-
-    // Synchronized multiplayer characters.
+    // Render synchronized multiplayer characters.
     for (const body of renderState.bodies) {
         const x = body.x * SCALE;
         const y = body.y * SCALE;
@@ -165,6 +155,8 @@ game.onFrame(({ state, self }) => {
             Math.PI * 2
         );
 
+        // Blue: local player.
+        // Green: other multiplayer characters.
         ctx.fillStyle =
             body.id === mine
                 ? "#38bdf8"
@@ -174,11 +166,13 @@ game.onFrame(({ state, self }) => {
 
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 3;
+
         ctx.stroke();
     }
 
     ctx.restore();
 
+    // Retrieve local player state.
     const localPlayer =
         renderState.players[player];
 
@@ -192,6 +186,7 @@ game.onFrame(({ state, self }) => {
           `${Math.round(localBody.y * SCALE)})`
         : "Spawning...";
 
+    // Temporary development HUD.
     hud.textContent =
         `Fortress | ` +
         `Players: ${Object.keys(renderState.players).length} | ` +
