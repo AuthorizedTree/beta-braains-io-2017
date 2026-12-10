@@ -69,3 +69,53 @@ Original map validation and tileset validation may therefore report known failur
 ## Version Control
 
 Recovered third-party assets and generated runtime files remain excluded from Git until redistribution permissions are established.
+
+## Combined Development Commands
+
+### Prepare the game
+
+`npm run prepare:game`
+
+Converts recovered maps, prepares runtime map assets, generates Fortress collision geometry and validates player spawn locations.
+
+### Start local development
+
+`npm run dev`
+
+Prepares the game and starts the Modd.io development server.
+
+### TypeScript verification
+
+`npm run typecheck`
+
+Checks TypeScript compilation without generating output files.
+
+### Multiplayer simulation testing
+
+`npm run test:simulation`
+
+Executes the Modd.io deterministic multiplayer simulation tests.
+
+### Browser testing
+
+`npm run test:browser`
+
+Launches automated multiplayer browser clients through Playwright and executes the Fortress movement scenario.
+
+Install the required browser testing dependencies using:
+
+`npm install`
+
+`npx playwright-core install chromium-headless-shell`
+
+### Complete verification
+
+`npm run verify`
+
+Executes map preparation, collision generation, Fortress validation, unit tests, TypeScript compilation and multiplayer simulation tests.
+
+## Local Asset Requirements
+
+Recovered historical maps, tilesheets, sprites and generated collision data may be excluded from Git.
+
+A fresh repository checkout requires the appropriate local historical assets before the game preparation and development commands can succeed.

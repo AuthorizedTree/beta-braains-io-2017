@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "moddio dev .",
+    "dev": "npm run prepare:game && moddio dev",
     "test": "moddio test .",
     "publish": "moddio publish .",
     "validate:maps": "node scripts/validate-maps.mjs",
@@ -19,7 +19,11 @@
     "test:players": "node --test tests/players/*.test.mjs",
     "test:rendering": "node --test tests/rendering/*.test.mjs",
     "generate:collisions": "node scripts/generate-fortress-collisions.mjs",
-    "test:browser": "moddio play --players 2 --seconds 6 --shots 1,3,5 --script tests/scenarios/fortress-movement.json"
+    "test:browser": "moddio play --players 2 --seconds 6 --shots 1,3,5 --script tests/scenarios/fortress-movement.json",
+    "prepare:game": "npm run convert:maps && npm run prepare:maps && npm run generate:collisions && npm run validate:fortress",
+    "typecheck": "tsc --noEmit",
+    "test:simulation": "moddio test",
+    "verify": "npm run prepare:game && npm run test:unit && npm run typecheck && npm run test:simulation"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

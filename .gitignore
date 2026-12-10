@@ -1,22 +1,29 @@
+# Dependencies
 node_modules/
+
+# Build output
 dist/
 build/
 .moddio/
 
+# Environment variables
 .env
 .env.*
 !.env.example
 
-*.log
+# Generated collision data
+/src/world/generated/
 
-.DS_Store
-Thumbs.db
-
-# Recovered third-party game assets
+# Recovered historical assets
+/assets/maps/
+/assets/tilesets/
+/assets/sprites/
 /maps/original/
 /maps/processed/
-/assets/
-/references/
 
-# Generated collision data derived from recovered maps
-/src/world/generated/
+# Logs
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
