@@ -1,0 +1,36 @@
+[
+    [
+        { "wait": 1000 },
+        { "shot": "initial-spawn" },
+
+        { "down": "w" },
+        { "wait": 500 },
+        { "up": "w" },
+
+        { "down": "a" },
+        { "wait": 500 },
+        { "up": "a" },
+
+        { "shot": "after-movement" },
+
+        { "wait": 1000 },
+        { "shot": "stationary" }
+    ],
+    [
+        { "wait": 1000 },
+        { "shot": "initial-spawn" },
+
+        { "down": "s" },
+        { "wait": 500 },
+        { "up": "s" },
+
+        { "down": "d" },
+        { "wait": 500 },
+        { "up": "d" },
+
+        { "shot": "after-movement" },
+
+        { "wait": 1000 },
+        { "shot": "stationary" }
+    ]
+]

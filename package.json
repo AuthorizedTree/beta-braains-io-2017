@@ -18,11 +18,13 @@
     "test:game": "node --test tests/game/*.test.mjs",
     "test:players": "node --test tests/players/*.test.mjs",
     "test:rendering": "node --test tests/rendering/*.test.mjs",
-    "generate:collisions": "node scripts/generate-fortress-collisions.mjs"
+    "generate:collisions": "node scripts/generate-fortress-collisions.mjs",
+    "test:browser": "moddio play --players 2 --seconds 6 --shots 1,3,5 --script tests/scenarios/fortress-movement.json"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "moddio": "^0.13.4",
+    "playwright-core": "^1.66.0",
     "typescript": "^5.7.2"
   }
 }

@@ -85,6 +85,7 @@ A separate on-screen countdown displays the message "Quest begins in 9".
 - Separate gameplay session state
 
 Exact countdown durations, departure requirements, cancellation rules and server-region behavior require further historical verification.
+
 ## Fortress Truck Transportation Area
 
 The transportation area is located in the lower-left section of the Fortress map, near the western entrance and roadway.
@@ -111,3 +112,29 @@ These coordinates describe an approximate search region derived from the annotat
 - Departure countdown
 - Group transportation
 - Destination session management
+## Player Movement and Mouse Aiming
+
+Player movement and avatar orientation are independent systems.
+
+### Movement
+
+- W moves the player upward.
+- A moves the player left.
+- S moves the player downward.
+- D moves the player right.
+- Diagonal movement is normalized.
+
+### Avatar Orientation
+
+- The avatar always faces the mouse cursor.
+- Moving the mouse rotates the avatar even while stationary.
+- Keyboard movement must not determine the avatar's facing direction.
+- Players can move backward or sideways while aiming independently.
+- Aiming must account for the current camera position and zoom.
+- The aiming direction must be synchronized across multiplayer clients.
+
+### Future Weapon Integration
+
+Equipped weapons, projectiles and melee attacks will use the synchronized aiming direction.
+
+The current movement-based character orientation is temporary and will be replaced during Phase 5.
