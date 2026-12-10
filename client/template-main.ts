@@ -54,6 +54,10 @@ import {
 } from "./input/keyboard";
 
 import {
+    createMouseButtonTracker
+} from "./input/mouse-buttons";
+
+import {
     calculateAimAngle,
     encodeAimAngle,
     decodeAimAngle
@@ -69,7 +73,6 @@ const canvas = document.getElementById(
 
 const hud = document.getElementById("hud")!;
 
-
 const view = canvas2d(canvas);
 
 // Independent keyboard movement tracker.
@@ -78,9 +81,12 @@ const keyboard = createKeyboardTracker();
 // Independent mouse aiming tracker.
 const mouseTracker = createMouseTracker(canvas);
 
+// Independent mouse button tracker.
+const mouseButtons =
+    createMouseButtonTracker(canvas);
+
 // Latest encoded local aiming direction.
 let localAim = 0;
-
 
 const SCALE = GAME_CONFIG.world.physicsScale;
 
@@ -118,11 +124,13 @@ hud.textContent = "Connecting to Fortress...";
 
 const game = await playInWorker({
     input: () => {
-        // Retrieve the current keyboard movement.
+        // Independent keyboard movement.
         const [mx, my] = keyboard.move();
 
+        // Current mouse button input.
+        const mouse = mouseButtons.snapshot();
+
         return {
-            // Encode movement using signed bytes.
             move: [
                 mx * 127,
                 my * 127
@@ -131,8 +139,16 @@ const game = await playInWorker({
             // Independent mouse aiming.
             aim: localAim,
 
+            // Mouse press sequence counters.
+            mousePress: mouse.presses,
+
+            // Held button states.
             buttons: {
-                boost: false
+                boost: false,
+
+                fire: mouse.fire,
+
+                secondary: mouse.secondary
             }
         };
     }
@@ -390,7 +406,6 @@ game.onFrame(({ state, self }) => {
         });
     }
 
-
     ctx.restore();
 
     const localPlayer =
@@ -400,11 +415,23 @@ game.onFrame(({ state, self }) => {
         `(${Math.round(playerPosition.x)}, ` +
         `${Math.round(playerPosition.y)})`;
 
-    // Convert the encoded aiming direction to degrees.
     const aimDegrees =
         decodeAimAngle(localAim) * 180 / Math.PI;
-    
+
     const [moveX, moveY] = keyboard.move();
+
+    // Current synchronized mouse button state.
+    const fireStatus =
+        localPlayer?.fireHeld ? "ON" : "OFF";
+
+    const secondaryStatus =
+        localPlayer?.secondaryHeld ? "ON" : "OFF";
+
+    const firePress =
+        localPlayer?.firePress ?? 0;
+
+    const secondaryPress =
+        localPlayer?.secondaryPress ?? 0;
 
     // Development HUD.
     hud.textContent =
@@ -415,6 +442,8 @@ game.onFrame(({ state, self }) => {
         `Zoom: ${camera.zoom.toFixed(1)}x | ` +
         `Move: [${moveX}, ${moveY}] | ` +
         `Aim: ${aimDegrees.toFixed(1)}° | ` +
+        `LMB: ${fireStatus} (${firePress}) | ` +
+        `RMB: ${secondaryStatus} (${secondaryPress}) | ` +
         `Health: ${localPlayer?.health ?? 0} | ` +
         `Stamina: ${localPlayer?.stamina ?? 0}`;
 });

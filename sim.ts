@@ -66,7 +66,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "2",
+    version: "3",
 
     tickRate: TICK_RATE,
 
@@ -78,10 +78,17 @@ export default defineSim({
 
         aim: "u16",
 
+        mousePress: ["u8", "u8"],
+
         buttons: {
-            flags: ["boost"]
+            flags: [
+                "boost",
+                "fire",
+                "secondary"
+            ]
         }
     },
+
 
     physics: planck({
         gravity: {
@@ -258,7 +265,7 @@ export default defineSim({
 
     /**
      * Process synchronized player input.
-     */
+     */  
     onInput(state, id, input) {
         const player = state.players[id];
 
@@ -266,16 +273,26 @@ export default defineSim({
             return;
         }
 
-        // Keyboard-controlled movement.
+        // Independent keyboard movement.
         player.move = decodeMovement(
             input.move[0],
             input.move[1]
         );
 
-        // Independent mouse-controlled orientation.
+        // Independent mouse aiming.
         player.aim = input.aim;
-    },
 
+        // Latest held mouse button states.
+        player.fireHeld = input.buttons.fire;
+
+        player.secondaryHeld =
+            input.buttons.secondary;
+
+        // Latest mouse press sequences.
+        player.firePress = input.mousePress[0];
+
+        player.secondaryPress = input.mousePress[1];
+    },
 
     /**
      * Advance the deterministic simulation.
@@ -345,7 +362,14 @@ export default defineSim({
             Math.round(position.y * 100),
             Math.round(velocity.x * 100),
             Math.round(velocity.y * 100),
-            player.aim
+
+            player.aim,
+
+            Number(player.fireHeld),
+            Number(player.secondaryHeld),
+
+            player.firePress,
+            player.secondaryPress
         ].join(",");
     },
 

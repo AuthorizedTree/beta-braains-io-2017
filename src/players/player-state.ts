@@ -9,6 +9,14 @@ export interface PlayerState {
     // Encoded unsigned 16-bit aiming direction.
     aim: number;
 
+    // Mouse button held states.
+    fireHeld: boolean;
+    secondaryHeld: boolean;
+
+    // Mouse press sequence counters.
+    firePress: number;
+    secondaryPress: number;
+
     health: number;
     stamina: number;
 
@@ -16,6 +24,7 @@ export interface PlayerState {
 
     alive: boolean;
 }
+
 
 export function createPlayerState(
     body: number,
@@ -28,7 +37,14 @@ export function createPlayerState(
         spawnSlot,
 
         move: [0, 0],
+
         aim: 0,
+
+        fireHeld: false,
+        secondaryHeld: false,
+
+        firePress: 0,
+        secondaryPress: 0,
 
         health,
         stamina,
@@ -38,6 +54,7 @@ export function createPlayerState(
         alive: true
     };
 }
+
 
 export function decodeMovement(
     rawX: number,
