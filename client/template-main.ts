@@ -58,6 +58,10 @@ import {
 } from "./input/mouse-buttons";
 
 import {
+    buildPlayerInput
+} from "./input/player-input";
+
+import {
     calculateAimAngle,
     encodeAimAngle,
     decodeAimAngle
@@ -124,33 +128,11 @@ hud.textContent = "Connecting to Fortress...";
 
 const game = await playInWorker({
     input: () => {
-        // Independent keyboard movement.
-        const [mx, my] = keyboard.move();
-
-        // Current mouse button input.
-        const mouse = mouseButtons.snapshot();
-
-        return {
-            move: [
-                mx * 127,
-                my * 127
-            ],
-
-            // Independent mouse aiming.
-            aim: localAim,
-
-            // Mouse press sequence counters.
-            mousePress: mouse.presses,
-
-            // Held button states.
-            buttons: {
-                boost: false,
-
-                fire: mouse.fire,
-
-                secondary: mouse.secondary
-            }
-        };
+        return buildPlayerInput(
+            keyboard.move(),
+            localAim,
+            mouseButtons.snapshot()
+        );
     }
 });
 

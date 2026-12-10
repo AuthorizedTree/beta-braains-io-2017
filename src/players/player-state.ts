@@ -1,3 +1,20 @@
+/**
+ * Decoded multiplayer input received from
+ * the Modd.io input protocol.
+ */
+export interface PlayerInput {
+    move: [number, number];
+
+    aim: number;
+
+    mousePress: [number, number];
+
+    buttons: {
+        boost: boolean;
+        fire: boolean;
+        secondary: boolean;
+    };
+}
 
 export interface PlayerState {
     body: number;
@@ -55,7 +72,6 @@ export function createPlayerState(
     };
 }
 
-
 export function decodeMovement(
     rawX: number,
     rawY: number
@@ -83,4 +99,37 @@ export function decodeMovement(
     }
 
     return [x, y];
+}
+
+/**
+ * Applies decoded multiplayer input to
+ * an active player's authoritative state.
+ */
+export function applyPlayerInput(
+    player: PlayerState | undefined,
+    input: PlayerInput
+): void {
+    if (!player || !player.alive) {
+        return;
+    }
+
+    // Decode and normalize movement.
+    player.move = decodeMovement(
+        input.move[0],
+        input.move[1]
+    );
+
+    // Independent mouse aiming.
+    player.aim = input.aim;
+
+    // Current held mouse button states.
+    player.fireHeld = input.buttons.fire;
+
+    player.secondaryHeld =
+        input.buttons.secondary;
+
+    // Latest mouse press sequences.
+    player.firePress = input.mousePress[0];
+
+    player.secondaryPress = input.mousePress[1];
 }

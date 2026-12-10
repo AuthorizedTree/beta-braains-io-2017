@@ -30,7 +30,7 @@ import {
 
 import {
     createPlayerState,
-    decodeMovement
+    applyPlayerInput
 } from "./src/players/player-state";
 
 import {
@@ -267,31 +267,10 @@ export default defineSim({
      * Process synchronized player input.
      */  
     onInput(state, id, input) {
-        const player = state.players[id];
-
-        if (!player || !player.alive) {
-            return;
-        }
-
-        // Independent keyboard movement.
-        player.move = decodeMovement(
-            input.move[0],
-            input.move[1]
+        applyPlayerInput(
+            state.players[id],
+            input
         );
-
-        // Independent mouse aiming.
-        player.aim = input.aim;
-
-        // Latest held mouse button states.
-        player.fireHeld = input.buttons.fire;
-
-        player.secondaryHeld =
-            input.buttons.secondary;
-
-        // Latest mouse press sequences.
-        player.firePress = input.mousePress[0];
-
-        player.secondaryPress = input.mousePress[1];
     },
 
     /**
