@@ -10,7 +10,8 @@
     "validate:tilesets": "node scripts/validate-tilesets.mjs",
     "test:maps": "node --test tests/maps/*.test.mjs",
     "convert:maps": "node scripts/convert-maps.mjs",
-    "inspect:debris": "node scripts/inspect-debris.mjs"
+    "inspect:debris": "node scripts/inspect-debris.mjs",
+    "prepare:maps": "node scripts/prepare-runtime-maps.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

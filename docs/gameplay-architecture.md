@@ -49,6 +49,7 @@ Inventory persistence and equipment transfer rules require further historical ve
 - Keep multiplayer gameplay state synchronized.
 - Recreate historical mechanics before introducing new features.
 - Document assumptions separately from confirmed mechanics.
+
 ## Historical Departure and Matchmaking System
 
 The Fortress lobby includes a transportation area with a roadway, a black-and-yellow gate and a yellow-bordered paved area.
@@ -84,3 +85,29 @@ A separate on-screen countdown displays the message "Quest begins in 9".
 - Separate gameplay session state
 
 Exact countdown durations, departure requirements, cancellation rules and server-region behavior require further historical verification.
+## Fortress Truck Transportation Area
+
+The transportation area is located in the lower-left section of the Fortress map, near the western entrance and roadway.
+
+The truck is not permanently present. It appears at certain times to provide transportation to destination maps.
+
+The truck must therefore be implemented as a dynamic gameplay entity rather than a static map tile.
+
+### Approximate Location
+
+- Tile columns: 1–17
+- Tile rows: 28–44
+- World X: 64–1088 pixels
+- World Y: 1792–2816 pixels
+
+These coordinates describe an approximate search region derived from the annotated historical map reference. The exact truck stopping position remains unconfirmed.
+
+### Future Implementation
+
+- Truck arrival and departure states
+- Truck interaction zone
+- Destination departure selection
+- Volunteer registration
+- Departure countdown
+- Group transportation
+- Destination session management
