@@ -1,0 +1,112 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "paths": {
+      "@moddio/sim": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/index.ts"
+      ],
+      "@moddio/sim/adapter": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/adapter.ts"
+      ],
+      "@moddio/sim/node": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/node.ts"
+      ],
+      "@moddio/sim/rapier": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/rapier.ts"
+      ],
+      "@moddio/sim/planck": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/planck.ts"
+      ],
+      "@moddio/sim/bytes": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/bytes.ts"
+      ],
+      "@moddio/sim/plain": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/plain.ts"
+      ],
+      "@moddio/sim/hash": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/hash.ts"
+      ],
+      "@moddio/sim/rng": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/rng.ts"
+      ],
+      "@moddio/sim/limits": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/limits.ts"
+      ],
+      "@moddio/sim/products": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/products.ts"
+      ],
+      "@moddio/sim/global": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/global.ts"
+      ],
+      "@moddio/sim/shape": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/shape.ts"
+      ],
+      "@moddio/sim/source": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/source.ts"
+      ],
+      "@moddio/net": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/net/src/index.ts"
+      ],
+      "@moddio/server": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/server/src/index.ts"
+      ],
+      "@moddio/room": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/index.ts"
+      ],
+      "@moddio/room/node": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/node-host.ts"
+      ],
+      "@moddio/room/protocol": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/protocol.ts"
+      ],
+      "@moddio/room/purchases": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/purchases.ts"
+      ],
+      "@moddio/room/kick": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/kick.ts"
+      ],
+      "@moddio/room/log-buffer": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/log-buffer.ts"
+      ],
+      "@moddio/room/save-writer": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/save-writer.ts"
+      ],
+      "@moddio/room/link": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/link.ts"
+      ],
+      "@moddio/room/ticket": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/ticket.ts"
+      ],
+      "@moddio/room/game-origin": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/game-origin.ts"
+      ],
+      "@moddio/room/game-page": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/game-page.ts"
+      ],
+      "@moddio/room/portal-export": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/room/src/portal-export.ts"
+      ],
+      "@moddio/client": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/client/src/index.ts"
+      ],
+      "@moddio/client/browser": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/client/src/browser.ts"
+      ],
+      "@moddio/client/worker-main": [
+        "./node_modules/moddio/sdk/node_modules/@moddio/client/src/worker-main.ts"
+      ]
+    }
+  },
+  "include": [
+    "*.ts",
+    "client/**/*.ts"
+  ]
+}

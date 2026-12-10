@@ -1,0 +1,16 @@
+{
+  "name": "beta-braains-io-2017",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "moddio dev .",
+    "test": "moddio test .",
+    "publish": "moddio publish ."
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "moddio": "^0.13.4",
+    "typescript": "^5.7.2",
+    "@types/node": "^22.10.0"
+  }
+}

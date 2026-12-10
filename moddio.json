@@ -1,0 +1,8 @@
+{
+  "name": "beta-braains-io-2017",
+  "title": "beta-braains-io-2017",
+  "sim": "sim.ts",
+  "server": "server.ts",
+  "client": "client/index.html",
+  "products": []
+}

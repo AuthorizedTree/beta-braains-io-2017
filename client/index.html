@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>legacy (moddio dev)</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #101418; color: #cfd8dc; font: 13px system-ui, sans-serif; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    #hud { position: fixed; left: 10px; top: 8px; white-space: pre; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="hud">connecting...</div>
+  <!-- main.js is client/main.ts, bundled by moddio dev (on each request) and moddio publish. -->
+  <script type="module" src="main.js"></script>
+</body>
+</html>
