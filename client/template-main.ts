@@ -1,3 +1,6 @@
+import {
+    drawCollisionOverlay
+} from "./rendering/collision-overlay";
 
 /**
  * Beta Braains.io 2017
@@ -45,6 +48,11 @@ const WORLD_WIDTH = FORTRESS_LAYOUT.world.width;
 const WORLD_HEIGHT = FORTRESS_LAYOUT.world.height;
 
 const PLAYER_RADIUS = GAME_CONFIG.player.radius;
+
+const SHOW_COLLISIONS =
+    new URLSearchParams(
+        window.location.search
+    ).get("collisions") === "1";
 
 // Load Fortress before joining the room.
 hud.textContent = "Loading Fortress...";
@@ -166,6 +174,10 @@ game.onFrame(({ state, self }) => {
 
     // Draw the cached Fortress map.
     drawGameplayMap(ctx, gameplayMap);
+
+    if (SHOW_COLLISIONS) {
+        drawCollisionOverlay(ctx);
+    }
 
     // Draw all synchronized players.
     for (const body of renderState.bodies) {

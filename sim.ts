@@ -1,3 +1,6 @@
+import {
+    FORTRESS_COLLISIONS
+} from "./src/world/generated/fortress-collisions";
 
 /**
  * Beta Braains.io 2017
@@ -125,6 +128,41 @@ export default defineSim({
 
                 {
                     friction: 0.2,
+                    restitution: 0
+                }
+            );
+        }
+
+        // Static Fortress environmental collision body.
+        const environment = world.createBody({
+            type: "static"
+        });
+
+        for (const rectangle of FORTRESS_COLLISIONS) {
+            // Convert world pixels into physics metres.
+            const halfWidth =
+                rectangle.width / (2 * SCALE);
+
+            const halfHeight =
+                rectangle.height / (2 * SCALE);
+
+            const centerX =
+                (rectangle.x + rectangle.width / 2) /
+                SCALE;
+
+            const centerY =
+                (rectangle.y + rectangle.height / 2) /
+                SCALE;
+
+            environment.createFixture(
+                pl.Box(
+                    halfWidth,
+                    halfHeight,
+                    pl.Vec2(centerX, centerY),
+                    0
+                ),
+                {
+                    friction: 0,
                     restitution: 0
                 }
             );

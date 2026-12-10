@@ -17,3 +17,6 @@ Thumbs.db
 /maps/processed/
 /assets/
 /references/
+
+# Generated collision data derived from recovered maps
+/src/world/generated/
