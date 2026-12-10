@@ -1,4 +1,20 @@
 import {
+    calculateFacingAngle
+} from "./rendering/player-appearance";
+
+import {
+    drawPlayer
+} from "./rendering/player-renderer";
+
+import type {
+    PlayerState
+} from "../src/players/player-state";
+
+import {
+    preloadGameAssets
+} from "./assets/game-assets";
+
+import {
     drawCollisionOverlay
 } from "./rendering/collision-overlay";
 
@@ -70,6 +86,10 @@ if (
     );
 }
 
+hud.textContent = "Loading game sprites...";
+
+await preloadGameAssets();
+
 hud.textContent = "Connecting to Fortress...";
 
 const game = await playInWorker({
@@ -90,6 +110,8 @@ const game = await playInWorker({
 });
 
 const player = game.player;
+
+const playerFacingAngles = new Map<string, number>();
 
 game.onFrame(({ state, self }) => {
     const ctx = view.begin("#161b22");
@@ -179,32 +201,93 @@ game.onFrame(({ state, self }) => {
         drawCollisionOverlay(ctx);
     }
 
-    // Draw all synchronized players.
-    for (const body of renderState.bodies) {
-        const x = body.x * SCALE;
-        const y = body.y * SCALE;
+    
+// Associate physics bodies with player states.
+const playerEntries = Object.entries(
+    renderState.players
+) as [string, PlayerState][];
 
-        ctx.beginPath();
+const playersByBody = new Map<
+    number,
+    {
+        id: string;
+        state: PlayerState;
+    }
+>();
 
-        ctx.arc(
-            x,
-            y,
-            PLAYER_RADIUS,
-            0,
-            Math.PI * 2
+for (const [id, state] of playerEntries) {
+    playersByBody.set(state.body, {
+        id,
+        state
+    });
+}
+
+// Remove disconnected players from the
+// orientation cache.
+const activePlayerIds = new Set(
+    playerEntries.map(([id]) => id)
+);
+
+for (const id of playerFacingAngles.keys()) {
+    if (!activePlayerIds.has(id)) {
+        playerFacingAngles.delete(id);
+    }
+}
+
+// Sort characters by their vertical positions.
+const orderedBodies = [
+    ...renderState.bodies
+] as {
+    id: number;
+    x: number;
+    y: number;
+}[];
+
+orderedBodies.sort(
+    (a, b) => a.y - b.y || a.id - b.id
+);
+
+    // Render the human sprites.
+    for (const body of orderedBodies) {
+        const entry = playersByBody.get(body.id);
+
+        if (!entry) {
+            continue;
+        }
+
+        const {
+            id,
+            state: playerState
+        } = entry;
+
+        const previousAngle =
+            playerFacingAngles.get(id) ?? 0;
+
+        const angle = calculateFacingAngle(
+            playerState.move,
+            previousAngle
         );
 
-        ctx.fillStyle =
-            body.id === mine
-                ? "#38bdf8"
-                : "#86efac";
+        playerFacingAngles.set(id, angle);
 
-        ctx.fill();
+        const isLocal = id === player;
 
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 3;
+        drawPlayer(ctx, {
+            x: body.x * SCALE,
+            y: body.y * SCALE,
 
-        ctx.stroke();
+            radius: PLAYER_RADIUS,
+
+            angle,
+
+            name: isLocal
+                ? "You"
+                : `Player ${id.slice(0, 8)}`,
+
+            isLocal,
+
+            alive: playerState.alive
+        });
     }
 
     ctx.restore();
