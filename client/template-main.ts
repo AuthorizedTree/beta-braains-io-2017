@@ -56,6 +56,10 @@ import {
     decodeAimAngle
 } from "../src/input/aim";
 
+import {
+    smoothAimAngle
+} from "./rendering/angle-interpolation";
+
 const canvas = document.getElementById(
     "c"
 ) as HTMLCanvasElement;
@@ -126,10 +130,30 @@ const game = await playInWorker({
 
 const player = game.player;
 
+// Visual orientation of remote players.
+const remoteAimAngles = new Map<string, number>();
+
+// Previous rendering timestamp.
+let previousFrameTime = performance.now();
+
 game.onFrame(({ state, self }) => {
+    // Measure elapsed rendering time.
+    const currentFrameTime = performance.now();
+
+    const deltaSeconds = Math.min(
+        Math.max(
+            (currentFrameTime - previousFrameTime) / 1000,
+            0
+        ),
+        0.1
+    );
+
+    previousFrameTime = currentFrameTime;
+
     const ctx = view.begin("#161b22");
 
     const mine = state?.players[player]?.body;
+
 
     const renderState = mergeSelf(
         state,
@@ -248,6 +272,23 @@ game.onFrame(({ state, self }) => {
         renderState.players
     ) as [string, PlayerState][];
 
+    // Identify currently connected remote players.
+    const activeRemoteIds = new Set(
+        playerEntries
+            .filter(([id, state]) =>
+                id !== player && state.alive
+            )
+            .map(([id]) => id)
+    );
+
+    // Remove disconnected or inactive players
+    // from the visual orientation cache.
+    for (const id of remoteAimAngles.keys()) {
+        if (!activeRemoteIds.has(id)) {
+            remoteAimAngles.delete(id);
+        }
+    }
+
     const playersByBody = new Map<
         number,
         {
@@ -291,13 +332,35 @@ game.onFrame(({ state, self }) => {
 
         const isLocal = id === player;
 
-        // Local player: immediate mouse response.
-        // Remote players: synchronized aiming state.
-        const angle = decodeAimAngle(
-            isLocal
-                ? localAim
-                : playerState.aim
-        );
+        if (!playerState.alive) {
+            continue;
+        }
+
+        let angle: number;
+
+        if (isLocal) {
+            // Local aiming must remain immediate.
+            angle = decodeAimAngle(localAim);
+        } else {
+            // Retrieve the synchronized aiming direction.
+            const targetAngle = decodeAimAngle(
+                playerState.aim
+            );
+
+            // Newly joined players start at their
+            // current synchronized orientation.
+            const previousAngle =
+                remoteAimAngles.get(id) ?? targetAngle;
+
+            // Smooth remote avatar rotation.
+            angle = smoothAimAngle(
+                previousAngle,
+                targetAngle,
+                deltaSeconds
+            );
+
+            remoteAimAngles.set(id, angle);
+        }
 
         drawPlayer(ctx, {
             x: body.x * SCALE,
