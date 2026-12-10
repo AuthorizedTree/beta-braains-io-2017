@@ -1,3 +1,6 @@
+import {
+    buildFortressSpawnSlots
+} from "../src/players/spawn-slots.ts";
 
 import fs from "node:fs";
 
@@ -15,6 +18,20 @@ try {
     );
 
     validateFortressLayout(map);
+
+    const expandedSlots = buildFortressSpawnSlots(
+        FORTRESS_LAYOUT.playerSpawns,
+        FORTRESS_LAYOUT.world.tileSize
+    );
+
+    validateFortressLayout(map, {
+        ...FORTRESS_LAYOUT,
+        playerSpawns: expandedSlots
+    });
+
+    console.log(
+        `[PASS] ${expandedSlots.length} multiplayer spawn slots`
+    );
 
     console.log("[PASS] Fortress world dimensions");
     console.log("[PASS] Player spawn positions");

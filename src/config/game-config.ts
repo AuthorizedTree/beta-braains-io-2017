@@ -6,11 +6,13 @@ export const GAME_CONFIG = {
     },
 
     simulation: {
-        tickRate: 20
+        tickRate: 20,
+        maxPlayers: 32
     },
 
     world: {
-        initialMapId: "fortress-v1"
+        initialMapId: "fortress-v1",
+        physicsScale: 30
     },
 
     player: {

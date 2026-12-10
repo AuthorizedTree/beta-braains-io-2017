@@ -1,0 +1,65 @@
+
+export interface PlayerState {
+    body: number;
+
+    spawnSlot: number;
+
+    move: [number, number];
+
+    health: number;
+    stamina: number;
+
+    faction: "human" | "zombie";
+
+    alive: boolean;
+}
+
+export function createPlayerState(
+    body: number,
+    spawnSlot: number,
+    health: number,
+    stamina: number
+): PlayerState {
+    return {
+        body,
+        spawnSlot,
+
+        move: [0, 0],
+
+        health,
+        stamina,
+
+        faction: "human",
+
+        alive: true
+    };
+}
+
+export function decodeMovement(
+    rawX: number,
+    rawY: number
+): [number, number] {
+    const x = Math.max(
+        -127,
+        Math.min(127, rawX)
+    ) / 127;
+
+    const y = Math.max(
+        -127,
+        Math.min(127, rawY)
+    ) / 127;
+
+    const lengthSquared = x * x + y * y;
+
+    // Prevent diagonal movement from being faster.
+    if (lengthSquared > 1) {
+        const length = Math.sqrt(lengthSquared);
+
+        return [
+            x / length,
+            y / length
+        ];
+    }
+
+    return [x, y];
+}
