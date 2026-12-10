@@ -5,10 +5,7 @@
     "moduleResolution": "Bundler",
     "strict": true,
     "skipLibCheck": true,
-    "lib": [
-      "ES2022",
-      "DOM"
-    ],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "paths": {
       "@moddio/sim": [
         "./node_modules/moddio/sdk/node_modules/@moddio/sim/src/index.ts"
