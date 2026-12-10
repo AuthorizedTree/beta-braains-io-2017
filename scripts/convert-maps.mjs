@@ -1,3 +1,6 @@
+import {
+    repairChristmasTown
+} from "./map-repairs.mjs";
 
 import fs from "node:fs";
 import path from "node:path";
@@ -43,6 +46,18 @@ function convertMap(definition) {
     );
 
     const convertedMap = structuredClone(rawMap);
+
+    if (definition.repair === "trim-zero-tail") {
+        const repairs = repairChristmasTown(convertedMap);
+
+        for (const repair of repairs) {
+            console.log(
+                `  [REPAIR] ${repair.layer}: ` +
+                `${repair.before} -> ${repair.after} tiles ` +
+                `(${repair.removed} removed)`
+            );
+        }
+    }
 
     if (convertedMap.orientation !== "orthogonal") {
         throw new Error("Unsupported map orientation");
@@ -133,7 +148,11 @@ for (const definition of MAP_REGISTRY) {
 
     if (
         definition.status !== "ready" &&
-        definition.status !== "provisional"
+        definition.status !== "provisional" &&
+        !(
+            definition.id === "christmas-town" &&
+            definition.repair === "trim-zero-tail"
+        )
     ) {
         console.log(
             `  [SKIP] Status: ${definition.status}`

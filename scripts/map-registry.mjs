@@ -48,6 +48,7 @@ export const MAP_REGISTRY = [
         source: "Christmas_Town_map.json",
         output: "christmas-town.json",
         status: "needs-repair",
+        repair: "trim-zero-tail",
         tilesets: ["christmas-town.png"]
     },
     {

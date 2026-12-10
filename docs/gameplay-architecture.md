@@ -49,3 +49,38 @@ Inventory persistence and equipment transfer rules require further historical ve
 - Keep multiplayer gameplay state synchronized.
 - Recreate historical mechanics before introducing new features.
 - Document assumptions separately from confirmed mechanics.
+## Historical Departure and Matchmaking System
+
+The Fortress lobby includes a transportation area with a roadway, a black-and-yellow gate and a yellow-bordered paved area.
+
+Players can select scheduled departures to destination maps.
+
+The original departure interface displays the following columns:
+
+- ID
+- Location
+- Volunteers
+- Region
+- Departing In
+
+Multiple departures to the same destination can exist simultaneously.
+
+Historical screenshots show sessions with capacities of 64 and 80 players.
+
+The interface displays departure countdown values and a Departed status.
+
+A separate on-screen countdown displays the message "Quest begins in 9".
+
+## Planned Transportation Architecture
+
+- Server-managed departure registry
+- Unique departure identifiers
+- Destination map selection
+- Volunteer registration
+- Session capacity limits
+- Departure countdowns
+- Region metadata
+- Group transportation
+- Separate gameplay session state
+
+Exact countdown durations, departure requirements, cancellation rules and server-region behavior require further historical verification.
