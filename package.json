@@ -7,7 +7,9 @@
     "test": "moddio test .",
     "publish": "moddio publish .",
     "validate:maps": "node scripts/validate-maps.mjs",
-    "validate:tilesets": "node scripts/validate-tilesets.mjs"
+    "validate:tilesets": "node scripts/validate-tilesets.mjs",
+    "test:maps": "node --test tests/maps/*.test.mjs",
+    "convert:maps": "node scripts/convert-maps.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
