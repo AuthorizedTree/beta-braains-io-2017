@@ -11,3 +11,9 @@ build/
 
 .DS_Store
 Thumbs.db
+
+# Recovered third-party game assets
+/maps/original/
+/maps/processed/
+/assets/
+/references/

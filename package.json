@@ -5,12 +5,13 @@
   "scripts": {
     "dev": "moddio dev .",
     "test": "moddio test .",
-    "publish": "moddio publish ."
+    "publish": "moddio publish .",
+    "validate:maps": "node scripts/validate-maps.mjs",
+    "validate:tilesets": "node scripts/validate-tilesets.mjs"
   },
-  "dependencies": {},
   "devDependencies": {
+    "@types/node": "^22.10.0",
     "moddio": "^0.13.4",
-    "typescript": "^5.7.2",
-    "@types/node": "^22.10.0"
+    "typescript": "^5.7.2"
   }
 }
