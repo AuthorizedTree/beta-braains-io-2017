@@ -1,3 +1,6 @@
+import {
+    shouldDrawCachedMapObject
+} from "./cached-object-policy.ts";
 
 import type {
     LoadedMap,
@@ -96,10 +99,12 @@ function drawTileLayer(
     });
 }
 
+
 function drawObjectLayer(
     ctx: CanvasRenderingContext2D,
     map: LoadedMap,
-    layer: ObjectLayer
+    layer: ObjectLayer,
+    excludedObjectIds: ReadonlySet<number>
 ): void {
     const objects = [...layer.objects];
 
@@ -108,6 +113,17 @@ function drawObjectLayer(
     }
 
     for (const object of objects) {
+
+        // NEW: Skip runtime-managed environmental objects.
+        if (
+            !shouldDrawCachedMapObject(
+                object,
+                excludedObjectIds
+            )
+        ) {
+            continue;
+        }
+
         if (
             object.visible === false ||
             !object.gid
@@ -146,9 +162,11 @@ function drawObjectLayer(
     }
 }
 
+
 export function renderMap(
     ctx: CanvasRenderingContext2D,
-    map: LoadedMap
+    map: LoadedMap,
+    excludedObjectIds: ReadonlySet<number> = new Set()
 ): void {
     ctx.save();
 
@@ -176,7 +194,13 @@ export function renderMap(
         }
 
         if (layer.type === "objectgroup") {
-            drawObjectLayer(ctx, map, layer);
+            // UPDATED: Pass the excluded object IDs.
+            drawObjectLayer(
+                ctx,
+                map,
+                layer,
+                excludedObjectIds
+            );
         }
 
         ctx.restore();
@@ -185,8 +209,10 @@ export function renderMap(
     ctx.restore();
 }
 
+
 export function createMapCanvas(
-    map: LoadedMap
+    map: LoadedMap,
+    excludedObjectIds: ReadonlySet<number> = new Set()
 ): HTMLCanvasElement {
     const canvas = document.createElement("canvas");
 
@@ -201,7 +227,13 @@ export function createMapCanvas(
         );
     }
 
-    renderMap(ctx, map);
+    // UPDATED: Forward the excluded object IDs.
+    renderMap(
+        ctx,
+        map,
+        excludedObjectIds
+    );
 
     return canvas;
 }
+

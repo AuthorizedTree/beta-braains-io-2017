@@ -1,4 +1,13 @@
 import {
+    preloadEnvironmentSprites,
+    drawEnvironmentObjects
+} from "./rendering/environment-renderer.ts";
+
+import {
+    loadImageAsset
+} from "./assets/asset-loader.ts";
+
+import {
     drawEnvironmentDebug
 } from "./rendering/environment-debug-renderer.ts";
 
@@ -156,6 +165,14 @@ hud.textContent = "Loading game sprites...";
 
 await preloadGameAssets();
 
+// NEW: Preload environmental tilesheets.
+hud.textContent = "Loading environmental sprites...";
+
+const environmentSpriteImages =
+    await preloadEnvironmentSprites(
+        loadImageAsset
+    );
+
 hud.textContent = "Connecting to Fortress...";
 
 const game = await playInWorker({
@@ -309,11 +326,17 @@ game.onFrame(({ state, self }) => {
         drawCollisionOverlay(ctx);
     }
 
-    // Draw synchronized environmental objects.
+    // Draw synchronized historical environmental sprites.
+    drawEnvironmentObjects(
+        ctx,
+        environmentObjects,
+        environmentSpriteImages
+    );
+
+    // Draw optional environmental collision diagnostics.
     if (SHOW_ENVIRONMENT_DEBUG) {
         drawEnvironmentDebug(
             ctx,
-
             environmentObjects
         );
     }

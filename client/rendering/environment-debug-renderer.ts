@@ -37,20 +37,6 @@ export function drawEnvironmentDebug(
 
         ctx.rotate(angle);
 
-        // Temporary body visualization.
-        ctx.fillStyle =
-            "rgba(174, 133, 77, 0.8)";
-
-        ctx.fillRect(
-            -halfWidth,
-
-            -halfHeight,
-
-            object.collisionWidth,
-
-            object.collisionHeight
-        );
-
         // Collision fixture.
         ctx.strokeStyle = "#60a5fa";
 
