@@ -56,6 +56,7 @@ test("initializes an empty Fortress game state", () => {
         GAME_CONFIG.world.initialMapId
     );
 
+    assert.deepEqual(state.environment, {});
     assert.equal(state.mapId, "fortress-v1");
     assert.equal(state.tick, 0);
     assert.deepEqual(state.players, {});
@@ -64,6 +65,10 @@ test("initializes an empty Fortress game state", () => {
 test("keeps separate game states independent", () => {
     const first = createGameState("fortress-v1");
     const second = createGameState("fortress-v1");
+    assert.notStrictEqual(
+        first.environment,
+        second.environment
+    );
 
     first.players["player-a"] = createPlayerState(
         1, 0, 100, 100

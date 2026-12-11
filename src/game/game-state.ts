@@ -1,3 +1,11 @@
+import {
+    createEnvironmentState
+} from "../environment/object-state.ts";
+
+import type {
+    EnvironmentState
+} from "../environment/object-state.ts";
+
 import type {
     PlayerState
 } from "../players/player-state";
@@ -6,6 +14,7 @@ export interface GameState {
     mapId: string;
     tick: number;
     players: Record<string, PlayerState>;
+    environment: EnvironmentState;
 }
 
 export function createGameState(
@@ -14,6 +23,7 @@ export function createGameState(
     return {
         mapId,
         tick: 0,
-        players: {}
+        players: {},
+        environment:createEnvironmentState(mapId)
     };
 }

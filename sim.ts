@@ -66,7 +66,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "3",
+    version: "4",
 
     tickRate: TICK_RATE,
 

@@ -61,6 +61,7 @@ Button release and focus-loss resets clear held states without resetting press c
 | 1 | 3 bytes | Initial movement and boost input |
 | 2 | 5 bytes | Independent mouse aiming |
 | 3 | 7 bytes | Mouse button flags and press sequences |
+| 4 | 7 bytes | Added authoritative environmental object state; player input unchanged |
 
 ## Future Protocol Changes
 
