@@ -1,6 +1,15 @@
 import {
+    drawDepthSorted,
+    sortDepthEntries
+} from "./rendering/depth-sorting.ts";
+
+import type {
+    DepthRenderEntry
+} from "./rendering/depth-sorting.ts";
+
+import {
     preloadEnvironmentSprites,
-    drawEnvironmentObjects
+    drawEnvironmentObject
 } from "./rendering/environment-renderer.ts";
 
 import {
@@ -325,20 +334,32 @@ game.onFrame(({ state, self }) => {
     if (SHOW_COLLISIONS) {
         drawCollisionOverlay(ctx);
     }
+    
+    // Shared rendering queue for players
+    // and movable environmental objects.
+    const renderQueue: DepthRenderEntry[] = [];
 
-    // Draw synchronized historical environmental sprites.
-    drawEnvironmentObjects(
-        ctx,
-        environmentObjects,
-        environmentSpriteImages
-    );
+    // Register synchronized environmental objects.
+    for (const object of environmentObjects) {
+        renderQueue.push({
+            id: object.id,
 
-    // Draw optional environmental collision diagnostics.
-    if (SHOW_ENVIRONMENT_DEBUG) {
-        drawEnvironmentDebug(
-            ctx,
-            environmentObjects
-        );
+            bodyId: object.bodyId,
+
+            kind: "environment",
+
+            // Environmental transforms are
+            // already expressed in world pixels.
+            y: object.y,
+
+            draw: () => {
+                drawEnvironmentObject(
+                    ctx,
+                    object,
+                    environmentSpriteImages
+                );
+            }
+        });
     }
 
     // Associate physics bodies with player states.
@@ -387,10 +408,6 @@ game.onFrame(({ state, self }) => {
         y: number;
     }[];
 
-    orderedBodies.sort(
-        (a, b) => a.y - b.y || a.id - b.id
-    );
-
     // Render synchronized player characters.
     for (const body of orderedBodies) {
         const entry = playersByBody.get(body.id);
@@ -436,25 +453,71 @@ game.onFrame(({ state, self }) => {
             remoteAimAngles.set(id, angle);
         }
 
-        drawPlayer(ctx, {
-            x: body.x * SCALE,
+        renderQueue.push({
+            id,
+
+            bodyId: body.id,
+
+            kind: "player",
+
+            // Convert physics metres to world pixels
+            // before comparing with environmental objects.
             y: body.y * SCALE,
 
-            radius: PLAYER_RADIUS,
+            draw: () => {
+                drawPlayer(ctx, {
+                    x: body.x * SCALE,
+                    y: body.y * SCALE,
 
-            angle,
+                    radius: PLAYER_RADIUS,
 
-            name: isLocal
-                ? "You"
-                : `Player ${id.slice(0, 8)}`,
+                    angle,
 
-            isLocal,
+                    name: isLocal
+                        ? "You"
+                        : `Player ${id.slice(0, 8)}`,
 
-            alive: playerState.alive
+                    isLocal,
+
+                    alive: playerState.alive
+                });
+            }
         });
     }
 
+    // Draw all players and environmental objects
+    // together in vertical world order.
+    drawDepthSorted(renderQueue);
+
+    // Draw environmental diagnostics over
+    // the completed entity rendering.
+    if (SHOW_ENVIRONMENT_DEBUG) {
+        drawEnvironmentDebug(
+            ctx,
+            environmentObjects
+        );
+    }
+
     ctx.restore();
+
+    // Development-only depth sorting inspection.
+    if (SHOW_ENVIRONMENT_DEBUG) {
+        canvas.dataset.depthDebug = JSON.stringify(
+            sortDepthEntries(renderQueue).map(
+                (entry, index) => ({
+                    order: index,
+
+                    id: entry.id,
+
+                    bodyId: entry.bodyId,
+
+                    kind: entry.kind,
+
+                    y: entry.y
+                })
+            )
+        );
+    }
 
     if (SHOW_ENVIRONMENT_DEBUG) {
         canvas.dataset.environmentDebug = JSON.stringify({
