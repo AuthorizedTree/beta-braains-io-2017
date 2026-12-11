@@ -104,6 +104,17 @@ const SHOW_COLLISIONS =
         window.location.search
     ).get("collisions") === "1";
 
+
+// Enable input inspection only during local development.
+const SHOW_INPUT_DEBUG =
+    (
+        window.location.hostname === "127.0.0.1" ||
+        window.location.hostname === "localhost"
+    ) &&
+    new URLSearchParams(
+        window.location.search
+    ).get("inputDebug") === "1";
+
 // Load Fortress before joining the room.
 hud.textContent = "Loading Fortress...";
 
@@ -389,6 +400,90 @@ game.onFrame(({ state, self }) => {
     }
 
     ctx.restore();
+
+    // Local multiplayer input inspection.
+    if (SHOW_INPUT_DEBUG) {
+        const rect = canvas.getBoundingClientRect();
+
+        // Convert the local player's position
+        // into browser viewport coordinates.
+        const screenX =
+            (playerPosition.x - camera.x) *
+            camera.zoom + camera.offsetX;
+
+        const screenY =
+            (playerPosition.y - camera.y) *
+            camera.zoom + camera.offsetY;
+
+        const debugPlayers = Object.fromEntries(
+            playerEntries.map(([id, state]) => {
+                const body = orderedBodies.find(
+                    body => body.id === state.body
+                );
+
+                const visualAngle =
+                    id === player
+                        ? decodeAimAngle(localAim)
+                        : remoteAimAngles.get(id) ??
+                          decodeAimAngle(state.aim);
+
+                return [
+                    id,
+                    {
+                        position: body
+                            ? {
+                                x: body.x * SCALE,
+                                y: body.y * SCALE
+                            }
+                            : null,
+
+                        move: [...state.move],
+
+                        aim: state.aim,
+
+                        aimDegrees:
+                            decodeAimAngle(state.aim) *
+                            180 / Math.PI,
+
+                        visualAimDegrees:
+                            visualAngle * 180 / Math.PI,
+
+                        fireHeld: state.fireHeld,
+
+                        secondaryHeld:
+                            state.secondaryHeld,
+
+                        firePress: state.firePress,
+
+                        secondaryPress:
+                            state.secondaryPress,
+
+                        health: state.health,
+
+                        stamina: state.stamina,
+
+                        alive: state.alive
+                    }
+                ];
+            })
+        );
+
+        canvas.dataset.inputDebug = JSON.stringify({
+            localId: player,
+
+            frame: game.frame,
+
+            localScreen: {
+                x: rect.left +
+                    screenX * rect.width / view.width,
+
+                y: rect.top +
+                    screenY * rect.height / view.height
+            },
+
+            players: debugPlayers
+        });
+    }
 
     const localPlayer =
         renderState.players[player];

@@ -24,7 +24,8 @@
     "typecheck": "tsc --noEmit",
     "test:simulation": "moddio test",
     "verify": "npm run prepare:game && npm run test:unit && npm run typecheck && npm run test:simulation",
-    "test:input": "node --test tests/input/*.test.mjs"
+    "test:input": "node --test tests/input/*.test.mjs",
+    "test:multiplayer-input": "node tests/browser/multiplayer-input.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
