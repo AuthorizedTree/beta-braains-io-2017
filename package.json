@@ -30,7 +30,9 @@
     "verify:extended": "npm run verify && npm run test:browser",
     "inspect:objects": "node scripts/inspect-map-objects.mjs",
     "classify:objects": "node scripts/classify-map-objects.mjs",
-    "test:environment": "node --test tests/environment/*.test.mjs"
+    "test:environment": "node --test tests/environment/*.test.mjs",
+    "prepare:environment": "node scripts/prepare-environment-objects.mjs",
+    "preview:environment": "node scripts/preview-environment-objects.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
