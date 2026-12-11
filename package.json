@@ -14,7 +14,7 @@
     "prepare:maps": "node scripts/prepare-runtime-maps.mjs",
     "validate:fortress": "node scripts/validate-fortress-layout.mjs",
     "test:world": "node --test tests/world/*.test.mjs",
-    "test:unit": "node --test tests/maps/*.test.mjs tests/world/*.test.mjs tests/game/*.test.mjs tests/players/*.test.mjs tests/rendering/*.test.mjs tests/input/*.test.mjs",
+    "test:unit": "node --test tests/maps/*.test.mjs tests/world/*.test.mjs tests/game/*.test.mjs tests/players/*.test.mjs tests/rendering/*.test.mjs tests/input/*.test.mjs tests/environment/*.test.mjs",
     "test:game": "node --test tests/game/*.test.mjs",
     "test:players": "node --test tests/players/*.test.mjs",
     "test:rendering": "node --test tests/rendering/*.test.mjs",
@@ -28,7 +28,9 @@
     "test:multiplayer-input": "node tests/browser/multiplayer-input.test.mjs",
     "test:controls": "npm run test:input && npm run test:rendering",
     "verify:extended": "npm run verify && npm run test:browser",
-    "inspect:objects": "node scripts/inspect-map-objects.mjs"
+    "inspect:objects": "node scripts/inspect-map-objects.mjs",
+    "classify:objects": "node scripts/classify-map-objects.mjs",
+    "test:environment": "node --test tests/environment/*.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
