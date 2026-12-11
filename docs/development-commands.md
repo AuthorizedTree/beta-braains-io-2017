@@ -119,3 +119,68 @@ Executes map preparation, collision generation, Fortress validation, unit tests,
 Recovered historical maps, tilesheets, sprites and generated collision data may be excluded from Git.
 
 A fresh repository checkout requires the appropriate local historical assets before the game preparation and development commands can succeed.
+## Phase 5 — Player Control Testing
+
+### Input tests
+
+`npm run test:input`
+
+Tests mouse aiming, keyboard movement, mouse buttons and combined player input processing.
+
+### Rendering tests
+
+`npm run test:rendering`
+
+Tests camera calculations, legacy character orientation utilities and remote aiming interpolation.
+
+### Combined control tests
+
+`npm run test:controls`
+
+Executes both the input and rendering test suites.
+
+### Extended verification
+
+`npm run verify:extended`
+
+Executes the standard project verification pipeline followed by the automated Modd.io browser movement scenario.
+
+Stop any existing development server before running extended verification.
+
+### Multiplayer input verification
+
+Start the development server in the first terminal:
+
+`npm run dev`
+
+Run the multiplayer input test in a second terminal:
+
+`npm run test:multiplayer-input`
+
+The test launches two independent Chromium browser clients and verifies synchronized movement, aiming, mouse buttons, focus-loss protection and player disconnection.
+
+### Browser Test Requirements
+
+Install project dependencies:
+
+`npm install`
+
+Install the required Chromium headless browser if necessary:
+
+`npx playwright-core install chromium-headless-shell`
+
+### Developer Inspection Modes
+
+- Normal gameplay: `http://127.0.0.1:8787/`
+- Map preview: `http://127.0.0.1:8787/?mapPreview=1`
+- Collision overlay: `http://127.0.0.1:8787/?collisions=1`
+- Input inspection: `http://127.0.0.1:8787/?inputDebug=1`
+- Combined inspection: `http://127.0.0.1:8787/?collisions=1&inputDebug=1`
+
+### Browser Test Artifacts
+
+The Modd.io browser scenario generates artifacts under `.moddio/play/`.
+
+The multiplayer input test generates artifacts under `.moddio/input-test/`.
+
+Generated test artifacts must remain excluded from version control.
