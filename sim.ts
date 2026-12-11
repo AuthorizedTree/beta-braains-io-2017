@@ -1,4 +1,8 @@
 import {
+    createEnvironmentPhysicsDiagnostics
+} from "./src/environment/object-physics-diagnostics.ts";
+
+import {
     createSyncTestEnvironment,
     getSyncTestDefinition
 } from "./src/environment/environment-sync-fixture.ts";
@@ -477,16 +481,43 @@ export default defineSim({
             });
         }
 
-        return {
-            mapId: state.mapId,
-            tick: state.tick,
-            players: state.players,
-            bodies,
-            environmentObjects: createEnvironmentRenderObjects(
+        const environmentObjects =
+            createEnvironmentRenderObjects(
                 state.environment,
                 world,
                 SCALE
-            )
+            );
+
+        // Only export detailed physics measurements
+        // when the development fixture is enabled.
+        const environmentPhysicsDiagnostics =
+            ENABLE_ENVIRONMENT_SYNC_TEST
+                ? createEnvironmentPhysicsDiagnostics(
+                    state.environment,
+
+                    environmentObjects,
+
+                    world,
+
+                    SCALE,
+
+                    getSyncTestDefinition
+                )
+                : [];
+
+        return {
+            mapId: state.mapId,
+
+            tick: state.tick,
+
+            players: state.players,
+
+            bodies,
+
+            environmentObjects,
+
+            environmentPhysicsDiagnostics
         };
+
     }
 });

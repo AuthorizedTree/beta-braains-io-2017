@@ -1,4 +1,12 @@
 import {
+    drawEnvironmentPhysicsOverlay
+} from "./rendering/environment-physics-overlay.ts";
+
+import type {
+    EnvironmentPhysicsDiagnostic
+} from "../src/environment/object-physics-diagnostics.ts";
+
+import {
     drawDepthSorted,
     sortDepthEntries
 } from "./rendering/depth-sorting.ts";
@@ -154,6 +162,12 @@ const SHOW_ENVIRONMENT_DEBUG =
         window.location.search
     ).get("environmentDebug") === "1";
 
+const SHOW_PHYSICS_DEBUG =
+    SHOW_ENVIRONMENT_DEBUG &&
+    new URLSearchParams(
+        window.location.search
+    ).get("physicsDebug") === "1";
+
 // Load Fortress before joining the room.
 hud.textContent = "Loading Fortress...";
 
@@ -235,6 +249,10 @@ game.onFrame(({ state, self }) => {
     const environmentObjects = (
         renderState.environmentObjects ?? []
     ) as readonly EnvironmentRenderObject[];
+
+    const environmentPhysicsDiagnostics = (
+        renderState.environmentPhysicsDiagnostics ?? []
+    ) as readonly EnvironmentPhysicsDiagnostic[];
 
     if (
         renderState.mapId !==
@@ -485,12 +503,10 @@ game.onFrame(({ state, self }) => {
         });
     }
 
-    // Draw all players and environmental objects
-    // together in vertical world order.
+    // Execute shared player/object rendering.
     drawDepthSorted(renderQueue);
 
-    // Draw environmental diagnostics over
-    // the completed entity rendering.
+    // Existing environmental collision diagnostics.
     if (SHOW_ENVIRONMENT_DEBUG) {
         drawEnvironmentDebug(
             ctx,
@@ -498,7 +514,31 @@ game.onFrame(({ state, self }) => {
         );
     }
 
+    // NEW: Detailed physics diagnostics.
+    if (SHOW_PHYSICS_DEBUG) {
+        drawEnvironmentPhysicsOverlay(
+            ctx,
+            environmentPhysicsDiagnostics
+        );
+    }
+
     ctx.restore();
+
+    if (SHOW_PHYSICS_DEBUG) {
+        canvas.dataset.physicsDebug = JSON.stringify({
+            localId: player,
+
+            renderTick: renderState.tick,
+
+            mapId: renderState.mapId,
+
+            objectCount:
+                environmentPhysicsDiagnostics.length,
+
+            objects:
+                environmentPhysicsDiagnostics
+        });
+    }
 
     // Development-only depth sorting inspection.
     if (SHOW_ENVIRONMENT_DEBUG) {

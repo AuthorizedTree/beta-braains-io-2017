@@ -137,6 +137,7 @@
             </option>
         </select>
 
+        
         <label>
             <input
                 type="checkbox"
@@ -146,8 +147,19 @@
             Show collisions
         </label>
 
+        <!-- NEW: Detailed physics diagnostics checkbox -->
+        <label>
+            <input
+                type="checkbox"
+                id="physics-debug"
+                checked
+            >
+            Show physics diagnostics
+        </label>
+
         <span id="status">Connecting...</span>
     </div>
+
 
     <canvas
         id="arena"
@@ -174,8 +186,14 @@
     const collisions =
         document.getElementById("collisions");
 
+    // NEW: Retrieve the physics diagnostics checkbox.
+    const physicsDebug =
+        document.getElementById("physics-debug");
+
     const objectProfile =
         document.getElementById("object-profile");
+    
+
 
     const keys = new Set();
 
@@ -392,6 +410,124 @@
         );
     }
 
+    function drawPhysicsVelocity(object) {
+        if (
+            object.velocityX === null ||
+            object.velocityY === null ||
+            object.speed === null ||
+            object.speed <= 0.1
+        ) {
+            return;
+        }
+
+        const angle = Math.atan2(
+            object.velocityY,
+
+            object.velocityX
+        );
+
+        const length = Math.min(
+            object.speed * 0.5,
+
+            120
+        );
+
+        const endX =
+            object.x + Math.cos(angle) * length;
+
+        const endY =
+            object.y + Math.sin(angle) * length;
+
+        ctx.save();
+
+        ctx.strokeStyle = "#34d399";
+
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+
+        ctx.moveTo(object.x, object.y);
+
+        ctx.lineTo(endX, endY);
+
+        ctx.lineTo(
+            endX - 9 * Math.cos(angle - 0.5),
+
+            endY - 9 * Math.sin(angle - 0.5)
+        );
+
+        ctx.moveTo(endX, endY);
+
+        ctx.lineTo(
+            endX - 9 * Math.cos(angle + 0.5),
+
+            endY - 9 * Math.sin(angle + 0.5)
+        );
+
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawPhysicsVelocity(object) {
+        if (
+            object.velocityX === null ||
+            object.velocityY === null ||
+            object.speed === null ||
+            object.speed <= 0.1
+        ) {
+            return;
+        }
+
+        const angle = Math.atan2(
+            object.velocityY,
+
+            object.velocityX
+        );
+
+        const length = Math.min(
+            object.speed * 0.5,
+
+            120
+        );
+
+        const endX =
+            object.x + Math.cos(angle) * length;
+
+        const endY =
+            object.y + Math.sin(angle) * length;
+
+        ctx.save();
+
+        ctx.strokeStyle = "#34d399";
+
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+
+        ctx.moveTo(object.x, object.y);
+
+        ctx.lineTo(endX, endY);
+
+        ctx.lineTo(
+            endX - 9 * Math.cos(angle - 0.5),
+
+            endY - 9 * Math.sin(angle - 0.5)
+        );
+
+        ctx.moveTo(endX, endY);
+
+        ctx.lineTo(
+            endX - 9 * Math.cos(angle + 0.5),
+
+            endY - 9 * Math.sin(angle + 0.5)
+        );
+
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
     function drawHiddenItemSlot(slot) {
         // Only exposed locations receive a marker.
         if (slot.covered) {
@@ -523,6 +659,15 @@
         for (const player of state.players) {
             drawPlayer(player);
         }
+
+        if (physicsDebug.checked) {
+            for (
+                const object of
+                state.physicsDiagnostics ?? []
+            ) {
+                drawPhysicsVelocity(object);
+            }
+        }
         
         const slots = state.hiddenItemSlots ?? [];
 
@@ -600,6 +745,91 @@
 
                 ""
             );
+        }
+
+        if (physicsDebug.checked) {
+            lines.push(
+                "",
+                "Detailed Physics Diagnostics",
+                "--------------------------------"
+            );
+
+            const formatNumber = value =>
+                typeof value === "number"
+                    ? value.toFixed(3)
+                    : "Unavailable";
+
+            for (
+                const object of
+                state.physicsDiagnostics ?? []
+            ) {
+                const activity =
+                    object.awake === null
+                        ? "UNKNOWN"
+                        : object.awake
+                            ? "AWAKE"
+                            : "SLEEPING";
+
+                lines.push(
+                    "",
+
+                    `Object: ${object.id}`,
+
+                    `Definition: ${object.definitionId}`,
+
+                    `Body ID: ${object.bodyId}`,
+
+                    `GID: ${object.gid}`,
+
+                    `Activity: ${activity}`,
+
+                    `Mass: ${formatNumber(object.mass)}`,
+
+                    `Velocity X: ${
+                        formatNumber(object.velocityX)
+                    } px/s`,
+
+                    `Velocity Y: ${
+                        formatNumber(object.velocityY)
+                    } px/s`,
+
+                    `Speed: ${
+                        formatNumber(object.speed)
+                    } px/s`,
+
+                    `Angular velocity: ${
+                        formatNumber(object.angularVelocity)
+                    } deg/s`,
+
+                    `Displacement: ${
+                        formatNumber(object.displacement)
+                    } px`,
+
+                    `Configured density: ${object.density}`,
+
+                    `Configured friction: ${object.friction}`,
+
+                    `Configured restitution: ${
+                        object.restitution
+                    }`,
+
+                    `Configured linear damping: ${
+                        object.linearDamping
+                    }`,
+
+                    `Configured angular damping: ${
+                        object.angularDamping
+                    }`,
+
+                    `Fixed rotation: ${
+                        object.fixedRotation
+                    }`,
+
+                    `Loot eligible: ${
+                        object.lootEligible
+                    }`
+                );
+            }
         }
 
         statistics.textContent = lines.join("\n");

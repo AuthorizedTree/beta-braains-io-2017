@@ -1,4 +1,8 @@
 import {
+    createEnvironmentPhysicsDiagnostics
+} from "../../src/environment/object-physics-diagnostics.ts";
+
+import {
     createHiddenItemSlots,
     updateHiddenItemCoverage
 } from "../../src/loot/hidden-item-slots.ts";
@@ -296,8 +300,23 @@ export function createPushingLab({
             currentObjects
         );
 
+        // NEW: Inspect current physical bodies.
+        const physicsDiagnostics =
+            createEnvironmentPhysicsDiagnostics(
+                environment,
+
+                currentObjects,
+
+                world,
+
+                scale
+            );
+
         return {
             tick,
+
+            // NEW: Detailed physics measurements.
+            physicsDiagnostics,
 
             hiddenItemSlots:
                 Object.values(hiddenItemSlots)
