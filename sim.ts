@@ -1,4 +1,17 @@
 import {
+    createSyncTestEnvironment,
+    getSyncTestDefinition
+} from "./src/environment/environment-sync-fixture.ts";
+
+import {
+    createEnvironmentRenderObjects
+} from "./src/environment/object-render-state.ts";
+
+import {
+    createEnvironmentBodies
+} from "./src/physics/object-physics.ts";
+
+import {
     FORTRESS_COLLISIONS
 } from "./src/world/generated/fortress-collisions";
 
@@ -38,6 +51,10 @@ import {
     findFreeSpawnSlot
 } from "./src/players/spawn-slots";
 
+// Development-only multiplayer physics fixture.
+// Keep disabled during normal Fortress gameplay.
+const ENABLE_ENVIRONMENT_SYNC_TEST = false;
+
 const SCALE = GAME_CONFIG.world.physicsScale;
 
 const TICK_RATE =
@@ -66,7 +83,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "4",
+    version: "5",
 
     tickRate: TICK_RATE,
 
@@ -178,10 +195,37 @@ export default defineSim({
             );
         }
 
-        return createGameState(
+        // NEW: Initialize authoritative game state.
+        const state = createGameState(
             GAME_CONFIG.world.initialMapId
         );
+
+        // NEW: Initialize optional synchronization fixture.
+        if (ENABLE_ENVIRONMENT_SYNC_TEST) {
+            state.environment = createSyncTestEnvironment(
+                state.mapId,
+                FORTRESS_COLLISIONS
+            );
+
+            createEnvironmentBodies(
+                world,
+                pl,
+                state.environment,
+                SCALE,
+                getSyncTestDefinition
+            );
+        } else {
+            createEnvironmentBodies(
+                world,
+                pl,
+                state.environment,
+                SCALE
+            );
+        }
+
+        return state;
     },
+
 
     /**
      * Create a player when they join the room.
@@ -396,7 +440,12 @@ export default defineSim({
             mapId: state.mapId,
             tick: state.tick,
             players: state.players,
-            bodies
+            bodies,
+            environmentObjects: createEnvironmentRenderObjects(
+                state.environment,
+                world,
+                SCALE
+            )
         };
     }
 });

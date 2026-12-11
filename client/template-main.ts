@@ -1,4 +1,16 @@
 import {
+    drawEnvironmentDebug
+} from "./rendering/environment-debug-renderer.ts";
+
+import {
+    getEnvironmentRenderAngle
+} from "../src/environment/object-render-state.ts";
+
+import type {
+    EnvironmentRenderObject
+} from "../src/environment/object-render-state.ts";
+
+import {
     drawPlayer
 } from "./rendering/player-renderer";
 
@@ -115,6 +127,15 @@ const SHOW_INPUT_DEBUG =
         window.location.search
     ).get("inputDebug") === "1";
 
+const SHOW_ENVIRONMENT_DEBUG =
+    (
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1"
+    ) &&
+    new URLSearchParams(
+        window.location.search
+    ).get("environmentDebug") === "1";
+
 // Load Fortress before joining the room.
 hud.textContent = "Loading Fortress...";
 
@@ -184,6 +205,10 @@ game.onFrame(({ state, self }) => {
     if (!renderState) {
         return;
     }
+
+    const environmentObjects = (
+        renderState.environmentObjects ?? []
+    ) as readonly EnvironmentRenderObject[];
 
     if (
         renderState.mapId !==
@@ -284,7 +309,14 @@ game.onFrame(({ state, self }) => {
         drawCollisionOverlay(ctx);
     }
 
-    
+    // Draw synchronized environmental objects.
+    if (SHOW_ENVIRONMENT_DEBUG) {
+        drawEnvironmentDebug(
+            ctx,
+
+            environmentObjects
+        );
+    }
 
     // Associate physics bodies with player states.
     const playerEntries = Object.entries(
@@ -400,6 +432,41 @@ game.onFrame(({ state, self }) => {
     }
 
     ctx.restore();
+
+    if (SHOW_ENVIRONMENT_DEBUG) {
+        canvas.dataset.environmentDebug = JSON.stringify({
+            localId: player,
+
+            renderTick: renderState.tick,
+
+            mapId: renderState.mapId,
+
+            objectCount: environmentObjects.length,
+
+            objects: environmentObjects.map(object => ({
+                id: object.id,
+
+                bodyId: object.bodyId,
+
+                definitionId: object.definitionId,
+
+                gid: object.gid,
+
+                x: object.x,
+
+                y: object.y,
+
+                angle: getEnvironmentRenderAngle(
+                    object
+                ),
+
+                rotationDegrees:
+                    getEnvironmentRenderAngle(
+                        object
+                    ) * 180 / Math.PI
+            }))
+        });
+    }
 
     // Local multiplayer input inspection.
     if (SHOW_INPUT_DEBUG) {

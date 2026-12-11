@@ -1,0 +1,174 @@
+
+import {
+    getObjectDefinition
+} from "./object-registry.ts";
+
+import {
+    createObjectPlacement
+} from "./object-placement.ts";
+
+import {
+    createEnvironmentState
+} from "./object-state.ts";
+
+import type {
+    EnvironmentalObjectDefinition
+} from "./object-definition.ts";
+
+export const SYNC_TEST_CRATE = {
+    mapId: "fortress-v1",
+
+    historicalId: 900001,
+
+    gid: 129,
+
+    x: 1568,
+
+    y: 1760,
+
+    width: 64,
+
+    height: 64
+} as const;
+
+interface StaticRectangle {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+/**
+ * Development-only object definition.
+ *
+ * Reuses the verified Two Houses crate
+ * without modifying the historical registry.
+ */
+export function getSyncTestDefinition(
+    mapId: string,
+
+    gid: number
+): EnvironmentalObjectDefinition | undefined {
+    if (
+        mapId !== SYNC_TEST_CRATE.mapId ||
+        gid !== SYNC_TEST_CRATE.gid
+    ) {
+        return undefined;
+    }
+
+    const source = getObjectDefinition(
+        "two-houses",
+        gid
+    );
+
+    if (!source) {
+        throw new Error(
+            "Missing source crate definition"
+        );
+    }
+
+    return {
+        ...source,
+
+        id: "dev-fortress-crate-129",
+
+        mapId: SYNC_TEST_CRATE.mapId,
+
+        name: "Development synchronization crate",
+
+        sprite: { ...source.sprite },
+
+        collision: { ...source.collision },
+
+        physics: { ...source.physics },
+
+        lootEligible: false
+    };
+}
+
+/**
+ * Create a temporary environment for
+ * multiplayer synchronization tests.
+ */
+export function createSyncTestEnvironment(
+    mapId: string,
+
+    staticRectangles: readonly StaticRectangle[]
+) {
+    const crate = SYNC_TEST_CRATE;
+
+    if (mapId !== crate.mapId) {
+        throw new Error(
+            "Synchronization fixture requires Fortress"
+        );
+    }
+
+    const halfWidth = crate.width / 2;
+
+    const halfHeight = crate.height / 2;
+
+    const margin = 2;
+
+    const overlapsStaticGeometry =
+        staticRectangles.some(rectangle =>
+            crate.x + halfWidth + margin >
+                rectangle.x &&
+
+            crate.x - halfWidth - margin <
+                rectangle.x + rectangle.width &&
+
+            crate.y + halfHeight + margin >
+                rectangle.y &&
+
+            crate.y - halfHeight - margin <
+                rectangle.y + rectangle.height
+        );
+
+    if (overlapsStaticGeometry) {
+        throw new Error(
+            "Synchronization crate overlaps static geometry"
+        );
+    }
+
+    const definition = getSyncTestDefinition(
+        crate.mapId,
+        crate.gid
+    );
+
+    if (!definition) {
+        throw new Error(
+            "Missing synchronization fixture definition"
+        );
+    }
+
+    const placement = createObjectPlacement(
+        {
+            id: crate.historicalId,
+
+            name: "development-sync-crate",
+
+            type: "dynamic",
+
+            gid: crate.gid,
+
+            x: crate.x - halfWidth,
+
+            y: crate.y + halfHeight,
+
+            width: crate.width,
+
+            height: crate.height,
+
+            rotation: 0,
+
+            visible: true
+        },
+
+        definition
+    );
+
+    return createEnvironmentState(
+        mapId,
+        [placement]
+    );
+}
