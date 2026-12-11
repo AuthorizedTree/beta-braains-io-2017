@@ -88,9 +88,82 @@ Generated benchmark reports include system information, timing statistics, envir
 - Late-join snapshot: 69,880 bytes
 - Deterministic synchronization mismatches: 0
 
+## Phase 6 Final SDK Baseline
+
+- Simulation version: 6
+- Tick rate: 20 Hz
+- Network input size: 7 bytes
+- Average tick cost at 16 players: 0.047 ms
+- Rollback cost: 0.534 ms
+- State cloning cost: 0.399 ms
+- State size: 73,248 bytes
+- Late-join snapshot: 69,880 bytes
+- Upload per client at 8 players: 39 B/s
+- Download per client at 8 players: 311 B/s
+- Client sessions tested: 11
+- Simulation frames: 2,010
+- Frame hashes compared: 18,182
+- Synchronization mismatches: 0
+- Node.js V8 determinism: PASS
+- Additional JavaScript engines: Not yet tested
+
 ## Environmental Benchmark Results
 
-Pending local benchmark execution.
+Benchmark date: December 11, 2026
+
+### Testing Hardware
+
+- CPU: AMD Ryzen 7 9800X3D
+- Node.js: v24.24.0
+- Simulation frequency: 20 Hz
+- Tick processing budget: 50 ms
+
+### Full Benchmark Results
+
+| Scenario | Players | Objects | Average (ms) | P95 (ms) | P99 (ms) |
+|---|---:|---:|---:|---:|---:|
+| baseline-16 | 16 | 0 | 0.0142 | 0.0373 | 0.1070 |
+| small-8 | 8 | 44 | 0.0530 | 0.1179 | 0.2341 |
+| standard-32 | 32 | 44 | 0.0947 | 0.1923 | 0.3272 |
+| large-64 | 64 | 44 | 0.1253 | 0.2272 | 0.3222 |
+| maximum-80 | 80 | 44 | 0.1439 | 0.2462 | 0.3742 |
+| extended-100 | 80 | 100 | 0.2542 | 0.4403 | 0.6114 |
+| extreme-200 | 80 | 200 | 0.3747 | 0.5342 | 0.6829 |
+| historical-32 | 32 | 44 | 0.0621 | 0.1285 | 0.1689 |
+| historical-80 | 80 | 44 | 0.1112 | 0.2153 | 0.3216 |
+
+### Benchmark Summary
+
+- Completed scenarios: 9
+- Total measured ticks: 16,200
+- Over-budget ticks: 0
+- Highest observed P95 processing time: 0.5342 ms
+- Highest observed individual tick cost: 1.3506 ms
+- Maximum simulated player count: 80
+- Maximum movable object count: 200
+- All scenarios received the EXCELLENT assessment.
+
+### Historical 80-Player Scenario
+
+- Historical environmental objects: 44
+- Hidden item locations: 44
+- Average tick processing time: 0.1112 ms
+- P95 processing time: 0.2153 ms
+- P95 budget utilization: 0.43%
+- Environmental JSON state size: 22,794 bytes
+- Render JSON payload size: 19,375 bytes
+- Sampled maximum displacement: 847.15 pixels
+- Sampled peak exposed loot locations: 41
+
+### Optimization Decision
+
+No immediate environmental physics optimization is required for the tested workloads.
+
+The existing hidden item coverage algorithm remains unchanged.
+
+Spatial partitioning, transform caching and allocation reduction will be reconsidered after additional gameplay systems are introduced and production workloads are measured.
+
+These results describe standalone environmental benchmarks and do not establish production multiplayer server capacity.
 
 ## Limitations
 
