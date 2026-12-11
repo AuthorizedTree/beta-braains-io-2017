@@ -27,7 +27,8 @@
     "test:input": "node --test tests/input/*.test.mjs",
     "test:multiplayer-input": "node tests/browser/multiplayer-input.test.mjs",
     "test:controls": "npm run test:input && npm run test:rendering",
-    "verify:extended": "npm run verify && npm run test:browser"
+    "verify:extended": "npm run verify && npm run test:browser",
+    "inspect:objects": "node scripts/inspect-map-objects.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
