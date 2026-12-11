@@ -33,11 +33,14 @@
     "test:environment": "node --test tests/environment/*.test.mjs",
     "prepare:environment": "node scripts/prepare-environment-objects.mjs",
     "preview:environment": "node scripts/preview-environment-objects.mjs",
-    "validate:environment": "node scripts/validate-environment-state.mjs"
+    "validate:environment": "node scripts/validate-environment-state.mjs",
+    "validate:environment-physics": "node scripts/validate-environment-physics.mjs",
+    "dev:physics-lab": "node scripts/run-pushing-lab.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "moddio": "^0.13.4",
+    "planck-js": "0.3.22",
     "playwright-core": "^1.66.0",
     "typescript": "^5.7.2"
   }

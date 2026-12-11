@@ -1,0 +1,498 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1"
+    >
+
+    <title>Beta Braains.io - Physics Lab</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background: #161b22;
+            color: #e6edf3;
+            font-family: Arial, sans-serif;
+        }
+
+        main {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+        }
+
+        p {
+            color: #a8b3c2;
+            line-height: 1.5;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            border: 2px solid #46534b;
+            border-radius: 8px;
+            background: #528b63;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 16px;
+            margin: 16px 0;
+        }
+
+        button {
+            background: #263449;
+            color: white;
+            border: 1px solid #46566b;
+            border-radius: 6px;
+            padding: 10px 16px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #354761;
+        }
+
+        pre {
+            background: #21262d;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 16px;
+            line-height: 1.5;
+            overflow: auto;
+        }
+
+        #status {
+            color: #a8b3c2;
+        }
+    </style>
+</head>
+
+<body>
+<main>
+    <h1>Environmental Physics Laboratory</h1>
+
+    <p>
+        Use WASD or the arrow keys to move.
+        Walk into crates to push them.
+        Test centered and off-center collisions.
+    </p>
+
+    <div class="toolbar">
+        <button id="reset">
+            Reset laboratory
+        </button>
+
+        <label>
+            <input
+                type="checkbox"
+                id="collisions"
+                checked
+            >
+            Show collisions
+        </label>
+
+        <span id="status">Connecting...</span>
+    </div>
+
+    <canvas
+        id="arena"
+        width="900"
+        height="600"
+    ></canvas>
+
+    <pre id="statistics"></pre>
+</main>
+
+<script>
+    const canvas =
+        document.getElementById("arena");
+
+    const ctx =
+        canvas.getContext("2d");
+
+    const statistics =
+        document.getElementById("statistics");
+
+    const status =
+        document.getElementById("status");
+
+    const collisions =
+        document.getElementById("collisions");
+
+    const keys = new Set();
+
+    const supportedKeys = new Set([
+        "KeyW",
+        "KeyA",
+        "KeyS",
+        "KeyD",
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight"
+    ]);
+
+    let state = null;
+
+    let busy = false;
+
+    let resetRequested = false;
+
+    window.addEventListener(
+        "keydown",
+        event => {
+            if (!supportedKeys.has(event.code)) {
+                return;
+            }
+
+            event.preventDefault();
+            keys.add(event.code);
+        }
+    );
+
+    window.addEventListener(
+        "keyup",
+        event => {
+            keys.delete(event.code);
+        }
+    );
+
+    window.addEventListener(
+        "blur",
+        () => keys.clear()
+    );
+
+    document.addEventListener(
+        "visibilitychange",
+        () => keys.clear()
+    );
+
+    document.getElementById("reset")
+        .addEventListener("click", () => {
+            keys.clear();
+            resetRequested = true;
+        });
+
+    function movement() {
+        const right =
+            keys.has("KeyD") ||
+            keys.has("ArrowRight");
+
+        const left =
+            keys.has("KeyA") ||
+            keys.has("ArrowLeft");
+
+        const down =
+            keys.has("KeyS") ||
+            keys.has("ArrowDown");
+
+        const up =
+            keys.has("KeyW") ||
+            keys.has("ArrowUp");
+
+        return [
+            (Number(right) - Number(left)) * 127,
+            (Number(down) - Number(up)) * 127
+        ];
+    }
+
+    function drawGrid() {
+        ctx.strokeStyle =
+            "rgba(255, 255, 255, 0.07)";
+
+        ctx.lineWidth = 1;
+
+        for (
+            let x = 0;
+            x < canvas.width;
+            x += 64
+        ) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, canvas.height);
+            ctx.stroke();
+        }
+
+        for (
+            let y = 0;
+            y < canvas.height;
+            y += 64
+        ) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(canvas.width, y);
+            ctx.stroke();
+        }
+    }
+
+    function drawObject(object) {
+        // Original object position.
+        ctx.save();
+
+        ctx.strokeStyle =
+            "rgba(255,255,255,0.4)";
+
+        ctx.setLineDash([5, 5]);
+
+        ctx.strokeRect(
+            object.initialX - object.width / 2,
+            object.initialY - object.height / 2,
+            object.width,
+            object.height
+        );
+
+        ctx.restore();
+
+        // Current physical transform.
+        ctx.save();
+
+        ctx.translate(
+            object.x,
+            object.y
+        );
+
+        ctx.rotate(object.angle);
+
+        ctx.fillStyle = "#ae854d";
+
+        ctx.fillRect(
+            -object.width / 2,
+            -object.height / 2,
+            object.width,
+            object.height
+        );
+
+        ctx.strokeStyle = "#765432";
+        ctx.lineWidth = 3;
+
+        ctx.strokeRect(
+            -object.width / 2,
+            -object.height / 2,
+            object.width,
+            object.height
+        );
+
+        ctx.lineWidth = 8;
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            -object.width / 2 + 8,
+            object.height / 2 - 8
+        );
+
+        ctx.lineTo(
+            object.width / 2 - 8,
+            -object.height / 2 + 8
+        );
+
+        ctx.stroke();
+
+        if (collisions.checked) {
+            ctx.strokeStyle = "#60a5fa";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+
+            ctx.strokeRect(
+                -object.collisionWidth / 2,
+                -object.collisionHeight / 2,
+
+                object.collisionWidth,
+                object.collisionHeight
+            );
+        }
+
+        ctx.restore();
+
+        ctx.fillStyle = "white";
+        ctx.font = "12px Arial";
+        ctx.textAlign = "center";
+
+        ctx.fillText(
+            object.id,
+            object.x,
+            object.y - object.height / 2 - 12
+        );
+    }
+
+    function drawPlayer(player) {
+        ctx.beginPath();
+
+        ctx.arc(
+            player.x,
+            player.y,
+            player.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fillStyle = "#b59a5e";
+        ctx.fill();
+
+        ctx.strokeStyle =
+            collisions.checked
+                ? "#facc15"
+                : "#8c784a";
+
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = "white";
+        ctx.font = "12px Arial";
+        ctx.textAlign = "center";
+
+        ctx.fillText(
+            "Player",
+            player.x,
+            player.y - player.radius - 10
+        );
+    }
+
+    function render() {
+        if (!state) {
+            return;
+        }
+
+        ctx.fillStyle = "#528b63";
+
+        ctx.fillRect(
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+        drawGrid();
+
+        for (const wall of state.walls) {
+            ctx.fillStyle = "#92968b";
+
+            ctx.fillRect(
+                wall.x,
+                wall.y,
+                wall.width,
+                wall.height
+            );
+
+            if (collisions.checked) {
+                ctx.strokeStyle = "#ef4444";
+                ctx.lineWidth = 2;
+
+                ctx.strokeRect(
+                    wall.x,
+                    wall.y,
+                    wall.width,
+                    wall.height
+                );
+            }
+        }
+
+        for (const object of state.objects) {
+            drawObject(object);
+        }
+
+        for (const player of state.players) {
+            drawPlayer(player);
+        }
+
+        const lines = [
+            `Simulation tick: ${state.tick}`,
+            `Movable objects: ${state.objects.length}`,
+            ""
+        ];
+
+        for (const object of state.objects) {
+            lines.push(
+                object.id,
+
+                `Position: ${object.x.toFixed(2)}, ` +
+                    object.y.toFixed(2),
+
+                `Rotation: ${
+                    (object.angle * 180 / Math.PI)
+                        .toFixed(2)
+                } degrees`,
+
+                `Mass: ${object.mass.toFixed(3)}`,
+
+                `Speed: ${object.speed.toFixed(2)} px/s`,
+
+                `Displacement: ${
+                    object.displacement.toFixed(2)
+                } px`,
+
+                ""
+            );
+        }
+
+        statistics.textContent = lines.join("\n");
+    }
+
+    async function update() {
+        if (busy || document.hidden) {
+            return;
+        }
+
+        busy = true;
+
+        try {
+            const input = resetRequested
+                ? { reset: true }
+                : { move: movement() };
+
+            resetRequested = false;
+
+            const response = await fetch("/tick", {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body: JSON.stringify(input)
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    `HTTP ${response.status}`
+                );
+            }
+
+            state = await response.json();
+
+            status.textContent =
+                "Physics laboratory running";
+
+            render();
+        } catch (error) {
+            status.textContent =
+                `Connection error: ${error.message}`;
+        } finally {
+            busy = false;
+        }
+    }
+
+    // Request one fixed physics tick every 50 ms.
+    setInterval(update, 50);
+
+    update();
+</script>
+</body>
+</html>
