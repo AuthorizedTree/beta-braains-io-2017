@@ -234,7 +234,7 @@ test("uses provisional valid physics configurations", () => {
 
         assert.equal(
             definition.lootEligible,
-            false
+            true
         );
     }
 });

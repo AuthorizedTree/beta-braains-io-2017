@@ -477,18 +477,43 @@ try {
     // Test 9: Focus-loss reset.
     // -------------------------------------------------
 
+    // Confirm the player starts with neutral input.
+    const beforeFocusTest = await observeA(
+        player =>
+            player.move[0] === 0 &&
+            player.move[1] === 0 &&
+            !player.fireHeld &&
+            !player.secondaryHeld,
+
+        "neutral input before focus-loss test"
+    );
+
+    const expectedBlurPress =
+        (beforeFocusTest.firePress + 1) % 256;
+
+    await pageA.bringToFront();
+
     await pageA.keyboard.down("KeyD");
 
     await pageA.mouse.down({
         button: "left"
     });
 
+    // Confirm that the observer has received
+    // the latest movement and mouse press.
     const beforeBlur = await observeA(
         player =>
             player.move[0] === 1 &&
-            player.fireHeld,
+            player.move[1] === 0 &&
+            player.fireHeld &&
+            player.firePress === expectedBlurPress,
 
         "movement and primary button before blur"
+    );
+
+    console.log(
+        "State before blur:",
+        JSON.stringify(beforeBlur, null, 2)
     );
 
     // Exercise the actual browser blur handlers
@@ -572,6 +597,19 @@ try {
         await pageB.screenshot({
             path: `${OUTPUT_DIRECTORY}/failure.png`
         }).catch(() => {});
+    }
+
+    if (pageA && !pageA.isClosed()) {
+        console.error(
+            "Last Player A snapshot:",
+            JSON.stringify(
+                await readSnapshot(pageA).catch(
+                    () => null
+                ),
+                null,
+                2
+            )
+        );
     }
 
     console.error(

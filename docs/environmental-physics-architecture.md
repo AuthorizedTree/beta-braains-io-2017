@@ -100,3 +100,30 @@ Historical tile transformations and object coordinate origins must be accounted 
 ## Hidden Loot Foundation
 
 The environmental object architecture must preserve original
+
+## Static Collision Geometry Decision
+
+The existing grid-based static collision system will be retained.
+
+### Configuration
+
+- Tile dimensions: 64 × 64 pixels
+- Solid Fortress tile cells: 567
+- Merged static collision rectangles: 172
+- Player collision radius: 20 pixels
+
+### Design Decisions
+
+- Solid environmental tiles occupy their entire grid cell.
+- Horizontally adjacent solid cells continue to use merged collision rectangles.
+- Existing wall and fence classification rules remain unchanged.
+- Pixel-perfect static collision geometry is not required.
+- Dynamic environmental objects will use independent collision dimensions.
+- Dynamic environmental objects will not be restricted to grid-aligned movement.
+- Existing spawn point and transportation clearance checks remain active.
+
+### Rationale
+
+The current static collision system provides acceptable gameplay behavior, simplifies environmental physics and has already passed multiplayer regression testing.
+
+Development will prioritize movable furniture, debris, object synchronization and hidden loot infrastructure rather than refining individual static tile collision shapes.

@@ -137,7 +137,7 @@ function createDefinition(
         },
 
         // Reserved for the future loot system.
-        lootEligible: false,
+        lootEligible: true,
 
         configurationStatus: "provisional"
     };
