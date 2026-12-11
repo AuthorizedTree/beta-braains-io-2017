@@ -138,35 +138,35 @@ export function createPushingLab({
         );
     }
 
-    // Reuse the existing historical crate definition.
-    const definition = getObjectDefinition(
-        "two-houses",
-        129
-    );
-
-    if (!definition) {
-        throw new Error(
-            "Missing crate definition"
-        );
-    }
 
     // Synthetic laboratory placements.
     const placements = cratePositions.map(
         (position, index) => {
+            const gid = position.gid ?? 129;
+
+            const definition = getObjectDefinition(
+                "two-houses",
+                gid
+            );
+
+            if (!definition) {
+                throw new Error(
+                    `Missing laboratory object definition: ${gid}`
+                );
+            }
+
             const size = config.crateSize;
 
             return createObjectPlacement(
                 {
                     id: index + 1,
 
-                    name: "lab-crate",
+                    name: definition.name,
 
                     type: "dynamic",
 
-                    gid: 129,
+                    gid,
 
-                    // Convert the requested center into
-                    // a bottom-left Tiled origin.
                     x: position.x - size / 2,
                     y: position.y + size / 2,
 
@@ -174,6 +174,7 @@ export function createPushingLab({
                     height: size,
 
                     rotation: 0,
+
                     visible: true
                 },
                 definition
@@ -303,11 +304,25 @@ export function createPushingLab({
                     const velocity =
                         body.getLinearVelocity();
 
+                    const fixture = body.getFixtureList();
+
                     const x = position.x * scale;
                     const y = position.y * scale;
 
                     return {
                         id: state.instanceId,
+
+                        gid: state.gid,
+
+                        density: fixture.getDensity(),
+
+                        friction: fixture.getFriction(),
+
+                        linearDamping: body.getLinearDamping(),
+
+                        angularDamping: body.getAngularDamping(),
+
+                        angularSpeed: body.getAngularVelocity(),
 
                         x,
                         y,

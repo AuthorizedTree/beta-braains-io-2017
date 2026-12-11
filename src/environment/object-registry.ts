@@ -1,3 +1,7 @@
+import {
+    OBJECT_PHYSICS_PROFILES,
+    getTwoHousesPhysicsProfile
+} from "./object-physics-profiles.ts";
 
 import type {
     EnvironmentalObjectDefinition,
@@ -52,17 +56,7 @@ export const TWO_HOUSES_DYNAMIC_GIDS = [
  */
 export const DEFAULT_OBJECT_PHYSICS:
     ObjectPhysicsDefinition = {
-        density: 1,
-
-        friction: 0.3,
-
-        restitution: 0,
-
-        linearDamping: 6,
-
-        angularDamping: 8,
-
-        fixedRotation: false
+        ...OBJECT_PHYSICS_PROFILES.crate
     };
 
 /**
@@ -72,6 +66,19 @@ export const DEFAULT_OBJECT_PHYSICS:
 function createDefinition(
     gid: number
 ): EnvironmentalObjectDefinition {
+
+    const profileId =
+        getTwoHousesPhysicsProfile(gid);
+
+    if (!profileId) {
+        throw new Error(
+            `Missing physics profile for Two Houses GID ${gid}`
+        );
+    }
+
+    const physics =
+        OBJECT_PHYSICS_PROFILES[profileId];
+
     const tileset = TWO_HOUSES_TILESET;
 
     const localId =
@@ -126,7 +133,7 @@ function createDefinition(
         },
 
         physics: {
-            ...DEFAULT_OBJECT_PHYSICS
+            ...physics
         },
 
         // Reserved for the future loot system.

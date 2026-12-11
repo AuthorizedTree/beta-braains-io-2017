@@ -35,7 +35,8 @@
     "preview:environment": "node scripts/preview-environment-objects.mjs",
     "validate:environment": "node scripts/validate-environment-state.mjs",
     "validate:environment-physics": "node scripts/validate-environment-physics.mjs",
-    "dev:physics-lab": "node scripts/run-pushing-lab.mjs"
+    "dev:physics-lab": "node scripts/run-pushing-lab.mjs",
+    "compare:object-physics": "node scripts/compare-object-physics.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

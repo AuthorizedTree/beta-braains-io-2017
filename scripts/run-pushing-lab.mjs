@@ -1,3 +1,6 @@
+import {
+    getTwoHousesPhysicsProfile
+} from "../src/environment/object-physics-profiles.ts";
 
 import {
     createServer
@@ -24,11 +27,11 @@ const html = readFileSync(
     "utf8"
 );
 
-function createLab() {
+function createLab(gid = 129) {
     return createPushingLab({
         cratePositions: [
-            { x: 360, y: 300 },
-            { x: 445, y: 300 }
+            { x: 360, y: 300, gid },
+            { x: 445, y: 300, gid: 129 }
         ]
     });
 }
@@ -127,7 +130,20 @@ const server = createServer(
                 const input = JSON.parse(body);
 
                 if (input.reset === true) {
-                    lab = createLab();
+                    const gid = input.gid ?? 129;
+
+                    if (
+                        !Number.isSafeInteger(gid) ||
+                        !getTwoHousesPhysicsProfile(gid)
+                    ) {
+                        sendJSON(response, 400, {
+                            error: "Invalid laboratory object GID"
+                        });
+
+                        return;
+                    }
+
+                    lab = createLab(gid);
                 } else {
                     const move = input.move;
 

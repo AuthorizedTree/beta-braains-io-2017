@@ -80,6 +80,15 @@
         #status {
             color: #a8b3c2;
         }
+
+        select {
+            background: #263449;
+            color: #e6edf3;
+            border: 1px solid #46566b;
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-size: 14px;
+        }
     </style>
 </head>
 
@@ -97,6 +106,36 @@
         <button id="reset">
             Reset laboratory
         </button>
+
+        <label for="object-profile">
+            Test object:
+        </label>
+
+        <select id="object-profile">
+            <option value="129">
+                Wooden crate
+            </option>
+
+            <option value="183">
+                Vegetation
+            </option>
+
+            <option value="529">
+                Light furniture
+            </option>
+
+            <option value="456">
+                Furniture
+            </option>
+
+            <option value="296">
+                Heavy fixture
+            </option>
+
+            <option value="513">
+                Stone debris
+            </option>
+        </select>
 
         <label>
             <input
@@ -135,6 +174,9 @@
     const collisions =
         document.getElementById("collisions");
 
+    const objectProfile =
+        document.getElementById("object-profile");
+
     const keys = new Set();
 
     const supportedKeys = new Set([
@@ -157,6 +199,16 @@
     window.addEventListener(
         "keydown",
         event => {
+            // NEW: Ignore movement input while
+            // interacting with interface controls.
+            if (
+                event.target instanceof HTMLSelectElement ||
+                event.target instanceof HTMLInputElement ||
+                event.target instanceof HTMLButtonElement
+            ) {
+                return;
+            }
+
             if (!supportedKeys.has(event.code)) {
                 return;
             }
@@ -188,6 +240,15 @@
             keys.clear();
             resetRequested = true;
         });
+
+    objectProfile.addEventListener(
+        "change",
+        () => {
+            keys.clear();
+
+            resetRequested = true;
+        }
+    );
 
     function movement() {
         const right =
@@ -431,6 +492,20 @@
 
                 `Mass: ${object.mass.toFixed(3)}`,
 
+                `GID: ${object.gid}`,
+
+                `Density: ${object.density.toFixed(2)}`,
+
+                `Friction: ${object.friction.toFixed(2)}`,
+
+                `Linear damping: ${object.linearDamping}`,
+
+                `Angular damping: ${object.angularDamping}`,
+
+                `Angular speed: ${
+                    object.angularSpeed.toFixed(3)
+                } rad/s`,
+
                 `Speed: ${object.speed.toFixed(2)} px/s`,
 
                 `Displacement: ${
@@ -453,8 +528,13 @@
 
         try {
             const input = resetRequested
-                ? { reset: true }
-                : { move: movement() };
+            ? {
+                reset: true,
+                gid: Number(objectProfile.value)
+            }
+            : {
+                move: movement()
+            };
 
             resetRequested = false;
 
