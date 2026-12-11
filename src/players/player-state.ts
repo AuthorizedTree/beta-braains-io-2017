@@ -1,3 +1,8 @@
+import {
+    DEFAULT_PLAYER_FACTION,
+    type PlayerFaction
+} from "./player-faction.ts";
+
 /**
  * Decoded multiplayer input received from
  * the Modd.io input protocol.
@@ -37,7 +42,7 @@ export interface PlayerState {
     health: number;
     stamina: number;
 
-    faction: "human" | "zombie";
+    faction: PlayerFaction;
 
     alive: boolean;
 }
@@ -66,7 +71,7 @@ export function createPlayerState(
         health,
         stamina,
 
-        faction: "human",
+        faction: DEFAULT_PLAYER_FACTION,
 
         alive: true
     };
