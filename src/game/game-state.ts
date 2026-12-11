@@ -1,3 +1,7 @@
+import type {
+    HiddenItemSlots
+} from "../loot/hidden-item-slots.ts";
+
 import {
     createEnvironmentState
 } from "../environment/object-state.ts";
@@ -15,6 +19,7 @@ export interface GameState {
     tick: number;
     players: Record<string, PlayerState>;
     environment: EnvironmentState;
+    hiddenItemSlots: HiddenItemSlots;
 }
 
 export function createGameState(
@@ -24,6 +29,7 @@ export function createGameState(
         mapId,
         tick: 0,
         players: {},
-        environment:createEnvironmentState(mapId)
+        environment: createEnvironmentState(mapId),
+        hiddenItemSlots: {}
     };
 }

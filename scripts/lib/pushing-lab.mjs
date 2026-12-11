@@ -1,3 +1,11 @@
+import {
+    createHiddenItemSlots,
+    updateHiddenItemCoverage
+} from "../../src/loot/hidden-item-slots.ts";
+
+import {
+    createEnvironmentRenderObjects
+} from "../../src/environment/object-render-state.ts";
 
 import {
     createTestPhysicsWorld
@@ -194,6 +202,10 @@ export function createPushingLab({
         scale
     );
 
+    // Initialize laboratory hidden item locations.
+    const hiddenItemSlots =
+        createHiddenItemSlots(environment);
+
     const objects = Object.values(environment)
         .map(state => ({
             state,
@@ -272,8 +284,24 @@ export function createPushingLab({
      * diagnostics and laboratory rendering.
      */
     function snapshot() {
+        const currentObjects =
+            createEnvironmentRenderObjects(
+                environment,
+                world,
+                scale
+            );
+
+        updateHiddenItemCoverage(
+            hiddenItemSlots,
+            currentObjects
+        );
+
         return {
             tick,
+
+            hiddenItemSlots:
+                Object.values(hiddenItemSlots)
+                    .map(slot => ({ ...slot })),
 
             width: config.width,
             height: config.height,

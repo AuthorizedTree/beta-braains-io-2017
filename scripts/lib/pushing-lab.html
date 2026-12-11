@@ -392,6 +392,51 @@
         );
     }
 
+    function drawHiddenItemSlot(slot) {
+        // Only exposed locations receive a marker.
+        if (slot.covered) {
+            return;
+        }
+
+        ctx.save();
+
+        // Subtle golden glow.
+        ctx.beginPath();
+
+        ctx.arc(
+            slot.x,
+            slot.y,
+            slot.radius + 8,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fillStyle =
+            "rgba(250, 204, 21, 0.25)";
+
+        ctx.fill();
+
+        // Candidate loot marker.
+        ctx.beginPath();
+
+        ctx.arc(
+            slot.x,
+            slot.y,
+            slot.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fillStyle = "#facc15";
+        ctx.fill();
+
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
     function drawPlayer(player) {
         ctx.beginPath();
 
@@ -464,19 +509,60 @@
             }
         }
 
+        // Draw exposed candidate loot locations.
+        for (const slot of state.hiddenItemSlots ?? []) {
+            drawHiddenItemSlot(slot);
+        }
+
+        // Draw movable environmental objects.
         for (const object of state.objects) {
             drawObject(object);
         }
 
+        // Draw players.
         for (const player of state.players) {
             drawPlayer(player);
         }
+        
+        const slots = state.hiddenItemSlots ?? [];
+
+        const coveredCount = slots.filter(
+            slot => slot.covered
+        ).length;
+
+        const exposedCount = slots.length - coveredCount;
 
         const lines = [
             `Simulation tick: ${state.tick}`,
+
             `Movable objects: ${state.objects.length}`,
+
+            `Hidden item locations: ${slots.length}`,
+
+            `Covered locations: ${coveredCount}`,
+
+            `Exposed locations: ${exposedCount}`,
+
             ""
         ];
+
+        for (const slot of slots) {
+            lines.push(
+                slot.id,
+
+                `Loot position: ${slot.x.toFixed(2)}, ` +
+                    slot.y.toFixed(2),
+
+                `Status: ${
+                    slot.covered
+                        ? "COVERED"
+                        : "EXPOSED"
+                }`,
+
+                ""
+            );
+        }
+
 
         for (const object of state.objects) {
             lines.push(

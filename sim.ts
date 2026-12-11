@@ -15,6 +15,11 @@ import {
     FORTRESS_COLLISIONS
 } from "./src/world/generated/fortress-collisions";
 
+import {
+    createHiddenItemSlots,
+    updateHiddenItemCoverage
+} from "./src/loot/hidden-item-slots.ts";
+
 /**
  * Beta Braains.io 2017
  *
@@ -83,7 +88,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "5",
+    version: "6",
 
     tickRate: TICK_RATE,
 
@@ -222,7 +227,28 @@ export default defineSim({
                 SCALE
             );
         }
+        // Initialize potential hidden item locations.
+        state.hiddenItemSlots = ENABLE_ENVIRONMENT_SYNC_TEST
+            ? createHiddenItemSlots(
+                state.environment,
+                getSyncTestDefinition
+            )
+            : createHiddenItemSlots(
+                state.environment
+            );
 
+        // Calculate initial physical coverage.
+        if (Object.keys(state.hiddenItemSlots).length > 0) {
+            updateHiddenItemCoverage(
+                state.hiddenItemSlots,
+
+                createEnvironmentRenderObjects(
+                    state.environment,
+                    world,
+                    SCALE
+                )
+            );
+        }
         return state;
     },
 
@@ -360,6 +386,21 @@ export default defineSim({
             3
         );
 
+        // NEW: Recalculate hidden item coverage
+        // using the latest authoritative transforms.
+        if (Object.keys(state.hiddenItemSlots).length > 0) {
+            const environmentObjects =
+                createEnvironmentRenderObjects(
+                    state.environment,
+                    world,
+                    SCALE
+                );
+
+            updateHiddenItemCoverage(
+                state.hiddenItemSlots,
+                environmentObjects
+            );
+        }
         state.tick++;
     },
 

@@ -36,7 +36,8 @@
     "validate:environment": "node scripts/validate-environment-state.mjs",
     "validate:environment-physics": "node scripts/validate-environment-physics.mjs",
     "dev:physics-lab": "node scripts/run-pushing-lab.mjs",
-    "compare:object-physics": "node scripts/compare-object-physics.mjs"
+    "compare:object-physics": "node scripts/compare-object-physics.mjs",
+    "validate:hidden-items": "node scripts/validate-hidden-item-slots.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
