@@ -3,6 +3,10 @@ import {
     type PlayerFaction
 } from "./player-faction.ts";
 
+import {
+    getCharacterDefinition
+} from "./character-registry.ts";
+
 /**
  * Decoded multiplayer input received from
  * the Modd.io input protocol.
@@ -75,6 +79,30 @@ export function createPlayerState(
 
         alive: true
     };
+}
+
+/**
+ * Initialize an authoritative player using
+ * the registered configuration for its faction.
+ */
+export function createFactionPlayerState(
+    body: number,
+    spawnSlot: number,
+    faction: PlayerFaction = DEFAULT_PLAYER_FACTION
+): PlayerState {
+    const definition =
+        getCharacterDefinition(faction);
+
+    const player = createPlayerState(
+        body,
+        spawnSlot,
+        definition.maxHealth,
+        definition.maxStamina
+    );
+
+    player.faction = definition.faction;
+
+    return player;
 }
 
 export function decodeMovement(

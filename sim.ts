@@ -51,9 +51,17 @@ import {
 } from "./src/world/fortress-layout";
 
 import {
-    createPlayerState,
+    createFactionPlayerState,
     applyPlayerInput
 } from "./src/players/player-state";
+
+import {
+    getCharacterDefinition
+} from "./src/players/character-registry.ts";
+
+import {
+    selectInitialPlayerFaction
+} from "./src/players/faction-test-fixture.ts";
 
 import {
     buildFortressSpawnSlots,
@@ -62,7 +70,11 @@ import {
 
 // Development-only multiplayer physics fixture.
 // Keep disabled during normal Fortress gameplay.
-const ENABLE_ENVIRONMENT_SYNC_TEST = false;
+const ENABLE_ENVIRONMENT_SYNC_TEST = true;
+
+// Development-only human and zombie testing.
+// Keep disabled during ordinary Fortress gameplay.
+const ENABLE_FACTION_TEST = false;
 
 const SCALE = GAME_CONFIG.world.physicsScale;
 
@@ -78,9 +90,6 @@ const WORLD_WIDTH =
 const WORLD_HEIGHT =
     FORTRESS_LAYOUT.world.height / SCALE;
 
-const PLAYER_RADIUS =
-    GAME_CONFIG.player.radius / SCALE;
-
 const PLAYER_SPEED =
     GAME_CONFIG.player.movementSpeed / SCALE;
 
@@ -92,7 +101,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "6",
+    version: "7",
 
     tickRate: TICK_RATE,
 
@@ -256,9 +265,9 @@ export default defineSim({
         return state;
     },
 
-
     /**
-     * Create a player when they join the room.
+     * Create an authoritative player when
+     * they join the multiplayer room.
      */
     join(state, id, ctx) {
         if (state.players[id]) {
@@ -283,6 +292,21 @@ export default defineSim({
 
         const spawn = SPAWN_SLOTS[spawnSlot];
 
+        // Determine the initial faction.
+        const faction = selectInitialPlayerFaction(
+            spawnSlot,
+            ENABLE_FACTION_TEST
+        );
+
+        // Retrieve the shared character configuration.
+        const definition =
+            getCharacterDefinition(faction);
+
+        // Convert the character's collision radius
+        // from world pixels into physics metres.
+        const radius =
+            definition.collisionRadius / SCALE;
+
         const body = world.createBody({
             type: "dynamic",
 
@@ -299,20 +323,23 @@ export default defineSim({
         });
 
         body.createFixture(
-            pl.Circle(PLAYER_RADIUS),
+            pl.Circle(radius),
 
             {
-                density: 2,
+                density: definition.density,
+
                 friction: 0.2,
+
                 restitution: 0
             }
         );
 
-        state.players[id] = createPlayerState(
+        // Initialize resources and faction using
+        // the registered character definition.
+        state.players[id] = createFactionPlayerState(
             world.idOf(body),
             spawnSlot,
-            GAME_CONFIG.player.startingHealth,
-            GAME_CONFIG.player.startingStamina
+            faction
         );
     },
 
@@ -437,7 +464,13 @@ export default defineSim({
             Number(player.secondaryHeld),
 
             player.firePress,
-            player.secondaryPress
+            player.secondaryPress,
+
+            // Faction and gameplay resource state.
+            player.faction,
+            player.health,
+            player.stamina,
+            Number(player.alive)
         ].join(",");
     },
 

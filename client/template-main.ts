@@ -651,6 +651,12 @@ game.onFrame(({ state, self }) => {
                         secondaryPress:
                             state.secondaryPress,
 
+                        bodyId: state.body,
+
+                        spawnSlot: state.spawnSlot,
+
+                        faction: state.faction,
+
                         health: state.health,
 
                         stamina: state.stamina,
@@ -714,6 +720,7 @@ game.onFrame(({ state, self }) => {
         `Aim: ${aimDegrees.toFixed(1)}° | ` +
         `LMB: ${fireStatus} (${firePress}) | ` +
         `RMB: ${secondaryStatus} (${secondaryPress}) | ` +
+        `Faction: ${localPlayer?.faction ?? "unknown"} | ` +
         `Health: ${localPlayer?.health ?? 0} | ` +
         `Stamina: ${localPlayer?.stamina ?? 0}`;
 });
