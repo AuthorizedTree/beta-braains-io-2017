@@ -163,6 +163,12 @@ const SHOW_INPUT_DEBUG =
         window.location.search
     ).get("inputDebug") === "1";
 
+const SHOW_CONTACT_DEBUG =
+    SHOW_INPUT_DEBUG &&
+    new URLSearchParams(
+        window.location.search
+    ).get("contactDebug") === "1";
+
 const SHOW_ENVIRONMENT_DEBUG =
     (
         window.location.hostname === "localhost" ||
@@ -729,6 +735,24 @@ game.onFrame(({ state, self }) => {
 
             players: debugPlayers
         });
+    }
+
+    if (SHOW_CONTACT_DEBUG) {
+        canvas.dataset.contactDebug =
+            JSON.stringify({
+                localId: player,
+
+                renderTick: renderState.tick,
+
+                gameplayMode:
+                    renderState.gameplayMode,
+
+                playerContacts:
+                    renderState.playerContacts ?? [],
+
+                infectionContacts:
+                    renderState.infectionContacts ?? []
+            });
     }
 
     const localPlayer =

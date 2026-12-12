@@ -1,4 +1,13 @@
 import {
+    getGameplayRules
+} from "./src/game/gameplay-rules.ts";
+
+import {
+    collectPlayerContacts,
+    collectInfectionContacts
+} from "./src/players/player-contact.ts";
+
+import {
     calculatePlayerMovementVelocity
 } from "./src/players/player-movement.ts";
 
@@ -83,6 +92,8 @@ const ENABLE_ENVIRONMENT_SYNC_TEST = false;
 // Development-only human and zombie testing.
 // Keep disabled during ordinary Fortress gameplay.
 const ENABLE_FACTION_TEST = false;
+
+
 
 const SCALE = GAME_CONFIG.world.physicsScale;
 
@@ -302,10 +313,16 @@ export default defineSim({
 
         const spawn = SPAWN_SLOTS[spawnSlot];
 
-        // Determine the initial faction.
+        // Resolve gameplay permissions for the current map.
+        const gameplayRules = getGameplayRules(
+            state.mapId,
+            ENABLE_FACTION_TEST
+        );
+
+        // Determine the initial character type.
         const characterType = selectInitialCharacterType(
             spawnSlot,
-            ENABLE_FACTION_TEST
+            gameplayRules.allowZombieCharacters
         );
 
         const faction =
@@ -558,6 +575,26 @@ export default defineSim({
                 )
                 : [];
 
+        const gameplayRules = getGameplayRules(
+            state.mapId,
+            ENABLE_FACTION_TEST
+        );
+
+        const playerContacts =
+            gameplayRules.allowInfectionContactDetection
+                ? collectPlayerContacts(
+                    state.players,
+                    world
+                )
+                : [];
+
+        const infectionContacts =
+            collectInfectionContacts(
+                state.players,
+                playerContacts,
+                gameplayRules.allowInfectionContactDetection
+            );
+
         return {
             mapId: state.mapId,
 
@@ -569,7 +606,13 @@ export default defineSim({
 
             environmentObjects,
 
-            environmentPhysicsDiagnostics
+            environmentPhysicsDiagnostics,
+
+            gameplayMode: gameplayRules.mode,
+
+            playerContacts,
+
+            infectionContacts,
         };
 
     }
