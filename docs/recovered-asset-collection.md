@@ -72,3 +72,7 @@ Weapon and item graphics will be evaluated during the inventory, weapons and ran
 Sound effects and animation sheets will be evaluated during combat development and the dedicated audio and visual effects phase.
 
 The existing validated map assets must not be overwritten without compatibility verification.
+
+## Extra Notes
+
+The 1737913754794_tonic_zombie.png is the purple zombie.

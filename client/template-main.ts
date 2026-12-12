@@ -38,7 +38,12 @@ import type {
 
 import {
     drawPlayer
-} from "./rendering/player-renderer";
+} from "./rendering/character-renderer.ts";
+
+import {
+    preloadCharacterSprites,
+    getCharacterSpritePath
+} from "./assets/character-sprites.ts";
 
 import type {
     PlayerState
@@ -187,6 +192,19 @@ if (
 hud.textContent = "Loading game sprites...";
 
 await preloadGameAssets();
+
+// Load every human and zombie character sprite.
+hud.textContent = "Loading character sprites...";
+
+const characterSpriteImages =
+    await preloadCharacterSprites(
+        loadImageAsset
+    );
+
+console.log(
+    "Loaded character sprites:",
+    [...characterSpriteImages.keys()]
+);
 
 // NEW: Preload environmental tilesheets.
 hud.textContent = "Loading environmental sprites...";
@@ -497,8 +515,11 @@ game.onFrame(({ state, self }) => {
 
                     isLocal,
 
-                    alive: playerState.alive
-                });
+                    alive: playerState.alive,
+
+                    characterType: playerState.characterType
+
+                }, characterSpriteImages);
             }
         });
     }
@@ -658,6 +679,14 @@ game.onFrame(({ state, self }) => {
                         faction: state.faction,
 
                         characterType: state.characterType,
+
+                        spritePath: getCharacterSpritePath(
+                            state.characterType
+                        ),
+
+                        spriteLoaded: characterSpriteImages.has(
+                            state.characterType
+                        ),
 
                         health: state.health,
 
