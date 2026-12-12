@@ -170,6 +170,8 @@ test("preserves human initialization and existing player attributes", () => {
 
             faction: "human",
 
+            characterType: "human",
+
             alive: true
         }
     );

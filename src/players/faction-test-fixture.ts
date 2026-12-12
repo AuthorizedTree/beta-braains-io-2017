@@ -4,14 +4,13 @@ import {
     type PlayerFaction
 } from "./player-faction.ts";
 
+import type {
+    PlayerCharacterType
+} from "./character-type.ts";
+
 /**
  * Select the initial faction for a newly
  * allocated player spawn slot.
- *
- * Ordinary gameplay always defaults to human.
- *
- * The alternating faction assignment is
- * exclusively for controlled development tests.
  */
 export function selectInitialPlayerFaction(
     spawnSlot: number,
@@ -33,4 +32,41 @@ export function selectInitialPlayerFaction(
     return spawnSlot % 2 === 0
         ? "human"
         : "zombie";
+}
+
+/**
+ * Select a character variant for controlled
+ * multiplayer development testing.
+ */
+export function selectInitialCharacterType(
+    spawnSlot: number,
+    enableFactionTest: boolean = false
+): PlayerCharacterType {
+    const faction = selectInitialPlayerFaction(
+        spawnSlot,
+        enableFactionTest
+    );
+
+    if (faction === "human") {
+        return "human";
+    }
+
+    const variantIndex =
+        Math.floor(spawnSlot / 2) % 3;
+
+    switch (variantIndex) {
+        case 0:
+            return "red-zombie";
+
+        case 1:
+            return "green-zombie";
+
+        case 2:
+            return "purple-zombie";
+
+        default:
+            throw new Error(
+                "Invalid zombie variant index"
+            );
+    }
 }

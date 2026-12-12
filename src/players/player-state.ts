@@ -1,4 +1,10 @@
 import {
+    DEFAULT_PLAYER_CHARACTER_TYPE,
+    getCharacterFaction,
+    type PlayerCharacterType
+} from "./character-type.ts";
+
+import {
     DEFAULT_PLAYER_FACTION,
     type PlayerFaction
 } from "./player-faction.ts";
@@ -48,6 +54,8 @@ export interface PlayerState {
 
     faction: PlayerFaction;
 
+    characterType: PlayerCharacterType;
+
     alive: boolean;
 }
 
@@ -77,6 +85,8 @@ export function createPlayerState(
 
         faction: DEFAULT_PLAYER_FACTION,
 
+        characterType: DEFAULT_PLAYER_CHARACTER_TYPE,
+
         alive: true
     };
 }
@@ -101,6 +111,33 @@ export function createFactionPlayerState(
     );
 
     player.faction = definition.faction;
+
+    player.characterType =
+        faction === "human"
+            ? "human"
+            : "red-zombie";
+
+    return player;
+}
+
+/**
+ * Initialize a specific human or zombie character.
+ */
+export function createCharacterPlayerState(
+    body: number,
+    spawnSlot: number,
+    characterType: PlayerCharacterType
+): PlayerState {
+    const faction =
+        getCharacterFaction(characterType);
+
+    const player = createFactionPlayerState(
+        body,
+        spawnSlot,
+        faction
+    );
+
+    player.characterType = characterType;
 
     return player;
 }

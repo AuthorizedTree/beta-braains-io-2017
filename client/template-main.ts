@@ -657,6 +657,8 @@ game.onFrame(({ state, self }) => {
 
                         faction: state.faction,
 
+                        characterType: state.characterType,
+
                         health: state.health,
 
                         stamina: state.stamina,
@@ -721,6 +723,7 @@ game.onFrame(({ state, self }) => {
         `LMB: ${fireStatus} (${firePress}) | ` +
         `RMB: ${secondaryStatus} (${secondaryPress}) | ` +
         `Faction: ${localPlayer?.faction ?? "unknown"} | ` +
+        `Character: ${localPlayer?.characterType ?? "unknown"} | ` +
         `Health: ${localPlayer?.health ?? 0} | ` +
         `Stamina: ${localPlayer?.stamina ?? 0}`;
 });

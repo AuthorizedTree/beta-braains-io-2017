@@ -1,4 +1,8 @@
 import {
+    selectInitialCharacterType
+} from "./src/players/faction-test-fixture.ts";
+
+import {
     createEnvironmentPhysicsDiagnostics
 } from "./src/environment/object-physics-diagnostics.ts";
 
@@ -51,17 +55,17 @@ import {
 } from "./src/world/fortress-layout";
 
 import {
-    createFactionPlayerState,
+    createCharacterPlayerState,
     applyPlayerInput
-} from "./src/players/player-state";
+} from "./src/players/player-state.ts";
 
 import {
     getCharacterDefinition
 } from "./src/players/character-registry.ts";
 
 import {
-    selectInitialPlayerFaction
-} from "./src/players/faction-test-fixture.ts";
+    getCharacterFaction
+} from "./src/players/character-type.ts";
 
 import {
     buildFortressSpawnSlots,
@@ -70,11 +74,11 @@ import {
 
 // Development-only multiplayer physics fixture.
 // Keep disabled during normal Fortress gameplay.
-const ENABLE_ENVIRONMENT_SYNC_TEST = true;
+const ENABLE_ENVIRONMENT_SYNC_TEST = false;
 
 // Development-only human and zombie testing.
 // Keep disabled during ordinary Fortress gameplay.
-const ENABLE_FACTION_TEST = false;
+const ENABLE_FACTION_TEST = true;
 
 const SCALE = GAME_CONFIG.world.physicsScale;
 
@@ -101,7 +105,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "7",
+    version: "8",
 
     tickRate: TICK_RATE,
 
@@ -293,10 +297,13 @@ export default defineSim({
         const spawn = SPAWN_SLOTS[spawnSlot];
 
         // Determine the initial faction.
-        const faction = selectInitialPlayerFaction(
+        const characterType = selectInitialCharacterType(
             spawnSlot,
             ENABLE_FACTION_TEST
         );
+
+        const faction =
+            getCharacterFaction(characterType);
 
         // Retrieve the shared character configuration.
         const definition =
@@ -336,10 +343,10 @@ export default defineSim({
 
         // Initialize resources and faction using
         // the registered character definition.
-        state.players[id] = createFactionPlayerState(
+        state.players[id] = createCharacterPlayerState(
             world.idOf(body),
             spawnSlot,
-            faction
+            characterType
         );
     },
 
@@ -468,6 +475,7 @@ export default defineSim({
 
             // Faction and gameplay resource state.
             player.faction,
+            player.characterType,
             player.health,
             player.stamina,
             Number(player.alive)
