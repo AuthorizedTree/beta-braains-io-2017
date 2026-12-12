@@ -751,7 +751,10 @@ game.onFrame(({ state, self }) => {
                     renderState.playerContacts ?? [],
 
                 infectionContacts:
-                    renderState.infectionContacts ?? []
+                    renderState.infectionContacts ?? [],
+
+                infectionHistory:
+                    renderState.infectionHistory
             });
     }
 

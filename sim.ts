@@ -1,4 +1,9 @@
 import {
+    recordInfectionResults,
+    createInfectionHistorySnapshot
+} from "./src/combat/infection-history.ts";
+
+import {
     applyInfectionContacts
 } from "./src/combat/player-infection.ts";
 
@@ -126,7 +131,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "10",
+    version: "11",
 
     tickRate: TICK_RATE,
 
@@ -481,12 +486,18 @@ export default defineSim({
                     gameplayRules.allowInfection
                 );
 
-            applyInfectionContacts(
-                state.players,
-                infectionContacts,
-                state.mapId,
-                state.tick,
-                gameplayRules.allowInfection
+            const infectionResults =
+                applyInfectionContacts(
+                    state.players,
+                    infectionContacts,
+                    state.mapId,
+                    state.tick,
+                    gameplayRules.allowInfection
+                );
+
+            recordInfectionResults(
+                state.infectionHistory,
+                infectionResults
             );
         }
 
@@ -650,6 +661,11 @@ export default defineSim({
             playerContacts,
 
             infectionContacts,
+
+            infectionHistory:
+                createInfectionHistorySnapshot(
+                    state.infectionHistory
+                ),
         };
 
     }

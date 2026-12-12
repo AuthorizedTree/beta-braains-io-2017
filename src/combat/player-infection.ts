@@ -1,7 +1,6 @@
-
 import {
-    getCharacterDefinition
-} from "../players/character-registry.ts";
+    transformHumanToZombie
+} from "../players/character-transformation.ts";
 
 import type {
     PlayerState
@@ -204,9 +203,6 @@ export function applyInfectionContacts(
 
     const results: InfectionResult[] = [];
 
-    const zombieDefinition =
-        getCharacterDefinition("zombie");
-
     // Stable transformation order.
     const humanIds =
         [...candidates.keys()].sort();
@@ -229,18 +225,15 @@ export function applyInfectionContacts(
                 purpleChance
             );
 
-        // Transform the existing player.
-        human.faction = "zombie";
+        const transformed =
+            transformHumanToZombie(
+                human,
+                characterType
+            );
 
-        human.characterType = characterType;
-
-        // Retain compatibility with our
-        // existing resource state.
-        human.health =
-            zombieDefinition.maxHealth;
-
-        human.stamina =
-            zombieDefinition.maxStamina;
+        if (!transformed) {
+            continue;
+        }
 
         results.push({
             zombieId,

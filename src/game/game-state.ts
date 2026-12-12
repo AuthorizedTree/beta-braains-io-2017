@@ -1,3 +1,8 @@
+import {
+    createInfectionHistory,
+    type InfectionHistory
+} from "../combat/infection-history.ts";
+
 import type {
     HiddenItemSlots
 } from "../loot/hidden-item-slots.ts";
@@ -20,6 +25,7 @@ export interface GameState {
     players: Record<string, PlayerState>;
     environment: EnvironmentState;
     hiddenItemSlots: HiddenItemSlots;
+    infectionHistory: InfectionHistory;
 }
 
 export function createGameState(
@@ -30,6 +36,7 @@ export function createGameState(
         tick: 0,
         players: {},
         environment: createEnvironmentState(mapId),
-        hiddenItemSlots: {}
+        hiddenItemSlots: {},
+        infectionHistory: createInfectionHistory(),
     };
 }

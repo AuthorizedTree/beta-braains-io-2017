@@ -2,7 +2,7 @@
 
 ## Current Version
 
-Simulation version: 9
+Simulation version: 11
 
 Simulation frequency: 20 Hz
 
