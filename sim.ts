@@ -1,4 +1,8 @@
 import {
+    applyInfectionContacts
+} from "./src/combat/player-infection.ts";
+
+import {
     getGameplayRules
 } from "./src/game/gameplay-rules.ts";
 
@@ -122,7 +126,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "9",
+    version: "10",
 
     tickRate: TICK_RATE,
 
@@ -452,6 +456,39 @@ export default defineSim({
             8,
             3
         );
+
+        // Resolve gameplay permissions for the current map.
+        const gameplayRules = getGameplayRules(
+            state.mapId,
+            ENABLE_FACTION_TEST
+        );
+
+        // Resolve contact-based infection after physics.
+        if (
+            gameplayRules.allowInfectionContactDetection &&
+            gameplayRules.allowInfection
+        ) {
+            const playerContacts =
+                collectPlayerContacts(
+                    state.players,
+                    world
+                );
+
+            const infectionContacts =
+                collectInfectionContacts(
+                    state.players,
+                    playerContacts,
+                    gameplayRules.allowInfection
+                );
+
+            applyInfectionContacts(
+                state.players,
+                infectionContacts,
+                state.mapId,
+                state.tick,
+                gameplayRules.allowInfection
+            );
+        }
 
         // NEW: Recalculate hidden item coverage
         // using the latest authoritative transforms.

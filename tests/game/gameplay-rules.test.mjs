@@ -41,7 +41,7 @@ test("protects ordinary Fortress gameplay from infection", () => {
 });
 
 // 2
-test("permits controlled development contact detection without activating infection", () => {
+test("permits controlled development contact detection and infection", () => {
     assert.deepEqual(
         DEVELOPMENT_TEST_RULES,
         {
@@ -51,14 +51,17 @@ test("permits controlled development contact detection without activating infect
 
             allowInfectionContactDetection: true,
 
-            allowInfection: false,
+            allowInfection: true,
 
             allowWeaponKnockback: false
         }
     );
 
     assert.strictEqual(
-        getGameplayRules(FORTRESS_MAP_ID, true),
+        getGameplayRules(
+            FORTRESS_MAP_ID,
+            true
+        ),
 
         DEVELOPMENT_TEST_RULES
     );

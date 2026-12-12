@@ -53,10 +53,10 @@ export const DEVELOPMENT_TEST_RULES: GameplayRules =
 
         allowInfectionContactDetection: true,
 
-        // Infection will be enabled in Step 7.9.
-        allowInfection: false,
+        // Instant contact infection is now active.
+        allowInfection: true,
 
-        // Knockback will be implemented in Step 7.11.
+        // Knockback will be enabled in Step 7.11.
         allowWeaponKnockback: false
     });
 
