@@ -1,4 +1,8 @@
 import {
+    calculatePlayerMovementVelocity
+} from "./src/players/player-movement.ts";
+
+import {
     selectInitialCharacterType
 } from "./src/players/faction-test-fixture.ts";
 
@@ -78,7 +82,7 @@ const ENABLE_ENVIRONMENT_SYNC_TEST = false;
 
 // Development-only human and zombie testing.
 // Keep disabled during ordinary Fortress gameplay.
-const ENABLE_FACTION_TEST = true;
+const ENABLE_FACTION_TEST = false;
 
 const SCALE = GAME_CONFIG.world.physicsScale;
 
@@ -94,8 +98,10 @@ const WORLD_WIDTH =
 const WORLD_HEIGHT =
     FORTRESS_LAYOUT.world.height / SCALE;
 
+    /*
 const PLAYER_SPEED =
     GAME_CONFIG.player.movementSpeed / SCALE;
+*/
 
 const SPAWN_SLOTS = buildFortressSpawnSlots(
     FORTRESS_LAYOUT.playerSpawns,
@@ -105,7 +111,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "8",
+    version: "9",
 
     tickRate: TICK_RATE,
 
@@ -410,10 +416,16 @@ export default defineSim({
                 continue;
             }
 
+            const velocity =
+                calculatePlayerMovementVelocity(
+                    player,
+                    SCALE
+                );
+
             body.setLinearVelocity(
                 pl.Vec2(
-                    player.move[0] * PLAYER_SPEED,
-                    player.move[1] * PLAYER_SPEED
+                    velocity.x,
+                    velocity.y
                 )
             );
         }

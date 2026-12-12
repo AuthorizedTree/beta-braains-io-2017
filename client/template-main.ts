@@ -1,4 +1,9 @@
 import {
+    getCharacterMovementSpeed,
+    calculatePlayerMovementVelocity
+} from "../src/players/player-movement.ts";
+
+import {
     drawEnvironmentPhysicsOverlay
 } from "./rendering/environment-physics-overlay.ts";
 
@@ -679,6 +684,17 @@ game.onFrame(({ state, self }) => {
                         faction: state.faction,
 
                         characterType: state.characterType,
+
+                        baseMovementSpeed:
+                            getCharacterMovementSpeed(
+                                state.characterType
+                            ),
+
+                        requestedVelocity:
+                            calculatePlayerMovementVelocity(
+                                state,
+                                SCALE
+                            ),
 
                         spritePath: getCharacterSpritePath(
                             state.characterType
