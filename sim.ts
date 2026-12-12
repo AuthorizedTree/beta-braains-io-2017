@@ -1,4 +1,8 @@
 import {
+    applyDebrisKnockback
+} from "./src/combat/debris-knockback.ts";
+
+import {
     createRangedBlockers,
     processDevelopmentRangedFire
 } from "./src/weapons/ranged-prototype.ts";
@@ -197,7 +201,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "15",
+    version: "16",
 
     tickRate: TICK_RATE,
 
@@ -613,6 +617,27 @@ export default defineSim({
 
                 blockers:
                     rangedBlockers,
+
+                applyDebrisKnockback: (
+                    bodyId,
+                    directionX,
+                    directionY,
+                    impulseStrength
+                ) => {
+                    const body = world.bodyOf(bodyId);
+
+                    applyDebrisKnockback(
+                        body,
+
+                        pl,
+
+                        directionX,
+
+                        directionY,
+
+                        impulseStrength
+                    );
+                },
 
                 tick: state.tick,
 

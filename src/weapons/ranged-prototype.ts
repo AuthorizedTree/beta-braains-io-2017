@@ -20,7 +20,10 @@ export const RANGED_TEST_CONFIG = Object.freeze({
 
     knockbackSpeed: 240,
 
-    cooldownTicks: 4
+    cooldownTicks: 4,
+
+    // Physical impulse applied to movable debris.
+    debrisImpulse: 12
 });
 
 /**
@@ -53,6 +56,9 @@ export interface RangedBlocker {
     width: number;
     height: number;
     angle: number;
+
+    // Present only for movable debris.
+    bodyId?: number;
 }
 
 interface StaticWall {
@@ -71,15 +77,23 @@ interface RangedWorld {
 export type RangedHit =
     | {
         kind: "miss";
+
         distance: number;
     }
     | {
         kind: "blocked";
+
         distance: number;
+
+        // Present when movable debris
+        // blocks the shot.
+        bodyId?: number;
     }
     | {
         kind: "zombie";
+
         targetId: string;
+
         distance: number;
     };
 
@@ -263,13 +277,32 @@ export function traceRangedShot(
             distance <= range &&
             (
                 hit.kind === "miss" ||
-                distance < hit.distance
+                distance < hit.distance ||
+
+                // Static walls take priority over
+                // debris at equal hit distances.
+                (
+                    distance === hit.distance &&
+                    hit.kind === "blocked" &&
+                    hit.bodyId !== undefined &&
+                    blocker.bodyId === undefined
+                )
             )
         ) {
-            hit = {
-                kind: "blocked",
-                distance
-            };
+            hit =
+                blocker.bodyId === undefined
+                    ? {
+                        kind: "blocked",
+
+                        distance
+                    }
+                    : {
+                        kind: "blocked",
+
+                        distance,
+
+                        bodyId: blocker.bodyId
+                    };
         }
     }
 
@@ -321,6 +354,7 @@ export function createRangedBlockers(
 
 ): RangedBlocker[] {
     return [
+        // Static walls cannot receive knockback.
         ...walls.map(wall => ({
             x: wall.x + wall.width / 2,
 
@@ -333,6 +367,7 @@ export function createRangedBlockers(
             angle: 0
         })),
 
+        // Movable debris retains its physical ID.
         ...objects.map(object => ({
             x: object.x,
 
@@ -345,7 +380,9 @@ export function createRangedBlockers(
             angle: Math.atan2(
                 object.rotationSin,
                 object.rotationCos
-            )
+            ),
+
+            bodyId: object.bodyId
         }))
     ];
 }
@@ -362,6 +399,16 @@ export interface RangedFireContext {
     knockbackEffects: KnockbackState;
 
     blockers: readonly RangedBlocker[];
+
+    applyDebrisKnockback: (
+        bodyId: number,
+
+        directionX: number,
+
+        directionY: number,
+
+        impulseStrength: number
+    ) => void;
 
     tick: number;
 
@@ -495,25 +542,26 @@ export function processDevelopmentRangedFire(
             context.blockers
         );
 
-        // Temporary ranged firing diagnostics.
-        console.log("[RANGED SHOT]", {
-            tick: context.tick,
+        // Handle shots obstructed by walls or debris.
+        if (hit.kind === "blocked") {
+            if (hit.bodyId !== undefined) {
+                context.applyDebrisKnockback(
+                    hit.bodyId,
 
-            shooter: id,
+                    Math.cos(angle),
 
-            origin,
+                    Math.sin(angle),
 
-            aimDegrees:
-                angle * 180 / Math.PI,
+                    RANGED_TEST_CONFIG.debrisImpulse
+                );
+            }
 
-            targetCount: targets.length,
+            // The shot stops at the obstruction.
+            continue;
+        }
 
-            targets,
-
-            hit
-        });
-
-        if (hit.kind !== "zombie") {
+        // Shots that miss have no physical effect.
+        if (hit.kind === "miss") {
             continue;
         }
 
@@ -534,19 +582,6 @@ export function processDevelopmentRangedFire(
             context.allowKnockback
         );
 
-        // Verify that knockback was actually recorded.
-        console.log("[RANGED KNOCKBACK]", {
-            tick: context.tick,
-
-            targetId: hit.targetId,
-
-            targetBody: target.body,
-
-            velocity:
-                context.knockbackEffects[target.body],
-
-            health: target.health
-        });
     }
 
     return shotsFired;
