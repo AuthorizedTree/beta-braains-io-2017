@@ -20,6 +20,10 @@ import {
 } from "../../src/players/human-definition.ts";
 
 import {
+    ZOMBIE_CHARACTER_DEFINITION
+} from "../../src/players/zombie-definition.ts";
+
+import {
     CHARACTER_DEFINITIONS,
     hasCharacterDefinition,
     getCharacterDefinition
@@ -156,7 +160,7 @@ test("preserves an immutable character registry", () => {
             CHARACTER_DEFINITIONS
         ),
 
-        ["human"]
+        ["human", "zombie"]
     );
 
     assert.equal(
@@ -198,18 +202,22 @@ test("recognizes registered character configurations", () => {
     assert.equal(
         hasCharacterDefinition("zombie"),
 
-        false
+        true
     );
 });
 
 // 8
-test("rejects retrieval of an unregistered zombie configuration", () => {
-    assert.throws(
-        () => getCharacterDefinition(
-            "zombie"
-        ),
+test("retrieves the shared registered zombie definition", () => {
+    assert.strictEqual(
+        getCharacterDefinition("zombie"),
 
-        /Character definition not registered: zombie/
+        ZOMBIE_CHARACTER_DEFINITION
+    );
+
+    assert.strictEqual(
+        CHARACTER_DEFINITIONS.zombie,
+
+        ZOMBIE_CHARACTER_DEFINITION
     );
 });
 

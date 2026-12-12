@@ -4,35 +4,37 @@ import {
     type PlayerFaction
 } from "./player-faction.ts";
 
-import {
-    type CharacterDefinition
+import type {
+    CharacterDefinition
 } from "./character-definition.ts";
 
 import {
     HUMAN_CHARACTER_DEFINITION
 } from "./human-definition.ts";
 
+import {
+    ZOMBIE_CHARACTER_DEFINITION
+} from "./zombie-definition.ts";
+
 /**
- * Registered playable character definitions.
- *
- * The registry is temporarily partial because
- * the zombie definition will be added in Step 7.4.
+ * Complete registry of supported
+ * playable character definitions.
  */
 export const CHARACTER_DEFINITIONS:
     Readonly<
-        Partial<
-            Record<
-                PlayerFaction,
-                CharacterDefinition
-            >
+        Record<
+            PlayerFaction,
+            CharacterDefinition
         >
     > = Object.freeze({
-        human: HUMAN_CHARACTER_DEFINITION
+        human: HUMAN_CHARACTER_DEFINITION,
+
+        zombie: ZOMBIE_CHARACTER_DEFINITION
     });
 
 /**
  * Determine whether a supported faction
- * currently has a registered definition.
+ * has a registered character definition.
  */
 export function hasCharacterDefinition(
     faction: unknown
@@ -47,7 +49,7 @@ export function hasCharacterDefinition(
 
 /**
  * Retrieve the registered definition
- * for a supported player faction.
+ * for a supported faction.
  */
 export function getCharacterDefinition(
     faction: unknown

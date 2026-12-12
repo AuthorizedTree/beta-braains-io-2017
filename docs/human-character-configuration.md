@@ -38,13 +38,11 @@ The character registry provides:
 - hasCharacterDefinition
 - getCharacterDefinition
 
-The human definition is currently registered.
+Both the human and zombie character definitions are now
+registered following Step 7.4.
 
-The zombie faction is recognized but does not yet have a registered character definition.
-
-Invalid faction values are rejected.
-
-Retrieving a supported but unregistered character definition produces an explicit error.
+The character registry is complete and requires a
+definition for every supported faction.
 
 ## Physical Characteristics
 
