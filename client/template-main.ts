@@ -1,4 +1,13 @@
 import {
+    preloadMeleeSprites,
+    drawHeldMelee
+} from "./rendering/held-melee-renderer.ts";
+
+import type {
+    HeldMeleePose
+} from "../src/weapons/held-melee.ts";
+
+import {
     getCharacterMovementSpeed,
     calculatePlayerMovementVelocity
 } from "../src/players/player-movement.ts";
@@ -169,6 +178,12 @@ const SHOW_CONTACT_DEBUG =
         window.location.search
     ).get("contactDebug") === "1";
 
+const SHOW_MELEE_DEBUG =
+    SHOW_INPUT_DEBUG &&
+    new URLSearchParams(
+        window.location.search
+    ).get("meleeDebug") === "1";
+
 const SHOW_ENVIRONMENT_DEBUG =
     (
         window.location.hostname === "localhost" ||
@@ -211,6 +226,18 @@ const characterSpriteImages =
     await preloadCharacterSprites(
         loadImageAsset
     );
+
+hud.textContent = "Loading melee weapon sprites...";
+
+const meleeSpriteImages =
+    await preloadMeleeSprites(
+        loadImageAsset
+    );
+
+console.log(
+    "Loaded melee weapon sprites:",
+    [...meleeSpriteImages.keys()]
+);
 
 console.log(
     "Loaded character sprites:",
@@ -414,6 +441,20 @@ game.onFrame(({ state, self }) => {
         renderState.players
     ) as [string, PlayerState][];
 
+    const heldMeleePoses = (
+        renderState.heldMeleePoses ?? []
+    ) as readonly HeldMeleePose[];
+
+    const heldMeleeByOwner =
+        new Map<string, HeldMeleePose>(
+            heldMeleePoses.map(
+                pose => [
+                    pose.ownerId,
+                    pose
+                ] as const
+            )
+        );
+
     // Identify currently connected remote players.
     const activeRemoteIds = new Set(
         playerEntries
@@ -453,6 +494,7 @@ game.onFrame(({ state, self }) => {
         id: number;
         x: number;
         y: number;
+        a: number;
     }[];
 
     // Render synchronized player characters.
@@ -512,13 +554,31 @@ game.onFrame(({ state, self }) => {
             y: body.y * SCALE,
 
             draw: () => {
+                const heldMelee =
+                    heldMeleeByOwner.get(id);
+
+                // Armed humans use the same synchronized
+                // physical transform as their held weapon.
+                const visualX =
+                    heldMelee?.ownerX ??
+                    body.x * SCALE;
+
+                const visualY =
+                    heldMelee?.ownerY ??
+                    body.y * SCALE;
+
+                const visualAngle =
+                    heldMelee?.angle ??
+                    angle;
+
                 drawPlayer(ctx, {
-                    x: body.x * SCALE,
-                    y: body.y * SCALE,
+                    x: visualX,
+
+                    y: visualY,
 
                     radius: PLAYER_RADIUS,
 
-                    angle,
+                    angle: visualAngle,
 
                     name: isLocal
                         ? "You"
@@ -528,9 +588,22 @@ game.onFrame(({ state, self }) => {
 
                     alive: playerState.alive,
 
-                    characterType: playerState.characterType
+                    characterType:
+                        playerState.characterType
 
                 }, characterSpriteImages);
+
+                if (heldMelee) {
+                    drawHeldMelee(
+                        ctx,
+
+                        heldMelee,
+
+                        meleeSpriteImages,
+
+                        SHOW_MELEE_DEBUG
+                    );
+                }
             }
         });
     }
@@ -763,6 +836,25 @@ game.onFrame(({ state, self }) => {
 
                 infectionHistory:
                     renderState.infectionHistory
+            });
+    }
+
+    if (SHOW_MELEE_DEBUG) {
+        canvas.dataset.meleeDebug =
+            JSON.stringify({
+                localId: player,
+
+                renderTick: renderState.tick,
+
+                weapons:
+                    heldMeleePoses.map(pose => ({
+                        ...pose,
+
+                        spriteLoaded:
+                            meleeSpriteImages.has(
+                                pose.weaponId
+                            )
+                    }))
             });
     }
 

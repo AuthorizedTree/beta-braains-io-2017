@@ -1,4 +1,21 @@
 import {
+    COLLISION_BITS
+} from "./src/physics/collision-filters.ts";
+
+import {
+    createHeldMeleePoses
+} from "./src/weapons/held-melee.ts";
+
+import {
+    synchronizeMeleePhysics,
+    removeMeleeFixture
+} from "./src/weapons/held-melee-physics.ts";
+
+import type {
+    MeleeWeaponId
+} from "./src/weapons/melee-definitions.ts";
+
+import {
     KNOCKBACK_CONFIG,
     applyZombieKnockback,
     calculatePlayerVelocityWithKnockback,
@@ -106,18 +123,46 @@ import {
 
 // Development-only multiplayer physics fixture.
 // Keep disabled during normal Fortress gameplay.
-const ENABLE_ENVIRONMENT_SYNC_TEST = false;
+const ENABLE_ENVIRONMENT_SYNC_TEST = true;
 
 // Development-only human and zombie testing.
 // Keep disabled during ordinary Fortress gameplay.
-const ENABLE_FACTION_TEST = false;
+const ENABLE_FACTION_TEST = true;
 
 // Temporary development-only knockback control.
 const ENABLE_KNOCKBACK_TEST = false;
 
+// Development-only held melee fixture.
+const ENABLE_MELEE_TEST = true;
+
+const DEVELOPMENT_MELEE_WEAPON_ID:
+    MeleeWeaponId = "crowbar";
+
+const DEVELOPMENT_MELEE_HEIGHT_BONUS = 0;
+
 
 
 const SCALE = GAME_CONFIG.world.physicsScale;
+
+const MELEE_TEST_SETTINGS = {
+    weaponId: DEVELOPMENT_MELEE_WEAPON_ID,
+
+    heightBonus:
+        DEVELOPMENT_MELEE_HEIGHT_BONUS,
+
+    scale: SCALE,
+
+    worldWidth:
+        FORTRESS_LAYOUT.world.width,
+
+    worldHeight:
+        FORTRESS_LAYOUT.world.height,
+
+    walls:
+        FORTRESS_COLLISIONS,
+    
+    physicalFixture: true,
+};
 
 const TICK_RATE =
     GAME_CONFIG.simulation.tickRate;
@@ -144,7 +189,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "12",
+    version: "14",
 
     tickRate: TICK_RATE,
 
@@ -213,14 +258,21 @@ export default defineSim({
                     corners[index],
                     corners[(index + 1) % 4]
                 ),
-
                 {
                     friction: 0.2,
-                    restitution: 0
+                    restitution: 0,
+
+                    filterCategoryBits:
+                        COLLISION_BITS.WALL,
+
+                    filterMaskBits:
+                        COLLISION_BITS.PLAYER |
+                        COLLISION_BITS.ENVIRONMENT_OBJECT
                 }
             );
         }
 
+        // Static Fortress environmental collision body.
         // Static Fortress environmental collision body.
         const environment = world.createBody({
             type: "static"
@@ -251,10 +303,18 @@ export default defineSim({
                 ),
                 {
                     friction: 0,
-                    restitution: 0
+                    restitution: 0,
+
+                    filterCategoryBits:
+                        COLLISION_BITS.WALL,
+
+                    filterMaskBits:
+                        COLLISION_BITS.PLAYER |
+                        COLLISION_BITS.ENVIRONMENT_OBJECT
                 }
             );
         }
+
 
         // NEW: Initialize authoritative game state.
         const state = createGameState(
@@ -376,13 +436,20 @@ export default defineSim({
 
         body.createFixture(
             pl.Circle(radius),
-
             {
                 density: definition.density,
 
                 friction: 0.2,
 
-                restitution: 0
+                restitution: 0,
+
+                filterCategoryBits:
+                    COLLISION_BITS.PLAYER,
+
+                filterMaskBits:
+                    COLLISION_BITS.WALL |
+                    COLLISION_BITS.PLAYER |
+                    COLLISION_BITS.ENVIRONMENT_OBJECT
             }
         );
 
@@ -517,6 +584,25 @@ export default defineSim({
                 continue;
             }
 
+            synchronizeMeleePhysics(
+                body,
+
+                pl,
+
+                player,
+
+                ENABLE_MELEE_TEST &&
+                    gameplayRules.mode === "development-test",
+
+                DEVELOPMENT_MELEE_WEAPON_ID,
+
+                DEVELOPMENT_MELEE_HEIGHT_BONUS,
+
+                SCALE,
+
+                TICK_RATE
+            );
+
             if (!player.alive) {
                 body.setLinearVelocity(
                     pl.Vec2(0, 0)
@@ -540,6 +626,7 @@ export default defineSim({
                 )
             );
         }
+        
 
         world.step(
             1 / TICK_RATE,
@@ -584,6 +671,28 @@ export default defineSim({
                 state.infectionHistory,
                 infectionResults
             );
+
+            // Remove physical weapons from newly
+            // infected humans.
+            for (const result of infectionResults) {
+                const infectedPlayer =
+                    state.players[result.humanId];
+
+                if (!infectedPlayer) {
+                    continue;
+                }
+
+                const infectedBody =
+                    world.bodyOf(
+                        infectedPlayer.body
+                    );
+
+                if (infectedBody) {
+                    removeMeleeFixture(
+                        infectedBody
+                    );
+                }
+            }
         }
 
         // NEW: Recalculate hidden item coverage
@@ -632,6 +741,14 @@ export default defineSim({
             Math.round(position.y * 100),
             Math.round(velocity.x * 100),
             Math.round(velocity.y * 100),
+
+            Math.round(
+                body.getAngle() * 1000
+            ),
+
+            Math.round(
+                body.getAngularVelocity() * 1000
+            ),
 
             player.aim,
 
@@ -737,6 +854,22 @@ export default defineSim({
                 gameplayRules.allowInfectionContactDetection
             );
 
+        const heldMeleePoses =
+        createHeldMeleePoses(
+            state.players,
+
+            world,
+
+            {
+                ...MELEE_TEST_SETTINGS,
+
+                enabled:
+                    ENABLE_MELEE_TEST &&
+                    gameplayRules.mode ===
+                        "development-test"
+            }
+        );
+
         return {
             mapId: state.mapId,
 
@@ -765,6 +898,8 @@ export default defineSim({
                 createKnockbackSnapshot(
                     state.knockbackEffects
                 ),
+            
+            heldMeleePoses,
         };
 
     }

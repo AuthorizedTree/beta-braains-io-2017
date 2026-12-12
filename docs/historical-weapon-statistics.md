@@ -126,3 +126,35 @@ Height bonus will be considered during Step 7.12 when implementing held melee we
 The complete weapon statistic registry and validation system will be introduced in Step 7.14.
 
 Randomized weapon modifiers will be integrated with the loot system in Phase 12.
+
+## Proposed Additional Weapon Statistics
+
+These statistics are proposed gameplay additions rather than confirmed historical weapon modifiers.
+
+| Statistic | Category | Purpose |
+|---|---|---|
+| Pushing power | Melee | Environmental debris manipulation |
+| Grip stability | Melee | Stability during physical manipulation |
+| Width bonus | Melee | Increases weapon interaction thickness |
+| Stun cooldown | Melee | Limits repeated stun effects |
+| Rotation speed | Melee | Controls held weapon turning speed |
+| Accuracy | Ranged | Controls projectile spread |
+| Projectile speed | Ranged | Controls projectile travel time |
+| Pellet count | Ranged | Supports multiple projectiles |
+| Projectile size | Ranged | Determines projectile collision dimensions |
+| Equip time | Both | Controls weapon switching duration |
+
+Priority additions are pushing power, stun cooldown, accuracy and projectile speed.
+
+Fixed weapon properties and randomized weapon modifiers should be maintained separately.
+
+Weapons must not introduce zombie health damage.
+
+Confirmed historical restrictions remain:
+
+- Maximum speed bonus: 15.
+- Maximum recoil: 10.
+- Stun is exclusive to melee weapons.
+- Height bonus increases melee weapon length by a percentage.
+
+Unconfirmed historical limits and proposed statistic ranges will be finalized during weapon balancing.

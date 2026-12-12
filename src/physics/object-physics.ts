@@ -1,3 +1,6 @@
+import {
+    COLLISION_BITS
+} from "./collision-filters.ts";
 
 import type {
     planck,

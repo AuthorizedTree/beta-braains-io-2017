@@ -7,18 +7,22 @@ import type {
  * A minimal contact interface used
  * by the player contact detector.
  */
+interface PlayerPhysicsFixture {
+    isSensor(): boolean;
+
+    getShape(): {
+        getType(): string;
+    };
+}
+
 interface PlayerPhysicsContact {
     isTouching(): boolean;
 
     isEnabled?(): boolean;
 
-    getFixtureA(): {
-        isSensor(): boolean;
-    };
+    getFixtureA(): PlayerPhysicsFixture;
 
-    getFixtureB(): {
-        isSensor(): boolean;
-    };
+    getFixtureB(): PlayerPhysicsFixture;
 }
 
 /**
@@ -142,10 +146,22 @@ export function collectPlayerContacts(
             if (
                 otherId !== undefined &&
                 otherId !== id &&
+
                 contact.isTouching() &&
+
                 contact.isEnabled?.() !== false &&
+
                 !contact.getFixtureA().isSensor() &&
-                !contact.getFixtureB().isSensor()
+
+                !contact.getFixtureB().isSensor() &&
+
+                contact.getFixtureA()
+                    .getShape()
+                    .getType() === "circle" &&
+
+                contact.getFixtureB()
+                    .getShape()
+                    .getType() === "circle"
             ) {
                 const [firstId, secondId] =
                     id < otherId
