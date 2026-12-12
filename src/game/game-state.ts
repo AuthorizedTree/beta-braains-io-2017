@@ -8,6 +8,11 @@ import {
     type KnockbackState
 } from "../combat/player-knockback.ts";
 
+import {
+    createRangedFireState,
+    type RangedFireState
+} from "../weapons/ranged-prototype.ts";
+
 import type {
     HiddenItemSlots
 } from "../loot/hidden-item-slots.ts";
@@ -32,6 +37,7 @@ export interface GameState {
     hiddenItemSlots: HiddenItemSlots;
     infectionHistory: InfectionHistory;
     knockbackEffects: KnockbackState;
+    rangedFireCooldowns: RangedFireState;
 }
 
 export function createGameState(
@@ -44,6 +50,7 @@ export function createGameState(
         environment: createEnvironmentState(mapId),
         hiddenItemSlots: {},
         infectionHistory: createInfectionHistory(),
-        knockbackEffects: createKnockbackState()
+        knockbackEffects: createKnockbackState(),
+        rangedFireCooldowns: createRangedFireState()
     };
 }

@@ -1,4 +1,9 @@
 import {
+    createRangedBlockers,
+    processDevelopmentRangedFire
+} from "./src/weapons/ranged-prototype.ts";
+
+import {
     COLLISION_BITS
 } from "./src/physics/collision-filters.ts";
 
@@ -123,20 +128,23 @@ import {
 
 // Development-only multiplayer physics fixture.
 // Keep disabled during normal Fortress gameplay.
-const ENABLE_ENVIRONMENT_SYNC_TEST = true;
+const ENABLE_ENVIRONMENT_SYNC_TEST = false;
 
 // Development-only human and zombie testing.
 // Keep disabled during ordinary Fortress gameplay.
-const ENABLE_FACTION_TEST = true;
+const ENABLE_FACTION_TEST = false;
 
 // Temporary development-only knockback control.
 const ENABLE_KNOCKBACK_TEST = false;
 
 // Development-only held melee fixture.
-const ENABLE_MELEE_TEST = true;
+const ENABLE_MELEE_TEST = false;
+
+// Development-only ranged weapon testing.
+const ENABLE_RANGED_TEST = false;
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
-    MeleeWeaponId = "crowbar";
+    MeleeWeaponId = "stick";
 
 const DEVELOPMENT_MELEE_HEIGHT_BONUS = 0;
 
@@ -189,7 +197,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "14",
+    version: "15",
 
     tickRate: TICK_RATE,
 
@@ -401,6 +409,7 @@ export default defineSim({
             ENABLE_FACTION_TEST
         );
 
+
         // Determine the initial character type.
         const characterType = selectInitialCharacterType(
             spawnSlot,
@@ -481,6 +490,8 @@ export default defineSim({
             state.knockbackEffects,
             player.body
         );
+
+        delete state.rangedFireCooldowns[player.body];
 
         if (body) {
             world.destroyBody(body);
@@ -568,6 +579,51 @@ export default defineSim({
             state.mapId,
             ENABLE_FACTION_TEST
         );
+
+        // Development ranged weapon processing.
+        if (
+            ENABLE_RANGED_TEST &&
+            !ENABLE_MELEE_TEST &&
+            gameplayRules.mode === "development-test" &&
+            gameplayRules.allowWeaponKnockback
+        ) {
+            const rangedEnvironmentObjects =
+                createEnvironmentRenderObjects(
+                    state.environment,
+                    world,
+                    SCALE
+                );
+
+            const rangedBlockers =
+                createRangedBlockers(
+                    FORTRESS_COLLISIONS,
+                    rangedEnvironmentObjects
+                );
+
+            processDevelopmentRangedFire({
+                players: state.players,
+
+                world,
+
+                cooldowns:
+                    state.rangedFireCooldowns,
+
+                knockbackEffects:
+                    state.knockbackEffects,
+
+                blockers:
+                    rangedBlockers,
+
+                tick: state.tick,
+
+                scale: SCALE,
+
+                enabled: true,
+
+                allowKnockback:
+                    gameplayRules.allowWeaponKnockback
+            });
+        }
 
         const playerIds = Object.keys(
             state.players
@@ -682,6 +738,11 @@ export default defineSim({
                     continue;
                 }
 
+                // Remove ranged weapon firing cooldown.
+                delete state.rangedFireCooldowns[
+                    infectedPlayer.body
+                ];
+
                 const infectedBody =
                     world.bodyOf(
                         infectedPlayer.body
@@ -766,8 +827,10 @@ export default defineSim({
             Number(player.alive),
 
             knockback.x,
-            knockback.y
-        ].join(",");
+            knockback.y,
+
+            state.rangedFireCooldowns[player.body] ?? 0
+            ].join(",");
     },
 
     /**
@@ -870,7 +933,78 @@ export default defineSim({
             }
         );
 
+        const collisionFilterDiagnostics = ENABLE_MELEE_TEST
+            ? [
+                ...Object.entries(state.players).map(
+                    ([id, player]) => ({
+                        id,
+                        bodyId: player.body
+                    })
+                ),
+
+                ...environmentObjects.map(object => ({
+                    id: object.id,
+                    bodyId: object.bodyId
+                }))
+            ].map(entry => {
+                const body = world.bodyOf(entry.bodyId);
+
+                const fixtures = [];
+
+                if (body) {
+                    let fixture = body.getFixtureList();
+
+                    while (fixture) {
+                        fixtures.push({
+                            shape:
+                                fixture.getShape().getType(),
+
+                            category:
+                                fixture.getFilterCategoryBits(),
+
+                            mask:
+                                fixture.getFilterMaskBits(),
+
+                            sensor:
+                                fixture.isSensor(),
+
+                            density:
+                                fixture.getDensity()
+                        });
+
+                        fixture = fixture.getNext();
+                    }
+                }
+
+                return {
+                    ...entry,
+                    fixtures
+                };
+            })
+            : [];
+
         return {
+            rangedDebug: {
+                enabled: ENABLE_RANGED_TEST,
+
+                meleeEnabled: ENABLE_MELEE_TEST,
+
+                gameplayMode: gameplayRules.mode,
+
+                allowKnockback:
+                    gameplayRules.allowWeaponKnockback,
+
+                canProcessRangedFire:
+                    ENABLE_RANGED_TEST &&
+                    !ENABLE_MELEE_TEST &&
+                    gameplayRules.mode === "development-test" &&
+                    gameplayRules.allowWeaponKnockback,
+
+                cooldowns: {
+                    ...state.rangedFireCooldowns
+                }
+            },
+
             mapId: state.mapId,
 
             tick: state.tick,
@@ -900,6 +1034,8 @@ export default defineSim({
                 ),
             
             heldMeleePoses,
+            collisionFilterDiagnostics,
+            
         };
 
     }
