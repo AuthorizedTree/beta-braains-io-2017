@@ -41,7 +41,7 @@ test("protects ordinary Fortress gameplay from infection", () => {
 });
 
 // 2
-test("permits controlled development contact detection and infection", () => {
+test("permits controlled development contact detection, infection and knockback", () => {
     assert.deepEqual(
         DEVELOPMENT_TEST_RULES,
         {
@@ -53,7 +53,7 @@ test("permits controlled development contact detection and infection", () => {
 
             allowInfection: true,
 
-            allowWeaponKnockback: false
+            allowWeaponKnockback: true
         }
     );
 
@@ -107,6 +107,7 @@ test("keeps destination and unknown maps inactive until match gameplay is implem
         );
     }
 });
+
 
 // 4
 test("requires explicit development fixture activation", () => {

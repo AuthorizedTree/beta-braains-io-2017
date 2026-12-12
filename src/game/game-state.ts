@@ -3,6 +3,11 @@ import {
     type InfectionHistory
 } from "../combat/infection-history.ts";
 
+import {
+    createKnockbackState,
+    type KnockbackState
+} from "../combat/player-knockback.ts";
+
 import type {
     HiddenItemSlots
 } from "../loot/hidden-item-slots.ts";
@@ -26,6 +31,7 @@ export interface GameState {
     environment: EnvironmentState;
     hiddenItemSlots: HiddenItemSlots;
     infectionHistory: InfectionHistory;
+    knockbackEffects: KnockbackState;
 }
 
 export function createGameState(
@@ -38,5 +44,6 @@ export function createGameState(
         environment: createEnvironmentState(mapId),
         hiddenItemSlots: {},
         infectionHistory: createInfectionHistory(),
+        knockbackEffects: createKnockbackState()
     };
 }

@@ -1,4 +1,14 @@
 import {
+    KNOCKBACK_CONFIG,
+    applyZombieKnockback,
+    calculatePlayerVelocityWithKnockback,
+    advanceKnockback,
+    clearPlayerKnockback,
+    getKnockbackVelocity,
+    createKnockbackSnapshot
+} from "./src/combat/player-knockback.ts";
+
+import {
     recordInfectionResults,
     createInfectionHistorySnapshot
 } from "./src/combat/infection-history.ts";
@@ -102,6 +112,9 @@ const ENABLE_ENVIRONMENT_SYNC_TEST = false;
 // Keep disabled during ordinary Fortress gameplay.
 const ENABLE_FACTION_TEST = false;
 
+// Temporary development-only knockback control.
+const ENABLE_KNOCKBACK_TEST = false;
+
 
 
 const SCALE = GAME_CONFIG.world.physicsScale;
@@ -131,7 +144,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "11",
+    version: "12",
 
     tickRate: TICK_RATE,
 
@@ -396,28 +409,98 @@ export default defineSim({
 
         const body = world.bodyOf(player.body);
 
+        // Remove temporary physical effects.
+        clearPlayerKnockback(
+            state.knockbackEffects,
+            player.body
+        );
+
         if (body) {
             world.destroyBody(body);
         }
 
         delete state.players[id];
-    },
+            },
 
     /**
      * Process synchronized player input.
-     */  
+     */
     onInput(state, id, input) {
+        const player = state.players[id];
+
+        if (!player) {
+            return;
+        }
+
+        // Preserve the previous press sequence.
+        const previousSecondaryPress =
+            player.secondaryPress;
+
+        // Apply ordinary synchronized input.
         applyPlayerInput(
-            state.players[id],
+            player,
             input
         );
+
+        if (
+            !ENABLE_KNOCKBACK_TEST ||
+            !player.alive ||
+            player.faction !== "zombie"
+        ) {
+            return;
+        }
+
+        // Only trigger when a new right-click
+        // sequence has been received.
+        if (
+            player.secondaryPress ===
+            previousSecondaryPress
+        ) {
+            return;
+        }
+
+        const gameplayRules = getGameplayRules(
+            state.mapId,
+            ENABLE_FACTION_TEST
+        );
+
+        if (!gameplayRules.allowWeaponKnockback) {
+            return;
+        }
+
+        // Convert the synchronized unsigned
+        // 16-bit aiming direction to radians.
+        const angle =
+            player.aim *
+            Math.PI * 2 /
+            65536;
+
+        applyZombieKnockback(
+            state.knockbackEffects,
+
+            player,
+
+            Math.cos(angle),
+
+            Math.sin(angle),
+
+            KNOCKBACK_CONFIG.developmentSpeed,
+
+            gameplayRules.allowWeaponKnockback
+        );
     },
+
 
     /**
      * Advance the deterministic simulation.
      */
     step(state, ctx) {
         const world = ctx.physics;
+
+        const gameplayRules = getGameplayRules(
+            state.mapId,
+            ENABLE_FACTION_TEST
+        );
 
         const playerIds = Object.keys(
             state.players
@@ -443,9 +526,11 @@ export default defineSim({
             }
 
             const velocity =
-                calculatePlayerMovementVelocity(
+                calculatePlayerVelocityWithKnockback(
                     player,
-                    SCALE
+                    SCALE,
+                    state.knockbackEffects,
+                    gameplayRules.allowWeaponKnockback
                 );
 
             body.setLinearVelocity(
@@ -462,10 +547,10 @@ export default defineSim({
             3
         );
 
-        // Resolve gameplay permissions for the current map.
-        const gameplayRules = getGameplayRules(
-            state.mapId,
-            ENABLE_FACTION_TEST
+        // Decay temporary knockback after applying
+        // the current tick's physical movement.
+        advanceKnockback(
+            state.knockbackEffects
         );
 
         // Resolve contact-based infection after physics.
@@ -536,6 +621,12 @@ export default defineSim({
         const position = body.getPosition();
         const velocity = body.getLinearVelocity();
 
+        const knockback =
+            getKnockbackVelocity(
+                state.knockbackEffects,
+                player.body
+            );
+
         return [
             Math.round(position.x * 100),
             Math.round(position.y * 100),
@@ -555,7 +646,10 @@ export default defineSim({
             player.characterType,
             player.health,
             player.stamina,
-            Number(player.alive)
+            Number(player.alive),
+
+            knockback.x,
+            knockback.y
         ].join(",");
     },
 
@@ -665,6 +759,11 @@ export default defineSim({
             infectionHistory:
                 createInfectionHistorySnapshot(
                     state.infectionHistory
+                ),
+
+            knockbackEffects:
+                createKnockbackSnapshot(
+                    state.knockbackEffects
                 ),
         };
 

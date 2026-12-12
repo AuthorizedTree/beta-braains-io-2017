@@ -702,6 +702,14 @@ game.onFrame(({ state, self }) => {
                                 SCALE
                             ),
 
+                        knockbackVelocity:
+                            renderState.knockbackEffects?.[
+                                state.body
+                            ] ?? {
+                                x: 0,
+                                y: 0
+                            },
+
                         spritePath: getCharacterSpritePath(
                             state.characterType
                         ),

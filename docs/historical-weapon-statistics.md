@@ -77,3 +77,52 @@ No immunity mechanic is currently implemented.
 - Phase 11: Complete weapon system.
 - Phase 12: Randomized weapon modifiers and loot.
 - Phase 13: DNA rewards and player progression.
+
+## Historical Uzi Example
+
+A second recovered gameplay screenshot displays an Uzi with the following effective statistics.
+
+| Statistic | Observed value |
+|---|---:|
+| Speed bonus | 5.0 |
+| Knock-back force | 10 |
+| Range | 500 |
+| Fire rate | 14.29 rounds per second |
+| Reload time | 2.50 seconds |
+| Ammo total | 120 |
+| Magazine size | 40 |
+
+These statistics describe one observed weapon instance rather than confirmed base statistics or maximum values.
+
+## Melee Height Bonus
+
+Melee weapons support an additional statistic called height bonus.
+
+The height bonus increases the length of the weapon by a percentage.
+
+The proposed calculation is:
+
+Effective length = Base length × (1 + Height bonus / 100)
+
+The maximum possible height bonus remains unknown.
+
+Both rendered weapon dimensions and physical interaction geometry should reflect this modifier.
+
+Height bonus is separate from weapon width and the distance at which the weapon is held in front of the player.
+
+## Confirmed Weapon Stat Restrictions
+
+- Maximum speed bonus: 15.
+- Maximum recoil: 10.
+- Stun is exclusive to melee weapons.
+- Height bonus is a melee weapon statistic.
+
+Other historical statistic limits remain unverified.
+
+## Integration
+
+Height bonus will be considered during Step 7.12 when implementing held melee weapon geometry.
+
+The complete weapon statistic registry and validation system will be introduced in Step 7.14.
+
+Randomized weapon modifiers will be integrated with the loot system in Phase 12.
