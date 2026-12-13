@@ -87,6 +87,62 @@ export function getPlayerRangedAmmunition(
 }
 
 /**
+ * Attempt to consume one round from
+ * a player's equipped ranged weapon.
+ *
+ * Returns true only when ammunition
+ * was successfully consumed.
+ */
+export function tryConsumeRangedRound(
+    state: RangedAmmunitionState,
+
+    bodyId: number,
+
+    weaponId: RangedWeaponId
+
+): boolean {
+    const ammunition =
+        getPlayerRangedAmmunition(
+            state,
+            bodyId
+        );
+
+    // Reject missing ammunition or
+    // mismatched equipped weapons.
+    if (
+        !ammunition ||
+        ammunition.weaponId !== weaponId
+    ) {
+        return false;
+    }
+
+    // Prevent firing during an active reload.
+    if (
+        ammunition.reloadStartedTick !== null ||
+        ammunition.reloadUntilTick !== null
+    ) {
+        return false;
+    }
+
+    // Reject empty or invalid magazines.
+    if (
+        !Number.isSafeInteger(
+            ammunition.loadedAmmo
+        ) ||
+        ammunition.loadedAmmo <= 0 ||
+        ammunition.loadedAmmo >
+            ammunition.magazineCapacity
+    ) {
+        return false;
+    }
+
+    // Consume exactly one round.
+    ammunition.loadedAmmo -= 1;
+
+    return true;
+}
+
+/**
  * Remove ammunition when a player
  * becomes ineligible or disconnects.
  */

@@ -1,4 +1,11 @@
 import {
+    tryConsumeRangedRound,
+
+    type RangedAmmunitionState
+
+} from "./ranged-ammunition-state.ts";
+
+import {
     RANGED_RELOAD_SECONDS,
 
     getRangedImpactProfile,
@@ -646,6 +653,10 @@ export interface RangedFireContext {
     weaponId?: RangedWeaponId;
 
     projectiles?: RangedProjectileState;
+
+    // Authoritative ammunition belonging
+    // to individual ranged weapon owners.
+    ammunition?: RangedAmmunitionState;
 
     tickRate?: number;
 
@@ -1578,15 +1589,46 @@ export function processDevelopmentRangedFire(
         const angle =
             player.aim * Math.PI * 2 / 65536;
 
-        // Every shot consumes its cooldown,
-        // even when blocked or when it misses.
-        context.cooldowns[player.body] =
-            context.tick +
+        // Calculate the existing weapon-specific
+        // firing interval before accepting the shot.
+        const cooldownTicks =
             getRangedCooldownTicks(
                 context.weaponId,
 
                 context.tickRate ?? 20
             );
+
+        // Enforce authoritative ammunition when
+        // an ammunition collection is supplied.
+        if (context.ammunition !== undefined) {
+            // Ammunition-enabled firing requires
+            // a valid equipped traveling weapon.
+            if (
+                context.weaponId === undefined ||
+                context.projectiles === undefined
+            ) {
+                continue;
+            }
+
+            const consumed =
+                tryConsumeRangedRound(
+                    context.ammunition,
+
+                    player.body,
+
+                    context.weaponId
+                );
+
+            // Empty magazines, missing ammunition
+            // and active reloads cannot fire.
+            if (!consumed) {
+                continue;
+            }
+        }
+
+        // Only accepted shots activate cooldowns.
+        context.cooldowns[player.body] =
+            context.tick + cooldownTicks;
 
         shotsFired++;
 

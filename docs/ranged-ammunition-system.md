@@ -46,7 +46,8 @@ rarity modifiers and are not confirmed base values.
 
 - Ammunition definitions: implemented.
 - Authoritative ammunition state: upcoming.
-- Ammunition consumption: upcoming.
+- Ammunition consumption: implemented.
+- Empty magazine restrictions: implemented.
 - Individual firing rates: upcoming.
 - Manual reloading: upcoming.
 - Automatic reloading: upcoming.
@@ -96,3 +97,32 @@ Ammo total of 90, and reload duration of 2.80 seconds.
 
 The permanent ammunition HUD will be implemented
 during Step 7.13D.9.
+## Ammunition consumption
+
+Every accepted ranged weapon shot consumes exactly
+one loaded round.
+
+A shotgun blast consumes one shell regardless of
+the number of generated pellets.
+
+A potato consumes one round when fired. Subsequent
+impacts and bouncing do not consume ammunition.
+
+Ammunition consumption occurs after gameplay,
+input, cooldown and physical body validation,
+but before projectile creation.
+
+Shots rejected because of an empty magazine
+do not generate projectiles, muzzle flashes,
+knockback effects or new firing cooldowns.
+
+Rejected semi-automatic firing attempts are
+not queued for later.
+
+Existing projectiles continue traveling after
+the firing weapon's magazine becomes empty.
+
+Reserve ammunition remains unchanged during firing.
+
+Magazine reloading is implemented separately
+from ammunition consumption.

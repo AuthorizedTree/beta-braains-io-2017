@@ -1,3 +1,12 @@
+import {
+    createRangedAmmunitionState,
+    synchronizeRangedAmmunition
+} from "../../src/weapons/ranged-ammunition-state.ts";
+
+import {
+    getRangedAmmunitionProfile
+} from "../../src/weapons/ranged-ammunition-definitions.ts";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -1012,6 +1021,34 @@ function createTravelingWeaponContext(
     context.players.human.firePress = 1;
 
     context.players.human.fireHeld = false;
+
+    return context;
+}
+
+/**
+ * Create a traveling weapon test
+ * with authoritative ammunition enabled.
+ */
+function createAmmunitionWeaponContext(
+    weaponId
+) {
+    const context =
+        createTravelingWeaponContext(
+            weaponId
+        );
+
+    context.ammunition =
+        createRangedAmmunitionState();
+
+    synchronizeRangedAmmunition(
+        context.ammunition,
+
+        context.players.human,
+
+        true,
+
+        weaponId
+    );
 
     return context;
 }
@@ -2640,4 +2677,632 @@ test("ordinary ranged bullets continue ignoring friendly humans", () => {
         context.projectiles.active.length,
         1
     );
+});
+// 39
+test("every ranged weapon consumes exactly one round per accepted shot", () => {
+    const weapons = [
+        "glock",
+        "shotgun",
+        "ak47",
+        "uzi",
+        "minigun",
+        "sniper",
+        "potato-gun"
+    ];
+
+    for (const weaponId of weapons) {
+        const context =
+            createAmmunitionWeaponContext(
+                weaponId
+            );
+
+        const ammunition =
+            context.ammunition[
+                context.players.human.body
+            ];
+
+        const profile =
+            getRangedAmmunitionProfile(
+                weaponId
+            );
+
+        assert.equal(
+            processDevelopmentRangedFire(context),
+            1
+        );
+
+        assert.equal(
+            ammunition.loadedAmmo,
+
+            profile.magazineCapacity - 1,
+
+            `Incorrect ammunition consumption for ${weaponId}`
+        );
+
+        assert.equal(
+            ammunition.reserveAmmo,
+
+            profile.startingReserveAmmo
+        );
+    }
+});
+// 40
+test("a five-pellet shotgun blast consumes only one shell", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "shotgun"
+        );
+
+    const ammunition =
+        context.ammunition[
+            context.players.human.body
+        ];
+
+    assert.equal(ammunition.loadedAmmo, 6);
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+        5
+    );
+
+    assert.equal(ammunition.loadedAmmo, 5);
+
+    assert.equal(ammunition.reserveAmmo, 24);
+});
+// 41
+test("automatic weapons stop firing when their magazine becomes empty", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "ak47"
+        );
+
+    const human = context.players.human;
+
+    const ammunition =
+        context.ammunition[human.body];
+
+    context.players.zombie.alive = false;
+
+    ammunition.loadedAmmo = 2;
+
+    human.fireHeld = true;
+
+    let totalShots = 0;
+
+    const cooldownTicks =
+        getRangedCooldownTicks(
+            "ak47",
+            20
+        );
+
+    for (
+        let tick = 0;
+        tick <= cooldownTicks * 3;
+        tick++
+    ) {
+        context.tick = tick;
+
+        totalShots +=
+            processDevelopmentRangedFire(
+                context
+            );
+    }
+
+    assert.equal(totalShots, 2);
+
+    assert.equal(ammunition.loadedAmmo, 0);
+
+    assert.equal(ammunition.reserveAmmo, 90);
+
+    // Two accepted shots generated
+    // exactly two projectile IDs.
+    assert.equal(
+        context.projectiles.nextId,
+        3
+    );
+
+    // No additional cooldown was
+    // created by rejected empty shots.
+    assert.equal(
+        context.cooldowns[human.body],
+        cooldownTicks * 2
+    );
+
+    assert.equal(
+        hasRecentRangedShot(
+            context.cooldowns,
+
+            human.body,
+
+            context.tick,
+
+            "ak47",
+
+            20
+        ),
+        false
+    );
+});
+// 42
+test("shots rejected during a firing cooldown do not consume ammunition", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "shotgun"
+        );
+
+    const human = context.players.human;
+
+    const ammunition =
+        context.ammunition[human.body];
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(ammunition.loadedAmmo, 5);
+
+    // Attempt to fire too early.
+    context.tick = 1;
+
+    human.firePress += 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    assert.equal(ammunition.loadedAmmo, 5);
+
+    // Reach the end of the cooldown.
+    context.tick =
+        getRangedCooldownTicks(
+            "shotgun",
+            20
+        );
+
+    // The previously rejected mouse press
+    // must not be queued.
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    assert.equal(ammunition.loadedAmmo, 5);
+
+    // A new mouse press is accepted.
+    human.firePress += 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(ammunition.loadedAmmo, 4);
+
+    assert.equal(ammunition.reserveAmmo, 24);
+});
+// 43
+test("empty semi-automatic firing attempts are not queued for later", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "potato-gun"
+        );
+
+    const human = context.players.human;
+
+    const ammunition =
+        context.ammunition[human.body];
+
+    context.players.zombie.alive = false;
+
+    ammunition.loadedAmmo = 0;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+        0
+    );
+
+    assert.equal(
+        context.cooldowns[human.body],
+        undefined
+    );
+
+    assert.equal(
+        context.consumedPresses[human.body],
+        human.firePress
+    );
+
+    // Simulate ammunition becoming available.
+    // Actual reload mechanics are not yet implemented.
+    ammunition.loadedAmmo = 1;
+
+    context.tick = 1;
+
+    // No new press: weapon must not fire.
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    assert.equal(ammunition.loadedAmmo, 1);
+
+    // A fresh press may now fire.
+    context.tick = 2;
+
+    human.firePress += 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(ammunition.loadedAmmo, 0);
+
+    assert.equal(ammunition.reserveAmmo, 32);
+});
+// 44
+test("shots obstructed immediately at the muzzle still consume ammunition", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "glock"
+        );
+
+    const ammunition =
+        context.ammunition[
+            context.players.human.body
+        ];
+
+    context.blockers = [
+        {
+            x: 140,
+
+            y: 100,
+
+            width: 10,
+
+            height: 100,
+
+            angle: 0
+        }
+    ];
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+        0
+    );
+
+    assert.equal(ammunition.loadedAmmo, 11);
+
+    assert.equal(ammunition.reserveAmmo, 48);
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
+});
+// 45
+test("the final potato remains active and applies knockback after the magazine becomes empty", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "potato-gun"
+        );
+
+    const ammunition =
+        context.ammunition[
+            context.players.human.body
+        ];
+
+    ammunition.loadedAmmo = 1;
+
+    // Fire the final loaded potato.
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(ammunition.loadedAmmo, 0);
+
+    assert.equal(
+        context.projectiles.active.length,
+        1
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
+
+    // Continue advancing the projectile.
+    for (let tick = 1; tick <= 10; tick++) {
+        context.tick = tick;
+
+        processDevelopmentRangedFire(context);
+    }
+
+    assert.equal(
+        getKnockbackVelocity(
+            context.knockbackEffects,
+
+            context.players.zombie.body
+        ).x,
+
+        900
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+        1
+    );
+
+    assert.ok(
+        Number.isFinite(
+            context.projectiles.active[0]
+                .bounceUntilTick
+        )
+    );
+
+    // Projectile impacts and bouncing
+    // must not consume additional ammunition.
+    assert.equal(ammunition.loadedAmmo, 0);
+
+    assert.equal(ammunition.reserveAmmo, 32);
+});
+// 46
+test("multiple human players consume their ammunition independently", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "ak47"
+        );
+
+    const first =
+        context.players.human;
+
+    // Replace the second test player's
+    // zombie character with a human.
+    context.players.zombie =
+        createCharacterPlayerState(
+            2,
+            1,
+            "human"
+        );
+
+    const second =
+        context.players.zombie;
+
+    second.fireHeld = false;
+    second.firePress = 0;
+
+    synchronizeRangedAmmunition(
+        context.ammunition,
+
+        second,
+
+        true,
+
+        "ak47"
+    );
+
+    const firstAmmo =
+        context.ammunition[first.body];
+
+    const secondAmmo =
+        context.ammunition[second.body];
+
+    // Only the first human fires.
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(firstAmmo.loadedAmmo, 29);
+
+    assert.equal(secondAmmo.loadedAmmo, 30);
+
+    // Only the second human fires.
+    context.tick = 1;
+
+    first.fireHeld = false;
+
+    second.firePress = 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(firstAmmo.loadedAmmo, 29);
+
+    assert.equal(secondAmmo.loadedAmmo, 29);
+
+    assert.equal(firstAmmo.reserveAmmo, 90);
+
+    assert.equal(secondAmmo.reserveAmmo, 90);
+});
+// 47
+test("missing mismatched invalid or reloading ammunition prevents firing", () => {
+    const scenarios = [
+        {
+            name: "missing ammunition",
+
+            configure(context, bodyId) {
+                delete context.ammunition[bodyId];
+            }
+        },
+
+        {
+            name: "mismatched equipped weapon",
+
+            configure(context, bodyId) {
+                synchronizeRangedAmmunition(
+                    context.ammunition,
+
+                    context.players.human,
+
+                    true,
+
+                    "shotgun"
+                );
+            }
+        },
+
+        {
+            name: "active reload",
+
+            configure(context, bodyId) {
+                context.ammunition[bodyId]
+                    .reloadStartedTick = 0;
+
+                context.ammunition[bodyId]
+                    .reloadUntilTick = 30;
+            }
+        },
+
+        {
+            name: "negative ammunition",
+
+            configure(context, bodyId) {
+                context.ammunition[bodyId]
+                    .loadedAmmo = -1;
+            }
+        },
+
+        {
+            name: "fractional ammunition",
+
+            configure(context, bodyId) {
+                context.ammunition[bodyId]
+                    .loadedAmmo = 1.5;
+            }
+        },
+
+        {
+            name: "overfilled magazine",
+
+            configure(context, bodyId) {
+                context.ammunition[bodyId]
+                    .loadedAmmo = 999;
+            }
+        }
+    ];
+
+    for (const scenario of scenarios) {
+        const context =
+            createAmmunitionWeaponContext(
+                "glock"
+            );
+
+        const bodyId =
+            context.players.human.body;
+
+        scenario.configure(
+            context,
+            bodyId
+        );
+
+        const before =
+            JSON.stringify(context.ammunition);
+
+        assert.equal(
+            processDevelopmentRangedFire(context),
+
+            0,
+
+            `Weapon fired with ${scenario.name}`
+        );
+
+        assert.equal(
+            context.projectiles.active.length,
+            0
+        );
+
+        assert.equal(
+            context.cooldowns[bodyId],
+            undefined
+        );
+
+        assert.equal(
+            JSON.stringify(context.ammunition),
+
+            before
+        );
+    }
+});
+// 48
+test("protected gameplay inactive shooters and missing bodies do not consume ammunition", () => {
+    const scenarios = [
+        context => {
+            context.enabled = false;
+        },
+
+        context => {
+            context.allowKnockback = false;
+        },
+
+        context => {
+            context.players.human.alive = false;
+        },
+
+        context => {
+            const originalWorld = context.world;
+
+            context.world = {
+                bodyOf(bodyId) {
+                    if (
+                        bodyId ===
+                        context.players.human.body
+                    ) {
+                        return undefined;
+                    }
+
+                    return originalWorld.bodyOf(
+                        bodyId
+                    );
+                }
+            };
+        }
+    ];
+
+    for (const configure of scenarios) {
+        const context =
+            createAmmunitionWeaponContext(
+                "glock"
+            );
+
+        const ammunition =
+            context.ammunition[
+                context.players.human.body
+            ];
+
+        configure(context);
+
+        assert.equal(
+            processDevelopmentRangedFire(context),
+            0
+        );
+
+        assert.equal(ammunition.loadedAmmo, 12);
+
+        assert.equal(ammunition.reserveAmmo, 48);
+
+        assert.equal(
+            context.projectiles.active.length,
+            0
+        );
+    }
 });
