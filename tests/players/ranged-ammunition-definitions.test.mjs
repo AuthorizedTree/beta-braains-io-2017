@@ -208,7 +208,7 @@ test("keeps magazine reload durations independent of firing cooldowns", () => {
             "minigun",
             20
         ),
-        4
+        1
     );
 
     assert.equal(

@@ -126,3 +126,56 @@ Reserve ammunition remains unchanged during firing.
 
 Magazine reloading is implemented separately
 from ammunition consumption.
+
+## Individual weapon firing rates
+
+| Weapon | Firing interval | Rounds per second |
+|---|---:|---:|
+| Glock | 200 ms | 5 |
+| Shotgun | 1000 ms | 1 |
+| AK-47 | 70 ms | 14.29 |
+| Uzi | 70 ms | 14.29 |
+| Minigun | 50 ms | 20 |
+| Sniper | 1500 ms | 0.67 |
+| Potato Gun | 2000 ms | 0.50 |
+
+Firing intervals are independent of magazine
+reload durations.
+
+Fractional firing deadlines preserve automatic
+weapon firing rates at the 20 Hz simulation rate.
+
+Missed firing opportunities do not accumulate
+into delayed firing bursts.
+
+## Fortress lobby restrictions
+
+Normal Fortress gameplay does not permit
+weapon firing, weapon knockback or infection.
+
+Development-only combat fixtures may temporarily
+override these restrictions for testing.
+
+Development fixture flags must be disabled
+during ordinary gameplay.
+
+## Match ammunition replenishment
+
+At the beginning of each new destination match:
+
+- Restore equipped and eligible carried weapons
+  to their configured starting ammunition.
+- Restore full magazines.
+- Restore starting reserve ammunition.
+- Clear reload timers.
+- Clear previous firing cooldowns.
+- Remove projectiles remaining from earlier matches.
+
+This applies to Two Houses, Halloween, Lab Escape,
+Christmas Town and future destination maps.
+
+Ammunition is replenished once per new match,
+not continuously during gameplay.
+
+The replenishment function is implemented.
+Match-start integration is scheduled for Phase 9.

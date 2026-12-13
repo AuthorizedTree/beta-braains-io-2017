@@ -16,7 +16,8 @@ import {
     getPlayerRangedAmmunition,
     clearPlayerRangedAmmunition,
     synchronizeRangedAmmunition,
-    createRangedAmmunitionSnapshot
+    createRangedAmmunitionSnapshot,
+    replenishRangedAmmunitionForMatch,
 } from "../../src/weapons/ranged-ammunition-state.ts";
 
 import {
@@ -448,4 +449,83 @@ test("initializes independent ammunition collections in authoritative game state
         second.rangedAmmunition,
         {}
     );
+});
+
+// 11
+test("restores full starting ammunition for every weapon at match start", () => {
+    for (const weaponId of RANGED_WEAPON_IDS) {
+        const ammunition =
+            createPlayerRangedAmmunition(
+                weaponId
+            );
+
+        const profile =
+            getRangedAmmunitionProfile(
+                weaponId
+            );
+
+        // Simulate ammunition remaining
+        // from a previous match.
+        ammunition.loadedAmmo = 0;
+        ammunition.reserveAmmo = 0;
+
+        ammunition.reloadStartedTick = 100;
+        ammunition.reloadUntilTick = 160;
+
+        replenishRangedAmmunitionForMatch(
+            ammunition
+        );
+
+        assert.equal(
+            ammunition.loadedAmmo,
+            profile.magazineCapacity
+        );
+
+        assert.equal(
+            ammunition.reserveAmmo,
+            profile.startingReserveAmmo
+        );
+
+        assert.equal(
+            ammunition.reloadStartedTick,
+            null
+        );
+
+        assert.equal(
+            ammunition.reloadUntilTick,
+            null
+        );
+
+        assert.equal(
+            ammunition.weaponId,
+            weaponId
+        );
+    }
+});
+
+// 12
+test("match ammunition replenishment preserves independent weapon state", () => {
+    const first =
+        createPlayerRangedAmmunition("ak47");
+
+    const second =
+        createPlayerRangedAmmunition("ak47");
+
+    first.loadedAmmo = 7;
+    first.reserveAmmo = 23;
+
+    second.loadedAmmo = 4;
+    second.reserveAmmo = 12;
+
+    replenishRangedAmmunitionForMatch(
+        first
+    );
+
+    assert.equal(first.loadedAmmo, 30);
+
+    assert.equal(first.reserveAmmo, 90);
+
+    assert.equal(second.loadedAmmo, 4);
+
+    assert.equal(second.reserveAmmo, 12);
 });

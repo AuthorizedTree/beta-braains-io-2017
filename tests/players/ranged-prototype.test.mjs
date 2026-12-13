@@ -1,4 +1,12 @@
 import {
+    GAME_CONFIG
+} from "../../src/config/game-config.ts";
+
+import {
+    getGameplayRules
+} from "../../src/game/gameplay-rules.ts";
+
+import {
     createRangedAmmunitionState,
     synchronizeRangedAmmunition
 } from "../../src/weapons/ranged-ammunition-state.ts";
@@ -1396,32 +1404,38 @@ test("sniper shots apply greater knockback than automatic weapons", () => {
 });
 
 // 23
-test("assigns longer reload delays to shotgun, sniper and potato weapons", () => {
-    assert.equal(
-        getRangedCooldownTicks("glock", 20),
-        4
-    );
+test("assigns individual firing intervals to all seven ranged weapons", () => {
+    const expected = {
+        glock: 4,
 
-    assert.equal(
-        getRangedCooldownTicks("ak47", 20),
-        4
-    );
+        shotgun: 20,
 
-    // NEW: Verify the shotgun's one-second cooldown.
-    assert.equal(
-        getRangedCooldownTicks("shotgun", 20),
-        20
-    );
+        ak47: 2,
 
-    assert.equal(
-        getRangedCooldownTicks("sniper", 20),
-        30
-    );
+        uzi: 2,
 
-    assert.equal(
-        getRangedCooldownTicks("potato-gun", 20),
-        40
-    );
+        minigun: 1,
+
+        sniper: 30,
+
+        "potato-gun": 40
+    };
+
+    for (
+        const [weaponId, ticks]
+        of Object.entries(expected)
+    ) {
+        assert.equal(
+            getRangedCooldownTicks(
+                weaponId,
+                20
+            ),
+
+            ticks,
+
+            `Incorrect isolated cooldown for ${weaponId}`
+        );
+    }
 });
 
 // 24
@@ -2810,7 +2824,8 @@ test("automatic weapons stop firing when their magazine becomes empty", () => {
     // created by rejected empty shots.
     assert.equal(
         context.cooldowns[human.body],
-        cooldownTicks * 2
+
+        2.8
     );
 
     assert.equal(
@@ -3305,4 +3320,308 @@ test("protected gameplay inactive shooters and missing bodies do not consume amm
             0
         );
     }
+});
+// 49
+test("AK-47 and Uzi sustain approximately 14.29 rounds per second", () => {
+    for (const weaponId of ["ak47", "uzi"]) {
+        const context =
+            createTravelingWeaponContext(
+                weaponId
+            );
+
+        context.players.zombie.alive = false;
+
+        context.players.human.fireHeld = true;
+
+        const shotTicks = [];
+
+        // Seven seconds at 20 Hz.
+        for (let tick = 0; tick < 140; tick++) {
+            context.tick = tick;
+
+            const accepted =
+                processDevelopmentRangedFire(
+                    context
+                );
+
+            assert.ok(accepted <= 1);
+
+            if (accepted === 1) {
+                shotTicks.push(tick);
+            }
+        }
+
+        assert.equal(
+            shotTicks.length,
+            100,
+
+            `Incorrect sustained firing rate for ${weaponId}`
+        );
+
+        assert.deepEqual(
+            shotTicks.slice(0, 11),
+
+            [0, 2, 3, 5, 6, 7, 9, 10, 12, 13, 14]
+        );
+
+        for (
+            let i = 1;
+            i < shotTicks.length;
+            i++
+        ) {
+            const difference =
+                shotTicks[i] -
+                shotTicks[i - 1];
+
+            assert.ok(
+                difference === 1 ||
+                difference === 2
+            );
+        }
+    }
+});
+// 50
+test("Minigun fires once per tick until its 100-round magazine is empty", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "minigun"
+        );
+
+    const human =
+        context.players.human;
+
+    const ammunition =
+        context.ammunition[human.body];
+
+    context.players.zombie.alive = false;
+
+    human.fireHeld = true;
+
+    let totalShots = 0;
+
+    for (let tick = 0; tick < 120; tick++) {
+        context.tick = tick;
+
+        const accepted =
+            processDevelopmentRangedFire(
+                context
+            );
+
+        assert.equal(
+            accepted,
+
+            tick < 100 ? 1 : 0
+        );
+
+        totalShots += accepted;
+    }
+
+    assert.equal(totalShots, 100);
+
+    assert.equal(ammunition.loadedAmmo, 0);
+
+    assert.equal(ammunition.reserveAmmo, 300);
+
+    assert.equal(
+        context.projectiles.nextId,
+        101
+    );
+
+    assert.equal(
+        context.cooldowns[human.body],
+        100
+    );
+});
+// 51
+test("interrupted automatic firing resumes without accumulated shots", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "ak47"
+        );
+
+    const human =
+        context.players.human;
+
+    const ammunition =
+        context.ammunition[human.body];
+
+    context.players.zombie.alive = false;
+
+    human.fireHeld = true;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(ammunition.loadedAmmo, 29);
+
+    // Release the firing button.
+    human.fireHeld = false;
+
+    for (let tick = 1; tick <= 10; tick++) {
+        context.tick = tick;
+
+        assert.equal(
+            processDevelopmentRangedFire(
+                context
+            ),
+            0
+        );
+    }
+
+    // Resume automatic fire.
+    context.tick = 11;
+
+    human.fireHeld = true;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(ammunition.loadedAmmo, 28);
+
+    assert.equal(
+        context.cooldowns[human.body],
+        12.4
+    );
+
+    context.tick = 12;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    context.tick = 13;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(ammunition.loadedAmmo, 27);
+});
+// 52
+test("fractional automatic firing deadlines preserve the correct muzzle flash duration", () => {
+    const context =
+        createTravelingWeaponContext(
+            "ak47"
+        );
+
+    const human =
+        context.players.human;
+
+    human.fireHeld = true;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    context.tick = 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    context.tick = 2;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.cooldowns[human.body],
+        2.8
+    );
+
+    // The last accepted shot occurred at tick 2.
+    for (const tick of [3, 4, 5]) {
+        assert.equal(
+            hasRecentRangedShot(
+                context.cooldowns,
+                human.body,
+                tick,
+                "ak47",
+                20
+            ),
+            true
+        );
+    }
+
+    for (const tick of [6, 7, 8]) {
+        assert.equal(
+            hasRecentRangedShot(
+                context.cooldowns,
+                human.body,
+                tick,
+                "ak47",
+                20
+            ),
+            false
+        );
+    }
+});
+// 53
+test("normal Fortress gameplay prevents firing even when ammunition is available", () => {
+    const rules =
+        getGameplayRules(
+            GAME_CONFIG.world.initialMapId,
+            false
+        );
+
+    assert.equal(
+        rules.allowWeaponKnockback,
+        false
+    );
+
+    const context =
+        createAmmunitionWeaponContext(
+            "ak47"
+        );
+
+    const human =
+        context.players.human;
+
+    const ammunition =
+        context.ammunition[human.body];
+
+    context.allowKnockback =
+        rules.allowWeaponKnockback;
+
+    human.fireHeld = true;
+
+    for (let tick = 0; tick < 20; tick++) {
+        context.tick = tick;
+
+        assert.equal(
+            processDevelopmentRangedFire(
+                context
+            ),
+            0
+        );
+    }
+
+    assert.equal(ammunition.loadedAmmo, 30);
+
+    assert.equal(ammunition.reserveAmmo, 90);
+
+    assert.equal(
+        context.projectiles.active.length,
+        0
+    );
+
+    assert.deepEqual(
+        context.cooldowns,
+        {}
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
 });

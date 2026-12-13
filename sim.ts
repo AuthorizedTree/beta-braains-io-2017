@@ -173,7 +173,7 @@ const ENABLE_MELEE_TEST = false;
 const ENABLE_RANGED_TEST = true;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
-    RangedWeaponId = "potato-gun";
+    RangedWeaponId = "ak47";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "stick";
@@ -229,7 +229,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "26",
+    version: "27",
 
     tickRate: TICK_RATE,
 
@@ -1198,11 +1198,13 @@ export default defineSim({
                             Math.max(
                                 0,
 
-                                (
-                                    state.rangedFireCooldowns[
-                                        player.body
-                                    ] ?? 0
-                                ) - state.tick
+                                Math.ceil(
+                                    (
+                                        state.rangedFireCooldowns[
+                                            player.body
+                                        ] ?? 0
+                                    ) - state.tick
+                                )
                             )
                         ]
                     )

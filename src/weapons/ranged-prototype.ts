@@ -1,4 +1,8 @@
 import {
+    getRangedFireIntervalMs
+} from "./ranged-fire-rates.ts";
+
+import {
     tryConsumeRangedRound,
 
     type RangedAmmunitionState
@@ -6,7 +10,6 @@ import {
 } from "./ranged-ammunition-state.ts";
 
 import {
-    RANGED_RELOAD_SECONDS,
 
     getRangedImpactProfile,
 
@@ -50,10 +53,13 @@ export const RANGED_TEST_CONFIG = Object.freeze({
 });
 
 /**
- * Convert the selected weapon's reload
- * duration into simulation ticks.
+ * Calculate the shot interval using
+ * thousandths of a simulation tick.
+ *
+ * Integer arithmetic avoids cumulative
+ * floating-point scheduling errors.
  */
-export function getRangedCooldownTicks(
+function getRangedShotIntervalUnits(
     weaponId?: RangedWeaponId,
 
     tickRate: number = 20
@@ -68,22 +74,94 @@ export function getRangedCooldownTicks(
         );
     }
 
-    const seconds = weaponId
-        ? RANGED_RELOAD_SECONDS[weaponId]
-        : RANGED_TEST_CONFIG.cooldownTicks / 20;
+    const intervalMs = weaponId
+        ? getRangedFireIntervalMs(weaponId)
+        : RANGED_TEST_CONFIG.cooldownTicks *
+            1000 / 20;
 
+    // Enforce at most one accepted
+    // shot per simulation tick.
     return Math.max(
-        1,
+        1000,
 
-        Math.ceil(
-            seconds * tickRate
+        Math.round(
+            intervalMs * tickRate
         )
     );
 }
 
 /**
- * Next permitted firing tick, indexed
- * by the player's physical body ID.
+ * Retrieve the rounded cooldown for an
+ * isolated shot.
+ *
+ * Continuous automatic fire may alternate
+ * between shorter and longer tick intervals.
+ */
+export function getRangedCooldownTicks(
+    weaponId?: RangedWeaponId,
+
+    tickRate: number = 20
+
+): number {
+    return Math.ceil(
+        getRangedShotIntervalUnits(
+            weaponId,
+            tickRate
+        ) / 1000
+    );
+}
+
+/**
+ * Schedule the next permitted shot.
+ *
+ * Preserve fractional timing during
+ * continuous automatic fire.
+ *
+ * Restart from the current tick after
+ * an interruption instead of accumulating
+ * missed shots.
+ */
+export function getNextRangedFireTick(
+    currentTick: number,
+
+    previousNextFireTick: number | undefined,
+
+    weaponId?: RangedWeaponId,
+
+    tickRate: number = 20,
+
+    continuousAutomaticFire: boolean = false
+
+): number {
+    const intervalUnits =
+        getRangedShotIntervalUnits(
+            weaponId,
+            tickRate
+        );
+
+    const preserveCadence =
+        continuousAutomaticFire &&
+        previousNextFireTick !== undefined &&
+        Number.isFinite(previousNextFireTick) &&
+        currentTick ===
+            Math.ceil(previousNextFireTick);
+
+    const baseUnits = preserveCadence
+        ? Math.round(
+            previousNextFireTick * 1000
+        )
+        : currentTick * 1000;
+
+    return (
+        baseUnits + intervalUnits
+    ) / 1000;
+}
+/**
+ * Next permitted firing deadline,
+ * indexed by physical player body ID.
+ *
+ * Deadlines may contain fractional ticks
+ * to preserve automatic weapon firing rates.
  */
 export type RangedFireState =
     Record<number, number>;
@@ -239,11 +317,8 @@ export function createRangedProjectileState():
 }
 
 /**
- * Determine whether a recently accepted shot
- * should still display its muzzle flash.
- *
- * The current prototype uses one fixed cooldown
- * for all ranged weapons.
+ * Determine whether a recently accepted
+ * shot should display a muzzle flash.
  */
 export function hasRecentRangedShot(
     cooldowns: Readonly<RangedFireState>,
@@ -257,7 +332,8 @@ export function hasRecentRangedShot(
     tickRate: number = 20
 
 ): boolean {
-    // Potato guns never produce ordinary gunfire.
+    // Potato guns never display
+    // ordinary muzzle gunfire.
     if (weaponId === "potato-gun") {
         return false;
     }
@@ -269,15 +345,20 @@ export function hasRecentRangedShot(
         return false;
     }
 
-    const cooldownTicks =
-        getRangedCooldownTicks(
+    const intervalUnits =
+        getRangedShotIntervalUnits(
             weaponId,
-
             tickRate
         );
 
-    const lastShotTick =
-        nextFireTick - cooldownTicks;
+    // Recover the actual accepted shot tick
+    // from the fractional firing deadline.
+    const lastShotTick = Math.ceil(
+        (
+            Math.round(nextFireTick * 1000) -
+            intervalUnits
+        ) / 1000
+    );
 
     const age =
         currentTick - lastShotTick;
@@ -1591,11 +1672,18 @@ export function processDevelopmentRangedFire(
 
         // Calculate the existing weapon-specific
         // firing interval before accepting the shot.
-        const cooldownTicks =
-            getRangedCooldownTicks(
+        const scheduledNextFireTick =
+            getNextRangedFireTick(
+                context.tick,
+
+                context.cooldowns[player.body],
+
                 context.weaponId,
 
-                context.tickRate ?? 20
+                context.tickRate ?? 20,
+
+                context.fireMode === "automatic" &&
+                    player.fireHeld
             );
 
         // Enforce authoritative ammunition when
@@ -1628,7 +1716,7 @@ export function processDevelopmentRangedFire(
 
         // Only accepted shots activate cooldowns.
         context.cooldowns[player.body] =
-            context.tick + cooldownTicks;
+            scheduledNextFireTick;
 
         shotsFired++;
 

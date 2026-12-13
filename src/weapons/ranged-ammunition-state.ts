@@ -241,3 +241,32 @@ export function createRangedAmmunitionSnapshot(
 
     return snapshot;
 }
+/**
+ * Restore a weapon's ammunition for
+ * the beginning of a new match.
+ *
+ * This must only be called by the
+ * authoritative match-start lifecycle.
+ */
+export function replenishRangedAmmunitionForMatch(
+    ammunition: PlayerRangedAmmunition
+): void {
+    const profile =
+        getRangedAmmunitionProfile(
+            ammunition.weaponId
+        );
+
+    // Restore a full magazine.
+    ammunition.loadedAmmo =
+        ammunition.magazineCapacity;
+
+    // Restore the configured starting reserve.
+    ammunition.reserveAmmo =
+        profile.startingReserveAmmo;
+
+    // Reloads from a previous match
+    // must not carry into the next match.
+    ammunition.reloadStartedTick = null;
+
+    ammunition.reloadUntilTick = null;
+}
