@@ -50,8 +50,8 @@ test("preserves configured weapon firing intervals", () => {
         ak47: 70,
         uzi: 70,
         minigun: 50,
-        sniper: 1500,
-        "potato-gun": 2000
+        sniper: 500,
+        "potato-gun": 1400
     };
 
     for (const id of RANGED_WEAPON_IDS) {
@@ -79,9 +79,17 @@ test("calculates historical automatic weapon firing rates", () => {
         20
     );
 
+    assert.ok(
+        Math.abs(
+            getRangedRoundsPerSecond(
+                "potato-gun"
+            ) - 5 / 7
+        ) < 1e-9
+    );
+
     assert.equal(
-        getRangedRoundsPerSecond("potato-gun"),
-        0.5
+        getRangedRoundsPerSecond("sniper"),
+        2
     );
 });
 

@@ -190,7 +190,7 @@ test("keeps magazine reload durations independent of firing cooldowns", () => {
             "potato-gun",
             20
         ),
-        40
+        28
     );
 
     const minigun =
@@ -224,7 +224,7 @@ test("keeps magazine reload durations independent of firing cooldowns", () => {
             "sniper",
             20
         ),
-        30
+        10
     );
 });
 

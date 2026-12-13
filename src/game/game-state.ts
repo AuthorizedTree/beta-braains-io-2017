@@ -1,3 +1,7 @@
+import type {
+    RangedReloadPressState
+} from "../weapons/ranged-reload.ts";
+
 import {
     createRangedAmmunitionState,
 
@@ -52,6 +56,7 @@ export interface GameState {
     rangedConsumedPresses: Record<number, number>;
     rangedProjectiles: RangedProjectileState;
     rangedAmmunition: RangedAmmunitionState;
+    rangedReloadPresses: RangedReloadPressState;
 }
 
 export function createGameState(
@@ -69,5 +74,6 @@ export function createGameState(
         rangedConsumedPresses: {},
         rangedProjectiles: createRangedProjectileState(),
         rangedAmmunition: createRangedAmmunitionState(),
+        rangedReloadPresses: {},
     };
 }

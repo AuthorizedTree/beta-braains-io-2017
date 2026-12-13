@@ -25,9 +25,9 @@ export const RANGED_FIRE_INTERVAL_MS:
 
         minigun: 50,
 
-        sniper: 1500,
+        sniper: 500,
 
-        "potato-gun": 2000
+        "potato-gun": 1400
     });
 
 /**

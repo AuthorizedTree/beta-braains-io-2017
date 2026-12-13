@@ -49,7 +49,7 @@ rarity modifiers and are not confirmed base values.
 - Ammunition consumption: implemented.
 - Empty magazine restrictions: implemented.
 - Individual firing rates: upcoming.
-- Manual reloading: upcoming.
+- Manual reloading: implemented.
 - Automatic reloading: upcoming.
 - Reload progress indicators: upcoming.
 - Ammunition HUD: upcoming.
@@ -136,8 +136,8 @@ from ammunition consumption.
 | AK-47 | 70 ms | 14.29 |
 | Uzi | 70 ms | 14.29 |
 | Minigun | 50 ms | 20 |
-| Sniper | 1500 ms | 0.67 |
-| Potato Gun | 2000 ms | 0.50 |
+| Sniper | 500 ms | 2 |
+| Potato Gun | 1400 ms | 0.71 |
 
 Firing intervals are independent of magazine
 reload durations.
@@ -179,3 +179,40 @@ not continuously during gameplay.
 
 The replenishment function is implemented.
 Match-start integration is scheduled for Phase 9.
+## Manual reloading
+
+Players can press R to manually reload
+their equipped ranged weapon.
+
+Reload requests use a synchronized unsigned
+8-bit key press sequence.
+
+Reloading is permitted when:
+
+- The player is an active human.
+- Ranged gameplay is enabled.
+- The magazine is not full.
+- Reserve ammunition is available.
+- The weapon is not already reloading.
+
+Reload durations are measured using
+authoritative simulation ticks.
+
+Ammunition is transferred only when the
+reload deadline is reached.
+
+Existing loaded ammunition is preserved.
+Partial reloads are supported.
+
+Weapons cannot fire during reloading.
+
+Rejected reload requests are not queued.
+
+Previously fired projectiles continue moving
+while their owner reloads.
+
+Normal Fortress gameplay does not permit
+firing or reloading.
+
+Automatic reloading and visual reload
+progress indicators are implemented separately.

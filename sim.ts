@@ -1,4 +1,11 @@
 import {
+    processManualRangedReloadPress,
+
+    completeRangedReload
+
+} from "./src/weapons/ranged-reload.ts";
+
+import {
     synchronizeRangedAmmunition,
 
     clearPlayerRangedAmmunition,
@@ -173,7 +180,7 @@ const ENABLE_MELEE_TEST = false;
 const ENABLE_RANGED_TEST = true;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
-    RangedWeaponId = "ak47";
+    RangedWeaponId = "potato-gun";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "stick";
@@ -229,7 +236,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "27",
+    version: "28",
 
     tickRate: TICK_RATE,
 
@@ -242,6 +249,8 @@ export default defineSim({
         aim: "u16",
 
         mousePress: ["u8", "u8"],
+
+        reloadPress: "u8",
 
         buttons: {
             flags: [
@@ -542,6 +551,8 @@ export default defineSim({
 
         delete state.rangedConsumedPresses[player.body];
 
+        delete state.rangedReloadPresses[player.body];
+
         clearPlayerRangedAmmunition(
             state.rangedAmmunition,
 
@@ -574,6 +585,37 @@ export default defineSim({
             player,
             input
         );
+
+        // Resolve permissions for manual weapon reloading.
+        const reloadGameplayRules =
+            getGameplayRules(
+                state.mapId,
+
+                ENABLE_FACTION_TEST
+            );
+
+        // Process synchronized R-key requests.
+        if (input.reloadPress !== undefined) {
+            processManualRangedReloadPress(
+                state.rangedAmmunition,
+
+                state.rangedReloadPresses,
+
+                player,
+
+                input.reloadPress,
+
+                state.tick,
+
+                TICK_RATE,
+
+                ENABLE_RANGED_TEST &&
+                    !ENABLE_MELEE_TEST &&
+                    reloadGameplayRules.mode ===
+                        "development-test" &&
+                    reloadGameplayRules.allowWeaponKnockback
+            );
+        }
 
         if (
             !ENABLE_KNOCKBACK_TEST ||
@@ -646,15 +688,36 @@ export default defineSim({
         for (
             const id of Object.keys(state.players).sort()
         ) {
+            const player = state.players[id];
+
             synchronizeRangedAmmunition(
                 state.rangedAmmunition,
 
-                state.players[id],
+                player,
 
                 rangedAmmunitionEnabled,
 
                 DEVELOPMENT_RANGED_WEAPON_ID
             );
+
+            // Retrieve ammunition after eligibility
+            // has been synchronized.
+            const ammunition =
+                getPlayerRangedAmmunition(
+                    state.rangedAmmunition,
+
+                    player.body
+                );
+
+            // Complete any reload whose
+            // authoritative deadline has arrived.
+            if (ammunition) {
+                completeRangedReload(
+                    ammunition,
+
+                    state.tick
+                );
+            }
         }
 
         // Development ranged weapon processing.
@@ -976,6 +1039,8 @@ export default defineSim({
 
             state.rangedConsumedPresses[player.body] ?? 0,
 
+            state.rangedReloadPresses[player.body] ?? 0,
+
             // Authoritative ammunition fingerprint.
             ammunition?.weaponId ?? "none",
 
@@ -1189,6 +1254,26 @@ export default defineSim({
                 cooldowns: {
                     ...state.rangedFireCooldowns
                 },
+
+                magazineReloadRemainingTicks:
+                    Object.fromEntries(
+                        Object.entries(state.players).map(
+                            ([id, player]) => [
+                                id,
+
+                                Math.max(
+                                    0,
+
+                                    (
+                                        state.rangedAmmunition[
+                                            player.body
+                                        ]?.reloadUntilTick ??
+                                        state.tick
+                                    ) - state.tick
+                                )
+                            ]
+                        )
+                    ),
 
                 reloadRemainingTicks: Object.fromEntries(
                     Object.entries(state.players).map(

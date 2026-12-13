@@ -1,4 +1,8 @@
 import {
+    createReloadKeyTracker
+} from "./input/reload-key.ts";
+
+import {
     drawRangedProjectile
 } from "./rendering/ranged-projectile-renderer.ts";
 
@@ -157,6 +161,9 @@ const view = canvas2d(canvas);
 
 // Independent keyboard movement tracker.
 const keyboard = createKeyboardTracker();
+
+// Independent reload key tracker.
+const reloadKey = createReloadKeyTracker();
 
 // Independent mouse aiming tracker.
 const mouseTracker = createMouseTracker(canvas);
@@ -342,11 +349,18 @@ hud.textContent = "Connecting to Fortress...";
 
 const game = await playInWorker({
     input: () => {
-        return buildPlayerInput(
-            keyboard.move(),
-            localAim,
-            mouseButtons.snapshot()
-        );
+        return {
+            ...buildPlayerInput(
+                keyboard.move(),
+
+                localAim,
+
+                mouseButtons.snapshot()
+            ),
+
+            reloadPress:
+                reloadKey.snapshot()
+        };
     }
 });
 
