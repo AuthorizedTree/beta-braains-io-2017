@@ -119,7 +119,7 @@ test("preserves the configured default ammunition statistics", () => {
 
         minigun: [100, 300, 4.5],
 
-        sniper: [5, 20, 1.5],
+        sniper: [15, 40, 3.17],
 
         "potato-gun": [8, 32, 3]
     };
@@ -224,7 +224,7 @@ test("keeps magazine reload durations independent of firing cooldowns", () => {
             "sniper",
             20
         ),
-        10
+        38
     );
 });
 

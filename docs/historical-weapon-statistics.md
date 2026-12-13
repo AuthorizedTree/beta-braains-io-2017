@@ -220,3 +220,55 @@ additional historical verification.
 
 Current projectile range remains provisionally set
 to 3000 world pixels.
+
+## Sniper Rifle — Legendary
+
+Source: Recovered historical gameplay footage,
+timestamp 2:06.
+
+### Observed statistics
+
+| Statistic | Value |
+|---|---:|
+| Magazine size | 15 |
+| Ammo total | 40 |
+| Reload time | 3.17 seconds |
+| Fire rate | 0.53 rounds/second |
+| Range | 1800 |
+| Push-back Force | 225 |
+
+### Observed rarity modifiers
+
+| Modifier | Value |
+|---|---:|
+| bulletForce | +13% |
+| Reload time | -14% |
+| Magazine size | +25% |
+| Ammo total | +11% |
+| slowChance | 6% |
+
+### Estimated Normal rarity statistics
+
+- Magazine size: 12
+- Ammo total: approximately 36
+- Reload time: approximately 3.7 seconds
+- Fire rate: approximately 0.53 rounds/second
+- Range: 1800
+- Push-back Force: potentially 200
+
+These base values are inferred from the displayed
+Legendary modifiers and are not independently confirmed.
+
+### Recreation implementation
+
+The current development Sniper temporarily uses
+the observed Legendary ammunition statistics.
+
+Historical push-back force units are not directly
+equivalent to the recreation's knockback velocities.
+
+Existing calibrated projectile speed, player
+knockback speed and debris impulse remain unchanged.
+
+Randomized rarity modifiers will be implemented
+during Step 7.14.

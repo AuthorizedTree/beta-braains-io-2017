@@ -1,4 +1,12 @@
 import {
+    tryStartAutomaticRangedReload
+} from "./ranged-reload.ts";
+
+import {
+    getRangedWeaponRange
+} from "./ranged-range-definitions.ts";
+
+import {
     getRangedFireIntervalMs
 } from "./ranged-fire-rates.ts";
 
@@ -739,6 +747,8 @@ export interface RangedFireContext {
     // to individual ranged weapon owners.
     ammunition?: RangedAmmunitionState;
 
+    automaticReload?: boolean;
+
     tickRate?: number;
 
     knockbackEffects: KnockbackState;
@@ -1459,7 +1469,9 @@ function spawnRangedProjectiles(
     }
 
     const remainingRange =
-        RANGED_TEST_CONFIG.range -
+        getRangedWeaponRange(
+            weaponId
+        ) -
         muzzleDistance;
 
     if (remainingRange <= 0) {
@@ -1525,6 +1537,68 @@ function spawnRangedProjectiles(
                 ...projectileImpact
             }
         });
+    }
+}
+
+/**
+ * Automatically reload empty ranged
+ * weapons belonging to eligible players.
+ */
+function processAutomaticRangedReloads(
+    context: RangedFireContext
+): void {
+    if (
+        !context.enabled ||
+        !context.allowKnockback ||
+        context.automaticReload !== true ||
+        !context.ammunition ||
+        !context.weaponId ||
+        !context.projectiles
+    ) {
+        return;
+    }
+
+    const ids =
+        Object.keys(context.players).sort();
+
+    for (const id of ids) {
+        const player =
+            context.players[id];
+
+        if (
+            !player.alive ||
+            player.faction !== "human"
+        ) {
+            continue;
+        }
+
+        const body =
+            context.world.bodyOf(
+                player.body
+            );
+
+        if (!body) {
+            continue;
+        }
+
+        const ammunition =
+            context.ammunition[player.body];
+
+        if (
+            !ammunition ||
+            ammunition.weaponId !==
+                context.weaponId
+        ) {
+            continue;
+        }
+
+        tryStartAutomaticRangedReload(
+            ammunition,
+
+            context.tick,
+
+            context.tickRate ?? 20
+        );
     }
 }
 
@@ -1773,6 +1847,11 @@ export function processDevelopmentRangedFire(
             context.weaponId
         );
     }
+    // Automatically reload empty magazines
+    // after accepted shots have been processed.
+    processAutomaticRangedReloads(
+        context
+    );
 
     return shotsFired;
 }

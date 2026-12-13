@@ -15,7 +15,7 @@ for all seven ranged weapons.
 | AK-47 | 30 | 90 | 2.6 |
 | Uzi | 40 | 120 | 2.5 |
 | Minigun | 100 | 300 | 4.5 |
-| Sniper | 5 | 20 | 1.5 |
+| Sniper | 15 | 40 | 3.17 |
 | Potato Gun | 8 | 32 | 3.0 |
 
 ## Design rules
@@ -136,7 +136,7 @@ from ammunition consumption.
 | AK-47 | 70 ms | 14.29 |
 | Uzi | 70 ms | 14.29 |
 | Minigun | 50 ms | 20 |
-| Sniper | 500 ms | 2 |
+| Sniper | 1900 ms | 0.53 |
 | Potato Gun | 1400 ms | 0.71 |
 
 Firing intervals are independent of magazine
@@ -216,3 +216,30 @@ firing or reloading.
 
 Automatic reloading and visual reload
 progress indicators are implemented separately.
+## Automatic reloading
+
+An equipped ranged weapon automatically begins
+reloading when its magazine becomes empty and
+reserve ammunition is available.
+
+Automatic reloading begins immediately after
+the final accepted shot.
+
+Manual and automatic reloading share the same
+authoritative validation and completion logic.
+
+Repeated reload requests cannot restart an
+active reload timer.
+
+Automatic weapons resume firing after reloading
+when the primary mouse button remains held.
+
+Semi-automatic weapons require another mouse press.
+
+Partial reloads are supported.
+
+Previously fired projectiles continue moving
+while their owner reloads.
+
+Normal Fortress gameplay prohibits weapon
+firing and reloading.

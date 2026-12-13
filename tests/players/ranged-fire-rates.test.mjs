@@ -50,7 +50,7 @@ test("preserves configured weapon firing intervals", () => {
         ak47: 70,
         uzi: 70,
         minigun: 50,
-        sniper: 500,
+        sniper: 1900,
         "potato-gun": 1400
     };
 
@@ -87,9 +87,12 @@ test("calculates historical automatic weapon firing rates", () => {
         ) < 1e-9
     );
 
-    assert.equal(
-        getRangedRoundsPerSecond("sniper"),
-        2
+    assert.ok(
+        Math.abs(
+            getRangedRoundsPerSecond(
+                "sniper"
+            ) - 1000 / 1900
+        ) < 1e-9
     );
 });
 

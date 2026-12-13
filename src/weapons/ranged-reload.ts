@@ -129,6 +129,31 @@ export function tryStartRangedReload(
 }
 
 /**
+ * Start an automatic reload when
+ * the magazine becomes completely empty.
+ */
+export function tryStartAutomaticRangedReload(
+    ammunition: PlayerRangedAmmunition,
+
+    currentTick: number,
+
+    tickRate: number = 20
+
+): boolean {
+    if (ammunition.loadedAmmo !== 0) {
+        return false;
+    }
+
+    return tryStartRangedReload(
+        ammunition,
+
+        currentTick,
+
+        tickRate
+    );
+}
+
+/**
  * Complete a reload when its
  * authoritative deadline is reached.
  *

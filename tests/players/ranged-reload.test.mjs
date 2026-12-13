@@ -13,7 +13,8 @@ import {
     isRangedReloading,
     tryStartRangedReload,
     completeRangedReload,
-    processManualRangedReloadPress
+    processManualRangedReloadPress,
+    tryStartAutomaticRangedReload,
 } from "../../src/weapons/ranged-reload.ts";
 
 import {
@@ -59,7 +60,7 @@ test("calculates magazine reload durations independently of firing rates", () =>
         ak47: 56,
         uzi: 50,
         minigun: 90,
-        sniper: 30,
+        sniper: 64,
         "potato-gun": 60
     };
 
@@ -386,4 +387,116 @@ test("protected gameplay and inactive players cannot start reloads", () => {
 
     assert.equal(ammunition.loadedAmmo, 15);
     assert.equal(ammunition.reserveAmmo, 90);
+});
+// 9
+test("automatically reloads only empty magazines with available reserve ammunition", () => {
+    const ammunition =
+        createPlayerRangedAmmunition("ak47");
+
+    // Full magazine.
+    assert.equal(
+        tryStartAutomaticRangedReload(
+            ammunition, 0, 20
+        ),
+        false
+    );
+
+    // Partially empty magazine.
+    ammunition.loadedAmmo = 10;
+
+    assert.equal(
+        tryStartAutomaticRangedReload(
+            ammunition, 1, 20
+        ),
+        false
+    );
+
+    // Empty magazine.
+    ammunition.loadedAmmo = 0;
+
+    assert.equal(
+        tryStartAutomaticRangedReload(
+            ammunition, 2, 20
+        ),
+        true
+    );
+
+    assert.equal(ammunition.reloadStartedTick, 2);
+
+    assert.equal(ammunition.reloadUntilTick, 58);
+
+    assert.equal(ammunition.loadedAmmo, 0);
+
+    assert.equal(ammunition.reserveAmmo, 90);
+
+    // Empty weapon without reserve ammunition.
+    const empty =
+        createPlayerRangedAmmunition("ak47");
+
+    empty.loadedAmmo = 0;
+    empty.reserveAmmo = 0;
+
+    assert.equal(
+        tryStartAutomaticRangedReload(
+            empty, 10, 20
+        ),
+        false
+    );
+
+    assert.equal(empty.reloadUntilTick, null);
+});
+// 10
+test("repeated automatic reload checks do not restart an active reload", () => {
+    const ammunition =
+        createPlayerRangedAmmunition(
+            "minigun"
+        );
+
+    ammunition.loadedAmmo = 0;
+
+    assert.equal(
+        tryStartAutomaticRangedReload(
+            ammunition, 10, 20
+        ),
+        true
+    );
+
+    assert.equal(
+        ammunition.reloadUntilTick,
+        100
+    );
+
+    for (let tick = 11; tick < 100; tick++) {
+        assert.equal(
+            tryStartAutomaticRangedReload(
+                ammunition, tick, 20
+            ),
+            false
+        );
+
+        assert.equal(
+            ammunition.reloadStartedTick,
+            10
+        );
+
+        assert.equal(
+            ammunition.reloadUntilTick,
+            100
+        );
+
+        assert.equal(ammunition.loadedAmmo, 0);
+    }
+
+    assert.equal(
+        completeRangedReload(
+            ammunition, 100
+        ),
+        100
+    );
+
+    assert.equal(ammunition.loadedAmmo, 100);
+
+    assert.equal(ammunition.reserveAmmo, 200);
+
+    assert.equal(ammunition.reloadUntilTick, null);
 });

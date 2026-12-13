@@ -115,9 +115,9 @@ export const RANGED_AMMUNITION_PROFILES:
 
         sniper:
             defineAmmunitionProfile(
-                5,
-                20,
-                1.5
+                15,
+                40,
+                3.17
             ),
 
         "potato-gun":
