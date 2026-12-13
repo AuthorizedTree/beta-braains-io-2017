@@ -30,7 +30,7 @@ import type {
 } from "../environment/object-render-state.ts";
 
 export const RANGED_TEST_CONFIG = Object.freeze({
-    range: 500,
+    range: 3000,
 
     knockbackSpeed: 240,
 
@@ -88,11 +88,26 @@ export function createRangedFireState():
 
 export const POTATO_PROJECTILE_CONFIG =
     Object.freeze({
-        speed: 400,
+        speed: 800,
 
         visualDiameter: 18,
 
         muzzleHoldGap: 2
+    });
+
+export const POTATO_BOUNCE_CONFIG =
+    Object.freeze({
+        lifetimeSeconds: 1.5,
+
+        firstImpactSpeedMultiplier: 0.25,
+
+        subsequentBounceMultiplier: 0.55,
+
+        dampingPerTick: 0.92,
+
+        minimumSpeed: 5,
+
+        separationDistance: 0.05
     });
 
 export interface RangedProjectileProfile {
@@ -194,6 +209,9 @@ export interface RangedProjectile {
     speed: number;
 
     remainingRange: number;
+
+    // Present only after a potato has hit something.
+    bounceUntilTick?: number;
 
     impact: RangedImpactProfile;
 }
@@ -642,7 +660,12 @@ export interface RangedFireContext {
 
         directionY: number,
 
-        impulseStrength: number
+        impulseStrength: number,
+
+        impactPoint?: {
+            x: number;
+            y: number;
+        }
     ) => void;
 
     tick: number;
@@ -654,6 +677,28 @@ export interface RangedFireContext {
     allowKnockback: boolean;
 }
 
+/**
+ * Calculate the exact world-space point
+ * where the projectile intersects a target.
+ */
+function calculateRangedImpactPoint(
+    origin: Vector,
+
+    angle: number,
+
+    distance: number
+): Vector {
+    return {
+        x:
+            origin.x +
+            Math.cos(angle) * distance,
+
+        y:
+            origin.y +
+            Math.sin(angle) * distance
+    };
+}
+
 function applyRangedHit(
     context: RangedFireContext,
 
@@ -661,8 +706,11 @@ function applyRangedHit(
 
     angle: number,
 
-    impact: RangedImpactProfile
+    impact: RangedImpactProfile,
 
+    origin: Vector,
+
+    weaponId?: RangedWeaponId
 ): void {
     if (!context.allowKnockback) {
         return;
@@ -671,13 +719,26 @@ function applyRangedHit(
     const directionX = Math.cos(angle);
     const directionY = Math.sin(angle);
 
+    // Handle wall and debris collisions.
     if (hit.kind === "blocked") {
         if (hit.bodyId !== undefined) {
+            const impactPoint =
+                calculateRangedImpactPoint(
+                    origin,
+                    angle,
+                    hit.distance
+                );
+
             context.applyDebrisKnockback(
                 hit.bodyId,
+
                 directionX,
+
                 directionY,
-                impact.debrisImpulse
+
+                impact.debrisImpulse,
+
+                impactPoint
             );
         }
 
@@ -691,25 +752,313 @@ function applyRangedHit(
     const target =
         context.players[hit.targetId];
 
-    if (!target) {
+    if (!target || !target.alive) {
         return;
     }
 
+    // Only the potato gun is permitted
+    // to knock back human players.
+    const allowHuman =
+        weaponId === "potato-gun";
+
     applyZombieKnockback(
         context.knockbackEffects,
+
         target,
+
         directionX,
+
         directionY,
+
         impact.knockbackSpeed,
-        context.allowKnockback
+
+        context.allowKnockback,
+
+        allowHuman
     );
+}
+
+/**
+ * Determine which players a particular
+ * projectile is allowed to collide with.
+ */
+function getEligibleRangedTargets(
+    context: RangedFireContext,
+
+    targets: readonly RangedTarget[],
+
+    ownerId: string,
+
+    weaponId?: RangedWeaponId
+): RangedTarget[] {
+    return targets.filter(target => {
+        // A projectile must never directly
+        // knock back its own shooter.
+        if (target.id === ownerId) {
+            return false;
+        }
+
+        const player =
+            context.players[target.id];
+
+        if (!player || !player.alive) {
+            return false;
+        }
+
+        // Potatoes can hit humans and zombies.
+        if (weaponId === "potato-gun") {
+            return (
+                player.faction === "human" ||
+                player.faction === "zombie"
+            );
+        }
+
+        // All other ranged weapons retain
+        // their zombie-only behavior.
+        return player.faction === "zombie";
+    });
+}
+
+/**
+ * Calculate the outward normal of
+ * a contacted player or rectangle.
+ */
+function calculateRangedImpactNormal(
+    context: RangedFireContext,
+
+    hit: RangedHit,
+
+    origin: Vector,
+
+    angle: number,
+
+    targets: readonly RangedTarget[]
+): Vector {
+    const direction = {
+        x: Math.cos(angle),
+        y: Math.sin(angle)
+    };
+
+    const point =
+        calculateRangedImpactPoint(
+            origin,
+            angle,
+            hit.distance
+        );
+
+    let normal: Vector = {
+        x: -direction.x,
+        y: -direction.y
+    };
+
+    if (hit.kind === "zombie") {
+        // The existing hit-kind name is retained
+        // for compatibility with the ray tests.
+        // It can now also identify a human
+        // hit by a potato.
+        const target = targets.find(
+            entry => entry.id === hit.targetId
+        );
+
+        if (target) {
+            const dx = point.x - target.x;
+            const dy = point.y - target.y;
+
+            const length = Math.hypot(dx, dy);
+
+            if (length > 1e-8) {
+                normal = {
+                    x: dx / length,
+                    y: dy / length
+                };
+            }
+        }
+    }
+
+    if (hit.kind === "blocked") {
+        const blocker =
+            context.blockers.find(entry => {
+                if (entry.bodyId !== hit.bodyId) {
+                    return false;
+                }
+
+                const distance =
+                    rayRectangleDistance(
+                        origin,
+                        direction,
+                        entry
+                    );
+
+                return (
+                    distance !== null &&
+                    Math.abs(
+                        distance - hit.distance
+                    ) < 1e-7
+                );
+            });
+
+        if (blocker) {
+            const cos = Math.cos(blocker.angle);
+            const sin = Math.sin(blocker.angle);
+
+            const dx = point.x - blocker.x;
+            const dy = point.y - blocker.y;
+
+            // Transform into the rectangle's
+            // local coordinate system.
+            const localX = dx * cos + dy * sin;
+
+            const localY = -dx * sin + dy * cos;
+
+            const halfWidth = blocker.width / 2;
+            const halfHeight = blocker.height / 2;
+
+            const edgeX = Math.abs(
+                Math.abs(localX) - halfWidth
+            );
+
+            const edgeY = Math.abs(
+                Math.abs(localY) - halfHeight
+            );
+
+            const nx =
+                edgeX <= edgeY
+                    ? (localX >= 0 ? 1 : -1)
+                    : 0;
+
+            const ny =
+                edgeX > edgeY
+                    ? (localY >= 0 ? 1 : -1)
+                    : 0;
+
+            // Rotate the normal back into
+            // world coordinates.
+            normal = {
+                x: nx * cos - ny * sin,
+
+                y: nx * sin + ny * cos
+            };
+        }
+    }
+
+    // Handle unusual cases where the projectile
+    // begins inside a collision shape.
+    const dot =
+        direction.x * normal.x +
+        direction.y * normal.y;
+
+    if (dot >= 0) {
+        return {
+            x: -direction.x,
+            y: -direction.y
+        };
+    }
+
+    return normal;
+}
+
+/**
+ * Reflect a potato away from the
+ * contacted collision surface.
+ */
+function reflectPotato(
+    context: RangedFireContext,
+
+    projectile: RangedProjectile,
+
+    hit: RangedHit,
+
+    targets: readonly RangedTarget[],
+
+    firstImpact: boolean
+): void {
+    const origin = {
+        x: projectile.x,
+        y: projectile.y
+    };
+
+    const normal =
+        calculateRangedImpactNormal(
+            context,
+
+            hit,
+
+            origin,
+
+            projectile.angle,
+
+            targets
+        );
+
+    const point =
+        calculateRangedImpactPoint(
+            origin,
+
+            projectile.angle,
+
+            hit.distance
+        );
+
+    const directionX =
+        Math.cos(projectile.angle);
+
+    const directionY =
+        Math.sin(projectile.angle);
+
+    const dot =
+        directionX * normal.x +
+        directionY * normal.y;
+
+    // Reflection: r = d - 2(d·n)n
+    const reflectedX =
+        directionX - 2 * dot * normal.x;
+
+    const reflectedY =
+        directionY - 2 * dot * normal.y;
+
+    projectile.angle =
+        Math.atan2(
+            reflectedY,
+            reflectedX
+        );
+
+    projectile.x =
+        point.x +
+        normal.x *
+        POTATO_BOUNCE_CONFIG.separationDistance;
+
+    projectile.y =
+        point.y +
+        normal.y *
+        POTATO_BOUNCE_CONFIG.separationDistance;
+
+    if (firstImpact) {
+        projectile.speed *=
+            POTATO_BOUNCE_CONFIG
+                .firstImpactSpeedMultiplier;
+
+        projectile.bounceUntilTick =
+            context.tick +
+            Math.ceil(
+                POTATO_BOUNCE_CONFIG.lifetimeSeconds *
+                (context.tickRate ?? 20)
+            );
+
+    } else {
+        projectile.speed *=
+            POTATO_BOUNCE_CONFIG
+                .subsequentBounceMultiplier;
+    }
+
+    // The projectile now uses its bounce
+    // lifetime instead of its normal range.
+    projectile.remainingRange = 0;
 }
 
 function advanceRangedProjectiles(
     context: RangedFireContext,
 
     targets: readonly RangedTarget[]
-
 ): void {
     const state = context.projectiles;
 
@@ -730,52 +1079,137 @@ function advanceRangedProjectiles(
 
     const remaining: RangedProjectile[] = [];
 
-    // Process projectiles in stable ID order.
     const ordered = [...state.active].sort(
         (a, b) => a.id - b.id
     );
 
     for (const projectile of ordered) {
-        const distance = Math.min(
-            projectile.speed / tickRate,
+        const eligibleTargets =
+            getEligibleRangedTargets(
+                context,
 
-            projectile.remainingRange
-        );
+                targets,
+
+                projectile.ownerId,
+
+                projectile.weaponId
+            );
+
+        const bouncing =
+            projectile.bounceUntilTick !==
+            undefined;
+
+        // Remove potatoes after their
+        // post-impact lifetime expires.
+        if (
+            projectile.bounceUntilTick !== undefined &&
+            context.tick >= projectile.bounceUntilTick
+        ) {
+            continue;
+        }
+
+        // Gradually slow reflected potatoes.
+        if (bouncing) {
+            projectile.speed *= Math.pow(
+                POTATO_BOUNCE_CONFIG.dampingPerTick,
+                20 / tickRate
+            );
+
+            if (
+                projectile.speed <
+                POTATO_BOUNCE_CONFIG.minimumSpeed
+            ) {
+                projectile.speed = 0;
+
+                // Remain visible until expiration,
+                // even when completely stationary.
+                remaining.push(projectile);
+
+                continue;
+            }
+        }
+
+        const distance = bouncing
+            ? projectile.speed / tickRate
+            : Math.min(
+                projectile.speed / tickRate,
+
+                projectile.remainingRange
+            );
 
         if (distance <= 0) {
             continue;
         }
 
-        // Check the entire distance traveled
-        // this tick, not only the endpoint.
+        const origin = {
+            x: projectile.x,
+            y: projectile.y
+        };
+
         const hit = traceRangedShot(
-            {
-                x: projectile.x,
-                y: projectile.y
-            },
+            origin,
 
             projectile.angle,
 
             distance,
 
-            targets,
+            eligibleTargets,
 
             context.blockers
         );
 
         if (hit.kind !== "miss") {
-            applyRangedHit(
-                context,
-                hit,
-                projectile.angle,
-                projectile.impact
-            );
+            if (!bouncing) {
+                // Apply combat effects only
+                // on the first impact.
+                applyRangedHit(
+                    context,
 
-            // The projectile is consumed
-            // immediately upon impact.
+                    hit,
+
+                    projectile.angle,
+
+                    projectile.impact,
+
+                    origin,
+
+                    projectile.weaponId
+                );
+            }
+
+            if (
+                projectile.weaponId === "potato-gun"
+            ) {
+                if (
+                    bouncing &&
+                    hit.distance <= 1e-8
+                ) {
+                    // Prevent repeated collisions
+                    // when geometry traps a potato.
+                    projectile.speed = 0;
+                } else {
+                    reflectPotato(
+                        context,
+
+                        projectile,
+
+                        hit,
+
+                        eligibleTargets,
+
+                        !bouncing
+                    );
+                }
+
+                remaining.push(projectile);
+            }
+
+            // Ordinary bullets and pellets
+            // are removed on impact.
             continue;
         }
 
+        // Unobstructed projectile movement.
         projectile.x +=
             Math.cos(projectile.angle) *
             distance;
@@ -784,11 +1218,14 @@ function advanceRangedProjectiles(
             Math.sin(projectile.angle) *
             distance;
 
-        projectile.remainingRange -=
-            distance;
+        if (bouncing) {
+            remaining.push(projectile);
 
-        // Preserve projectiles that still
-        // have distance left to travel.
+            continue;
+        }
+
+        projectile.remainingRange -= distance;
+
         if (projectile.remainingRange > 0) {
             remaining.push(projectile);
         }
@@ -845,6 +1282,17 @@ function spawnRangedProjectiles(
         POTATO_PROJECTILE_CONFIG.muzzleHoldGap +
         definition.visualLength;
 
+    const eligibleTargets =
+        getEligibleRangedTargets(
+            context,
+
+            targets,
+
+            ownerId,
+
+            weaponId
+        );
+
     // Prevent weapons from spawning
     // projectiles through walls or debris.
     const muzzleHit = traceRangedShot(
@@ -854,7 +1302,7 @@ function spawnRangedProjectiles(
 
         muzzleDistance,
 
-        targets,
+        eligibleTargets,
 
         context.blockers
     );
@@ -867,8 +1315,53 @@ function spawnRangedProjectiles(
 
             angle,
 
-            impact
+            impact,
+
+            origin,
+
+            weaponId
         );
+
+        if (weaponId === "potato-gun") {
+            // Create the potato even when an
+            // obstruction is close to the muzzle.
+            const projectile: RangedProjectile = {
+                id: state.nextId++,
+
+                ownerId,
+
+                weaponId,
+
+                x: origin.x,
+
+                y: origin.y,
+
+                angle,
+
+                speed:
+                    projectileProfile.speed,
+
+                remainingRange: 0,
+
+                impact: {
+                    ...impact
+                }
+            };
+
+            reflectPotato(
+                context,
+
+                projectile,
+
+                muzzleHit,
+
+                eligibleTargets,
+
+                true
+            );
+
+            state.active.push(projectile);
+        }
 
         return;
     }
@@ -977,10 +1470,7 @@ export function processDevelopmentRangedFire(
     for (const id of ids) {
         const player = context.players[id];
 
-        if (
-            !player.alive ||
-            player.faction !== "zombie"
-        ) {
+        if (!player.alive) {
             continue;
         }
 
@@ -1129,16 +1619,28 @@ export function processDevelopmentRangedFire(
 
             RANGED_TEST_CONFIG.range,
 
-            targets,
+            getEligibleRangedTargets(
+                context,
+                targets,
+                id,
+                context.weaponId
+            ),
 
             context.blockers
         );
 
         applyRangedHit(
             context,
+
             hit,
+
             angle,
-            impact
+
+            impact,
+
+            origin,
+
+            context.weaponId
         );
     }
 

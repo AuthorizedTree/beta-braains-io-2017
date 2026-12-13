@@ -19,11 +19,17 @@ export interface HeldRangedPose {
     readonly ownerRadius: number;
 
     readonly angle: number;
+
+    readonly muzzleFlash?: boolean;
 }
 
 export const RANGED_RENDER_CONFIG =
     Object.freeze({
-        holdGap: 2
+        holdGap: 2,
+
+        muzzleFlashLength: 32,
+
+        muzzleFlashThickness: 16
     });
 
 /**
@@ -123,10 +129,93 @@ export function calculateRangedSpriteSize(
         thickness:
             definition.visualLength *
             sourceThickness /
-            sourceLength
+            sourceLength *
+            definition.spriteThicknessScale
     };
 }
 
+/**
+ * Draw the recovered muzzle flash artwork.
+ *
+ * The canvas is already transformed into
+ * the weapon's local aiming coordinates.
+ */
+export function drawRangedMuzzleFlash(
+    ctx: CanvasRenderingContext2D,
+
+    image: HTMLImageElement,
+
+    weaponLength: number
+
+): void {
+    const length =
+        RANGED_RENDER_CONFIG.muzzleFlashLength;
+
+    const thickness =
+        RANGED_RENDER_CONFIG.muzzleFlashThickness;
+
+    const imageWidth = image.naturalWidth;
+    const imageHeight = image.naturalHeight;
+
+    if (
+        imageWidth <= 0 ||
+        imageHeight <= 0
+    ) {
+        return;
+    }
+
+    ctx.save();
+
+    try {
+        // Anchor the effect at the muzzle.
+        ctx.translate(
+            weaponLength / 2,
+            0
+        );
+
+        // Rotate the upward-facing artwork
+        // into the firing direction.
+        ctx.rotate(Math.PI / 2);
+
+        ctx.imageSmoothingEnabled = false;
+
+        if (
+            imageWidth === 20 &&
+            imageHeight === 16
+        ) {
+            // Use the original calibrated crop.
+            ctx.drawImage(
+                image,
+
+                6,
+                0,
+                8,
+                16,
+
+                -thickness / 2,
+                -length,
+
+                thickness,
+                length
+            );
+
+        } else {
+            // Support other saved image dimensions.
+            ctx.drawImage(
+                image,
+
+                -thickness / 2,
+                -length,
+
+                thickness,
+                length
+            );
+        }
+
+    } finally {
+        ctx.restore();
+    }
+}
 /**
  * Draw a ranged weapon in the player's
  * current aiming direction.
@@ -138,7 +227,9 @@ export function drawHeldRanged(
 
     images: RangedSpriteImages,
 
-    showDebug: boolean = false
+    showDebug: boolean = false,
+
+    gunfireImage?: HTMLImageElement | null
 
 ): void {
     const definition =
@@ -247,6 +338,24 @@ export function drawHeldRanged(
 
                 size.length,
                 size.thickness
+            );
+        }
+
+        // Render actual gunfire only after
+        // an accepted synchronized shot.
+        if (
+            definition.projectileType !== "potato" &&
+            pose.muzzleFlash &&
+            gunfireImage &&
+            gunfireImage.naturalWidth > 0 &&
+            gunfireImage.naturalHeight > 0
+        ) {
+            drawRangedMuzzleFlash(
+                ctx,
+
+                gunfireImage,
+
+                size.length
             );
         }
 

@@ -17,7 +17,7 @@ import type {
 export const KNOCKBACK_CONFIG = Object.freeze({
     developmentSpeed: 240,
 
-    maximumSpeed: 300,
+    maximumSpeed: 900,
 
     decayPerTick: 0.75,
 
@@ -85,13 +85,18 @@ export function applyZombieKnockback(
 
     strength: number,
 
-    allowKnockback: boolean
+    allowKnockback: boolean,
+
+    allowHuman: boolean = false
 
 ): boolean {
     if (
         allowKnockback !== true ||
         !target.alive ||
-        target.faction !== "zombie"
+        (
+            target.faction !== "zombie" &&
+            !(allowHuman && target.faction === "human")
+        )
     ) {
         return false;
     }
@@ -218,9 +223,8 @@ export function calculatePlayerVelocityWithKnockback(
         );
 
     if (
-        allowKnockback !== true ||
-        !player.alive ||
-        player.faction !== "zombie"
+        !allowKnockback ||
+        !player.alive
     ) {
         return movement;
     }

@@ -220,8 +220,18 @@ export function createEnvironmentBodies(
 
                     friction: physics.friction,
 
-                    restitution:
-                        physics.restitution
+                    restitution: physics.restitution,
+
+                    isSensor: false,
+
+                    filterCategoryBits:
+                        COLLISION_BITS.ENVIRONMENT_OBJECT,
+
+                    filterMaskBits:
+                        COLLISION_BITS.WALL |
+                        COLLISION_BITS.PLAYER |
+                        COLLISION_BITS.ENVIRONMENT_OBJECT |
+                        COLLISION_BITS.MELEE_WEAPON
                 }
             );
 

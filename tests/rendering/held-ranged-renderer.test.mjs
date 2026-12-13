@@ -95,7 +95,7 @@ test("preserves available ranged sprites when another image is missing", async (
 });
 
 // 3
-test("preserves the recovered Glock sprite aspect ratio", () => {
+test("applies the calibrated Glock sprite thickness", () => {
     const size =
         calculateRangedSpriteSize(
             "glock",
@@ -105,13 +105,13 @@ test("preserves the recovered Glock sprite aspect ratio", () => {
 
     assert.equal(
         size.length,
-        30
+        24
     );
 
     assert.ok(
         Math.abs(
             size.thickness -
-            30 * 9 / 38
+            24 * 9 / 38 * 1.3
         ) < 1e-8
     );
 });
@@ -286,7 +286,7 @@ test("positions ranged sprites in front of the player", () => {
 
     assert.deepEqual(
         operations[3],
-        ["translate", 37, 0]
+        ["translate", 34, 0]
     );
 
     const drawOperation =
@@ -517,4 +517,266 @@ test("renders all seven ranged weapons with consistent aiming transforms and muz
             );
         }
     }
+});
+// 10
+test("renders the recovered muzzle flash with its calibrated crop and size", () => {
+    const {
+        ctx,
+        operations
+    } = createMockCanvas();
+
+    const weaponImage = {
+        naturalWidth: 9,
+        naturalHeight: 38
+    };
+
+    const gunfireImage = {
+        naturalWidth: 20,
+        naturalHeight: 16
+    };
+
+    drawHeldRanged(
+        ctx,
+
+        {
+            weaponId: "glock",
+
+            ownerX: 100,
+
+            ownerY: 200,
+
+            ownerRadius: 20,
+
+            angle: 0,
+
+            muzzleFlash: true
+        },
+
+        new Map([
+            ["glock", weaponImage]
+        ]),
+
+        false,
+
+        gunfireImage
+    );
+
+    const flashOperation =
+        operations.find(
+            op =>
+                op[0] === "drawImage" &&
+                op[1] === gunfireImage
+        );
+
+    assert.ok(
+        flashOperation,
+
+        "Expected recovered gunfire rendering"
+    );
+
+    assert.deepEqual(
+        flashOperation,
+
+        [
+            "drawImage",
+            gunfireImage,
+
+            // Source crop.
+            6,
+            0,
+            8,
+            16,
+
+            // Destination geometry.
+            -8,
+            -32,
+            16,
+            32
+        ]
+    );
+
+    // The flash must be anchored
+    // at the Glock's muzzle.
+    assert.ok(
+        operations.some(
+            op =>
+                op[0] === "translate" &&
+                op[1] === 12 &&
+                op[2] === 0
+        )
+    );
+
+    assert.equal(
+        operations.filter(
+            op => op[0] === "save"
+        ).length,
+
+        operations.filter(
+            op => op[0] === "restore"
+        ).length
+    );
+});
+
+// 11
+test("does not render gunfire when the weapon has not fired", () => {
+    const {
+        ctx,
+        operations
+    } = createMockCanvas();
+
+    const weaponImage = {
+        naturalWidth: 9,
+        naturalHeight: 38
+    };
+
+    const gunfireImage = {
+        naturalWidth: 20,
+        naturalHeight: 16
+    };
+
+    drawHeldRanged(
+        ctx,
+
+        {
+            weaponId: "glock",
+
+            ownerX: 100,
+
+            ownerY: 200,
+
+            ownerRadius: 20,
+
+            angle: 0,
+
+            muzzleFlash: false
+        },
+
+        new Map([
+            ["glock", weaponImage]
+        ]),
+
+        false,
+
+        gunfireImage
+    );
+
+    assert.equal(
+        operations.some(
+            op =>
+                op[0] === "drawImage" &&
+                op[1] === gunfireImage
+        ),
+
+        false
+    );
+});
+
+// 12
+test("does not render ordinary gunfire for the potato gun", () => {
+    const {
+        ctx,
+        operations
+    } = createMockCanvas();
+
+    const potatoGunImage = {
+        naturalWidth: 18,
+        naturalHeight: 60
+    };
+
+    const gunfireImage = {
+        naturalWidth: 20,
+        naturalHeight: 16
+    };
+
+    drawHeldRanged(
+        ctx,
+        {
+            weaponId: "potato-gun",
+
+            ownerX: 100,
+            ownerY: 200,
+
+            ownerRadius: 20,
+
+            angle: 0,
+
+            muzzleFlash: true
+        },
+
+        new Map([
+            ["potato-gun", potatoGunImage]
+        ]),
+
+        false,
+
+        gunfireImage
+    );
+
+    assert.equal(
+        operations.some(
+            op =>
+                op[0] === "drawImage" &&
+                op[1] === gunfireImage
+        ),
+
+        false
+    );
+});
+
+// 13
+test("uses the shorter and wider calibrated AK-47 dimensions", () => {
+    const size =
+        calculateRangedSpriteSize(
+            "ak47",
+            4,
+            50
+        );
+
+    assert.equal(
+        size.length,
+        46
+    );
+
+    assert.ok(
+        Math.abs(
+            size.thickness -
+            46 * 4 / 50 * 2
+        ) < 1e-8
+    );
+});
+// 14
+test("uses the shorter and wider calibrated shotgun dimensions", () => {
+    const size =
+        calculateRangedSpriteSize(
+            "shotgun",
+
+            9,
+
+            55
+        );
+
+    assert.equal(
+        size.length,
+        44
+    );
+
+    const expectedThickness =
+        44 * 9 / 55 * 1.75;
+
+    assert.ok(
+        Math.abs(
+            size.thickness -
+            expectedThickness
+        ) < 1e-8
+    );
+
+    // Verify that the calibrated shotgun
+    // is wider than its previous rendering.
+    const previousThickness =
+        56 * 9 / 55;
+
+    assert.ok(
+        size.thickness >
+        previousThickness
+    );
 });

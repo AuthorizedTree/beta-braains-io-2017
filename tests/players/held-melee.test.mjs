@@ -27,6 +27,25 @@ import {
 
 const SCALE = 30;
 
+const CROWBAR_DEFINITION =
+    getMeleeWeaponDefinition("crowbar");
+
+const CROWBAR_LENGTH =
+    CROWBAR_DEFINITION.length;
+
+const CROWBAR_THICKNESS =
+    CROWBAR_DEFINITION.width;
+
+const PLAYER_RADIUS = 20;
+
+const HOLD_GAP =
+    MELEE_PUSH_CONFIG.holdGap;
+
+const HOLD_DISTANCE =
+    PLAYER_RADIUS +
+    HOLD_GAP +
+    CROWBAR_LENGTH / 2;
+
 const SETTINGS = {
     enabled: true,
 
@@ -233,29 +252,28 @@ test("rejects invalid melee dimensions and bonuses", () => {
     }
 });
 
-
 // 5
 test("holds weapons parallel to all four cardinal aiming directions", () => {
     const directions = [
         {
             aim: 0,
-            x: 154,
+            x: 100 + HOLD_DISTANCE,
             y: 100
         },
         {
             aim: 16384,
             x: 100,
-            y: 154
+            y: 100 + HOLD_DISTANCE
         },
         {
             aim: 32768,
-            x: 46,
+            x: 100 - HOLD_DISTANCE,
             y: 100
         },
         {
             aim: 49152,
             x: 100,
-            y: 46
+            y: 100 - HOLD_DISTANCE
         }
     ];
 
@@ -277,11 +295,20 @@ test("holds weapons parallel to all four cardinal aiming directions", () => {
             direction.y
         );
 
-        assert.equal(pose.width, 64);
+        approximatelyEqual(
+            pose.width,
+            CROWBAR_LENGTH
+        );
 
-        assert.equal(pose.height, 10);
+        approximatelyEqual(
+            pose.height,
+            CROWBAR_THICKNESS
+        );
 
-        assert.equal(pose.blocked, false);
+        assert.equal(
+            pose.blocked,
+            false
+        );
     }
 });
 
@@ -295,39 +322,67 @@ test("increases forward reach while preserving weapon thickness and holding gap"
             heightBonus: 50
         });
 
-    assert.equal(normal.width, 64);
+    const extendedLength =
+        CROWBAR_LENGTH * 1.5;
 
-    assert.equal(modified.width, 96);
+    approximatelyEqual(
+        normal.width,
+        CROWBAR_LENGTH
+    );
 
-    assert.equal(normal.height, 10);
+    approximatelyEqual(
+        modified.width,
+        extendedLength
+    );
 
-    assert.equal(modified.height, 10);
+    approximatelyEqual(
+        normal.height,
+        CROWBAR_THICKNESS
+    );
 
-    // The rear end of both weapons
-    // remains in the same position.
+    approximatelyEqual(
+        modified.height,
+        CROWBAR_THICKNESS
+    );
+
+    // Both weapons must retain the same
+    // rear position and holding gap.
     approximatelyEqual(
         normal.x - normal.width / 2,
-
         modified.x - modified.width / 2
     );
 
-    assert.equal(
+    approximatelyEqual(
+        normal.x - normal.width / 2,
+        100 + PLAYER_RADIUS + HOLD_GAP
+    );
+
+    approximatelyEqual(
         normal.y,
         modified.y
     );
 
-    // Debris beyond the normal weapon
-    // but within the extended weapon.
+    // Calculate the tips of both weapons.
+    const normalTip =
+        normal.x + normal.width / 2;
+
+    const extendedTip =
+        modified.x + modified.width / 2;
+
+    // Place debris between the normal
+    // and extended weapon tips.
     const distantDebris = createDebris({
-        x: 205,
+        x: (normalTip + extendedTip) / 2,
 
         y: 100,
 
-        collisionWidth: 20,
+        collisionWidth:
+            CROWBAR_LENGTH * 0.2,
 
         collisionHeight: 20
     });
 
+    // The ordinary weapon cannot reach.
     assert.equal(
         collectMeleeDebrisPushes(
             [normal],
@@ -336,6 +391,7 @@ test("increases forward reach while preserving weapon thickness and holding gap"
         0
     );
 
+    // The extended weapon can reach.
     assert.equal(
         collectMeleeDebrisPushes(
             [modified],
@@ -344,7 +400,6 @@ test("increases forward reach while preserving weapon thickness and holding gap"
         1
     );
 });
-
 
 // 7
 test("equips only active humans when the development fixture is enabled", () => {
@@ -791,5 +846,19 @@ test("physically pushes debris without modifying the human player state", () => 
     assert.deepEqual(
         player,
         before
+    );
+});
+// 15
+test("keeps the stick shorter than the drumstick", () => {
+    const stick =
+        getMeleeWeaponDefinition("stick");
+
+    const drumstick =
+        getMeleeWeaponDefinition("drumstick");
+
+    assert.ok(
+        stick.length < drumstick.length,
+
+        "The stick must be shorter than the drumstick"
     );
 });

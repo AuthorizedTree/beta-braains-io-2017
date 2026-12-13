@@ -17,6 +17,10 @@ export interface RangedProjectileRenderState {
     readonly angle: number;
 
     readonly diameter: number;
+
+    readonly bouncing?: boolean;
+
+    readonly bounceRemainingTicks?: number;
 }
 
 /**
@@ -77,6 +81,22 @@ export function drawRangedProjectile(
         if (
             definition.projectileType === "potato"
         ) {
+
+            // Fade during the final half-second.
+            if (
+                projectile.bouncing &&
+                projectile.bounceRemainingTicks !== undefined
+            ) {
+                ctx.globalAlpha = Math.max(
+                    0,
+
+                    Math.min(
+                        1,
+
+                        projectile.bounceRemainingTicks / 10
+                    )
+                );
+            }
             if (
                 potatoImage &&
                 potatoImage.naturalWidth > 0 &&

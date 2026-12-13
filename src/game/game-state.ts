@@ -10,7 +10,10 @@ import {
 
 import {
     createRangedFireState,
-    type RangedFireState
+    createRangedProjectileState,
+
+    type RangedFireState,
+    type RangedProjectileState
 } from "../weapons/ranged-prototype.ts";
 
 import type {
@@ -38,6 +41,9 @@ export interface GameState {
     infectionHistory: InfectionHistory;
     knockbackEffects: KnockbackState;
     rangedFireCooldowns: RangedFireState;
+    // Last processed mouse-down sequence per player body.
+    rangedConsumedPresses: Record<number, number>;
+    rangedProjectiles: RangedProjectileState;
 }
 
 export function createGameState(
@@ -51,6 +57,8 @@ export function createGameState(
         hiddenItemSlots: {},
         infectionHistory: createInfectionHistory(),
         knockbackEffects: createKnockbackState(),
-        rangedFireCooldowns: createRangedFireState()
+        rangedFireCooldowns: createRangedFireState(),
+        rangedConsumedPresses: {},
+        rangedProjectiles: createRangedProjectileState()
     };
 }

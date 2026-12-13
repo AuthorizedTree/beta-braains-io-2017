@@ -118,9 +118,10 @@ export const RANGED_WEAPON_DEFINITIONS:
             "Shotgun",
             "semi-automatic",
             "pellet",
-            56,
-            10,
-            90
+            44,
+            13,
+            90,
+            1.75
         ),
 
         ak47: defineWeapon(
@@ -221,7 +222,7 @@ export const RANGED_IMPACT_PROFILES:
         }),
 
         shotgun: Object.freeze({
-            knockbackSpeed: 240,
+            knockbackSpeed: 600,
             debrisImpulse: 12
         }),
 
@@ -242,13 +243,12 @@ export const RANGED_IMPACT_PROFILES:
 
         sniper: Object.freeze({
             knockbackSpeed: 750,
-
             debrisImpulse: 30
         }),
 
         "potato-gun": Object.freeze({
             knockbackSpeed: 900,
-            debrisImpulse: 36
+            debrisImpulse: 120
         })
     });
 
@@ -269,7 +269,7 @@ export const RANGED_RELOAD_SECONDS:
     Object.freeze({
         glock: 0.2,
 
-        shotgun: 0.2,
+        shotgun: 1,
 
         ak47: 0.2,
 

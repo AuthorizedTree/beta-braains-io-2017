@@ -1,4 +1,8 @@
 import {
+    drawRangedProjectile
+} from "./rendering/ranged-projectile-renderer.ts";
+
+import {
     preloadRangedSprites,
 
     drawHeldRanged,
@@ -7,7 +11,10 @@ import {
 } from "./rendering/held-ranged-renderer.ts";
 
 import {
-    isRangedWeaponId
+    isRangedWeaponId,
+
+    RANGED_ASSET_PATHS
+
 } from "../src/weapons/ranged-definitions.ts";
 
 import {
@@ -260,6 +267,53 @@ const rangedSpriteImages =
         loadImageAsset
     );
 
+// Load the recovered gunfire effect.
+let gunfireSprite: HTMLImageElement | null = null;
+
+try {
+    gunfireSprite = await loadImageAsset(
+        RANGED_ASSET_PATHS.gunfire
+    );
+
+    console.log("Loaded gunfire sprite:", {
+        width: gunfireSprite.naturalWidth,
+
+        height: gunfireSprite.naturalHeight
+    });
+
+} catch (error) {
+    console.warn(
+        "Unable to load recovered gunfire sprite:",
+        error
+    );
+}
+
+// NEW: Load the recovered potato projectile.
+let potatoSprite: HTMLImageElement | null = null;
+
+try {
+    potatoSprite = await loadImageAsset(
+        RANGED_ASSET_PATHS.potato
+    );
+
+    console.log(
+        "Loaded potato projectile sprite:",
+        {
+            width:
+                potatoSprite.naturalWidth,
+
+            height:
+                potatoSprite.naturalHeight
+        }
+    );
+
+} catch (error) {
+    console.warn(
+        "Unable to load potato projectile:",
+        error
+    );
+}
+
 console.log(
     "Loaded ranged weapon sprites:",
 
@@ -450,6 +504,11 @@ game.onFrame(({ state, self }) => {
     const rangedWeaponId =
         renderState.developmentRangedWeaponId;
 
+    const rangedMuzzleFlashBodyIds =
+    new Set<number>(
+        renderState.rangedMuzzleFlashBodyIds ?? []
+    );
+
     // Register synchronized environmental objects.
     for (const object of environmentObjects) {
         renderQueue.push({
@@ -595,7 +654,12 @@ game.onFrame(({ state, self }) => {
 
                 ownerRadius: PLAYER_RADIUS,
 
-                angle
+                angle,
+
+                muzzleFlash:
+                    rangedMuzzleFlashBodyIds.has(
+                        body.id
+                    )
             });
         }
 
@@ -686,8 +750,66 @@ game.onFrame(({ state, self }) => {
 
             rangedSpriteImages,
 
-            SHOW_RANGED_DEBUG
+            SHOW_RANGED_DEBUG,
+
+            gunfireSprite
         );
+    }
+
+    // Render synchronized traveling projectiles.
+    for (
+        const projectile of
+        renderState.rangedProjectiles ?? []
+    ) {
+        drawRangedProjectile(
+            ctx,
+
+            projectile,
+
+            potatoSprite
+        );
+    }
+
+    // NEW: Projectile diagnostics.
+    if (SHOW_INPUT_DEBUG) {
+        canvas.dataset.projectileDebug =
+            JSON.stringify({
+                tick: renderState.tick,
+
+                potatoSpriteLoaded:
+                    potatoSprite !== null,
+
+                projectiles:
+                    renderState.rangedProjectiles ?? []
+            });
+    }
+
+    // NEW: Muzzle flash diagnostics.
+    if (SHOW_INPUT_DEBUG) {
+        canvas.dataset.muzzleFlashDebug =
+            JSON.stringify({
+                tick: renderState.tick,
+
+                imageLoaded:
+                    gunfireSprite !== null,
+
+                imageWidth:
+                    gunfireSprite?.naturalWidth ?? 0,
+
+                imageHeight:
+                    gunfireSprite?.naturalHeight ?? 0,
+
+                firingBodyIds:
+                    [...rangedMuzzleFlashBodyIds],
+
+                weapons:
+                    rangedRenderPoses.map(pose => ({
+                        weaponId: pose.weaponId,
+
+                        muzzleFlash:
+                            pose.muzzleFlash ?? false
+                    }))
+            });
     }
 
     // Existing environmental collision diagnostics.

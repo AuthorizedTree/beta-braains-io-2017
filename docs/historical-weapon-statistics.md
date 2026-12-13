@@ -158,3 +158,65 @@ Confirmed historical restrictions remain:
 - Height bonus increases melee weapon length by a percentage.
 
 Unconfirmed historical limits and proposed statistic ranges will be finalized during weapon balancing.
+## Additional recovered historical item statistics
+
+### Potato Gun — Special
+
+- Magazine size: 8
+- Ammo total: 34
+- Reload time: 3.00 seconds
+- Fire rate: 0.71 rounds per second
+- Knockback force: 18000
+- Speed bonus: 10.5
+- Ammo total modifier: 13%
+- Displayed speed bonus modifier: 11
+
+Historical gameplay observations:
+
+- Particularly effective against movable barricades.
+- Fires a visible potato projectile.
+- Does not display ordinary gunfire.
+- Can move debris with exceptionally strong impacts.
+- Firing interval is separate from magazine reload time.
+
+### AK-47 — Legendary
+
+- Magazine size: 32
+- Ammo total: 102
+- Reload time: 2.60 seconds
+- Knockback force: 15
+- Fire rate: 14.29 rounds per second
+- Range: 1300
+- Stamina bonus: 23
+
+### Minigun — Legendary
+
+- Magazine size: 100
+- Ammo total: 10
+- Reload time: 4.50 seconds
+- Recoil: 8
+- Knockback force: 12
+- Fire rate: 20.00 rounds per second
+- Range: 1300
+- Stamina bonus: 33
+
+### Drumstick — Special
+
+- Speed bonus: 6.6
+- Displayed speed bonus modifier: 7
+- slowChance: 0
+
+### Historical data limitations
+
+These values describe specific recovered items.
+They are not necessarily the default weapon statistics.
+
+Historical force units have not been mapped directly
+to the current physics engine.
+
+The meaning of Ammo total, including whether it
+represents reserve or combined ammunition, requires
+additional historical verification.
+
+Current projectile range remains provisionally set
+to 3000 world pixels.

@@ -31,7 +31,8 @@ import {
 
 import {
     createKnockbackState,
-    getKnockbackVelocity
+    getKnockbackVelocity,
+    calculatePlayerVelocityWithKnockback,
 } from "../../src/combat/player-knockback.ts";
 
 const SCALE = 30;
@@ -136,7 +137,9 @@ function createContext() {
 function createDebrisShotContext(
     density = 1,
 
-    walls = []
+    walls = [],
+
+    crateY = 100
 ) {
     const {
         world,
@@ -190,7 +193,7 @@ function createDebrisShotContext(
 
         position: geometry.Vec2(
             175 / SCALE,
-            100 / SCALE
+            crateY / SCALE
         ),
 
         linearDamping: 6,
@@ -242,71 +245,86 @@ function createDebrisShotContext(
         );
     }
 
-    context.world = world;
+        context.world = world;
 
-    context.applyDebrisKnockback = (
-        bodyId,
-        directionX,
-        directionY,
-        impulseStrength
-    ) => {
-        applyDebrisKnockback(
-            world.bodyOf(bodyId),
-
-            geometry,
+        context.applyDebrisKnockback = (
+            bodyId,
 
             directionX,
 
             directionY,
 
-            impulseStrength
-        );
-    };
+            impulseStrength,
 
-    function updateBlockers() {
-        const position =
-            crate.getPosition();
+            impactPoint
+        ) => {
+            applyDebrisKnockback(
+                world.bodyOf(bodyId),
 
-        const angle =
-            crate.getAngle();
+                geometry,
 
-        context.blockers =
-            createRangedBlockers(
-                walls,
-                [
-                    {
-                        bodyId: crateId,
+                directionX,
 
-                        x: position.x * SCALE,
+                directionY,
 
-                        y: position.y * SCALE,
+                impulseStrength,
 
-                        collisionWidth: 64,
+                impactPoint
+                    ? {
+                        x: impactPoint.x / SCALE,
 
-                        collisionHeight: 64,
-
-                        rotationCos:
-                            Math.cos(angle),
-
-                        rotationSin:
-                            Math.sin(angle)
+                        y: impactPoint.y / SCALE
                     }
-                ]
+                    : undefined
             );
-    }
+        };
 
-    updateBlockers();
+        function updateBlockers() {
+            const position =
+                crate.getPosition();
 
-    return {
-        context,
+            const angle =
+                crate.getAngle();
 
-        world,
+            context.blockers =
+                createRangedBlockers(
+                    walls,
+                    [
+                        {
+                            bodyId: crateId,
 
-        crate,
+                            x: position.x * SCALE,
 
-        updateBlockers
-    };
-}
+                            y: position.y * SCALE,
+
+                            collisionWidth: 64,
+
+                            collisionHeight: 64,
+
+                            rotationCos:
+                                Math.cos(angle),
+
+                            rotationSin:
+                                Math.sin(angle)
+                        }
+                    ]
+                );
+        }
+
+        updateBlockers();
+
+        return {
+            context,
+
+            world,
+
+            crate,
+
+            updateBlockers
+        };
+    
+};
+
 
 // 1
 test("detects a zombie directly in the aiming direction", () => {
@@ -1021,6 +1039,10 @@ function createPotatoContext() {
 test("potato projectiles travel before applying zombie knockback", () => {
     const context = createPotatoContext();
 
+    const initialHealth =
+        context.players.zombie.health;
+
+    // Fire a single potato.
     assert.equal(
         processDevelopmentRangedFire(context),
         1
@@ -1031,46 +1053,97 @@ test("potato projectiles travel before applying zombie knockback", () => {
         1
     );
 
-    assert.deepEqual(
-        context.knockbackEffects,
-        {}
-    );
+    const initialProjectile =
+        context.projectiles.active[0];
 
     const initialX =
-        context.projectiles.active[0].x;
+        initialProjectile.x;
 
-    context.tick = 1;
-
-    processDevelopmentRangedFire(context);
-
-    assert.ok(
-        context.projectiles.active[0].x >
-        initialX
+    // The potato must not be bouncing yet.
+    assert.equal(
+        initialProjectile.bounceUntilTick,
+        undefined
     );
 
+    // No instantaneous knockback.
     assert.deepEqual(
         context.knockbackEffects,
         {}
     );
 
-    for (let tick = 2; tick <= 10; tick++) {
+    let impactTick = null;
+
+    // Advance until the potato reaches
+    // the zombie and begins bouncing.
+    for (let tick = 1; tick <= 10; tick++) {
         context.tick = tick;
 
         processDevelopmentRangedFire(context);
+
+        assert.equal(
+            context.projectiles.active.length,
+            1,
+            "Potato disappeared before its bounce lifetime expired"
+        );
+
+        const projectile =
+            context.projectiles.active[0];
+
+        if (projectile.bounceUntilTick !== undefined) {
+            impactTick = tick;
+
+            break;
+        }
+
+        // Before impact, the potato must
+        // continue traveling toward the zombie.
+        assert.ok(
+            projectile.x > initialX,
+            "Potato did not travel forward"
+        );
+
+        assert.deepEqual(
+            context.knockbackEffects,
+            {}
+        );
     }
 
-    assert.equal(
-        context.projectiles.active.length,
-        0
+    // The potato must eventually collide.
+    assert.notEqual(
+        impactTick,
+        null,
+        "Potato never collided with the zombie"
     );
 
+    const potato =
+        context.projectiles.active[0];
+
+    // Verify the 1.5-second bounce lifetime.
+    assert.equal(
+        potato.bounceUntilTick,
+        impactTick + 30
+    );
+
+    // Verify that the potato reflected
+    // away from the zombie.
+    assert.ok(
+        Math.cos(potato.angle) < -0.99,
+        "Potato did not bounce backward"
+    );
+
+    // The zombie receives the full impact.
     assert.equal(
         getKnockbackVelocity(
             context.knockbackEffects,
             context.players.zombie.body
         ).x,
-
         900
+    );
+
+    // Knockback must not cause health damage.
+    assert.equal(
+        context.players.zombie.health,
+        initialHealth
     );
 });
 
@@ -1097,7 +1170,14 @@ test("prevents potato projectiles from spawning through walls", () => {
 
     assert.equal(
         context.projectiles.active.length,
-        0
+        1
+    );
+
+    assert.ok(
+        Number.isFinite(
+            context.projectiles.active[0]
+                .bounceUntilTick
+        )
     );
 
     assert.deepEqual(
@@ -1144,16 +1224,31 @@ test("traveling potatoes apply debris impulse instead of hitting a protected zom
         processDevelopmentRangedFire(context);
     }
 
+    assert.equal(impacts.length, 1);
+
     assert.deepEqual(
-        impacts,
-        [
-            [42, 1, 0, 36]
-        ]
+        impacts[0].slice(0, 4),
+        [42, 1, 0, 120]
+    );
+
+    assert.ok(
+        Math.abs(impacts[0][4].x - 210) < 1e-8
+    );
+
+    assert.ok(
+        Math.abs(impacts[0][4].y - 100) < 1e-8
     );
 
     assert.equal(
         context.projectiles.active.length,
-        0
+        1
+    );
+
+    assert.ok(
+        Number.isFinite(
+            context.projectiles.active[0]
+                .bounceUntilTick
+        )
     );
 
     assert.deepEqual(
@@ -1264,7 +1359,7 @@ test("sniper shots apply greater knockback than automatic weapons", () => {
 });
 
 // 23
-test("assigns longer reload delays to sniper and potato weapons", () => {
+test("assigns longer reload delays to shotgun, sniper and potato weapons", () => {
     assert.equal(
         getRangedCooldownTicks("glock", 20),
         4
@@ -1273,6 +1368,12 @@ test("assigns longer reload delays to sniper and potato weapons", () => {
     assert.equal(
         getRangedCooldownTicks("ak47", 20),
         4
+    );
+
+    // NEW: Verify the shotgun's one-second cooldown.
+    assert.equal(
+        getRangedCooldownTicks("shotgun", 20),
+        20
     );
 
     assert.equal(
@@ -1646,8 +1747,7 @@ test("spawns five deterministic shotgun pellets with divided impact strength", (
 
         assert.equal(
             projectile.impact.knockbackSpeed,
-
-            48
+            120
         );
     }
 
@@ -1671,8 +1771,7 @@ test("spawns five deterministic shotgun pellets with divided impact strength", (
 
     assert.equal(
         totalKnockback,
-
-        240
+        600
     );
 
     assert.ok(
@@ -1800,12 +1899,19 @@ test("traveling bullets apply debris knockback only upon impact", () => {
         );
     }
 
-    assert.deepEqual(
-        impacts,
+    assert.equal(impacts.length, 1);
 
-        [
-            [42, 1, 0, 12]
-        ]
+    assert.deepEqual(
+        impacts[0].slice(0, 4),
+        [42, 1, 0, 12]
+    );
+
+    assert.ok(
+        Math.abs(impacts[0][4].x - 210) < 1e-8
+    );
+
+    assert.ok(
+        Math.abs(impacts[0][4].y - 100) < 1e-8
     );
 
     assert.equal(
@@ -1828,39 +1934,504 @@ test("removes traveling projectiles after their maximum range expires", () => {
             "glock"
         );
 
-    // Remove all eligible targets.
+    // Remove eligible targets and obstacles.
     context.players.zombie.alive = false;
 
     context.blockers = [];
 
-    processDevelopmentRangedFire(
-        context
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
     );
 
     assert.equal(
         context.projectiles.active.length,
-
         1
     );
 
-    // One simulation tick of travel.
-    context.tick = 1;
+    const projectile =
+        context.projectiles.active[0];
 
     const initialX =
-        context.projectiles.active[0].x;
+        projectile.x;
 
-    processDevelopmentRangedFire(
-        context
+    const initialRemainingRange =
+        projectile.remainingRange;
+
+    const distancePerTick =
+        projectile.speed /
+        context.tickRate;
+
+    // Verify the extended weapon range.
+    assert.equal(
+        RANGED_TEST_CONFIG.range,
+        3000
     );
+
+    assert.ok(
+        initialRemainingRange > 2500
+    );
+
+    const expectedLifetimeTicks =
+        Math.ceil(
+            initialRemainingRange /
+            distancePerTick
+        );
+
+    // Verify the first movement tick.
+    context.tick = 1;
+
+    processDevelopmentRangedFire(context);
 
     assert.equal(
         context.projectiles.active[0].x,
-
-        initialX + 40
+        initialX + distancePerTick
     );
 
-    // Continue beyond the maximum range.
-    for (let tick = 2; tick <= 30; tick++) {
+    // Verify that the projectile remains
+    // active until its range is exhausted.
+    for (
+        let tick = 2;
+        tick < expectedLifetimeTicks;
+        tick++
+    ) {
+        context.tick = tick;
+
+        processDevelopmentRangedFire(context);
+
+        assert.equal(
+            context.projectiles.active.length,
+            1,
+
+            `Projectile expired early at tick ${tick}`
+        );
+    }
+
+    // Advance the final travel tick.
+    context.tick =
+        expectedLifetimeTicks;
+
+    processDevelopmentRangedFire(context);
+
+    assert.equal(
+        context.projectiles.active.length,
+        0
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
+});
+// 32
+test("potato projectiles travel at the increased configured speed", () => {
+    const context =
+        createTravelingWeaponContext(
+            "potato-gun"
+        );
+
+    // Remove targets and obstacles so
+    // we can measure uninterrupted travel.
+    context.players.zombie.alive = false;
+
+    context.blockers = [];
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+        1
+    );
+
+    const projectile =
+        context.projectiles.active[0];
+
+    assert.equal(
+        projectile.speed,
+        800
+    );
+
+    const initialX = projectile.x;
+    const initialY = projectile.y;
+
+    // Advance one simulation tick.
+    context.tick = 1;
+
+    processDevelopmentRangedFire(context);
+
+    assert.equal(
+        context.projectiles.active.length,
+        1
+    );
+
+    assert.ok(
+        Math.abs(
+            context.projectiles.active[0].x -
+            initialX -
+            40
+        ) < 1e-8
+    );
+
+    assert.ok(
+        Math.abs(
+            context.projectiles.active[0].y -
+            initialY
+        ) < 1e-8
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
+});
+
+// 33
+test("prevents rapid clicking from bypassing the shotgun firing delay", () => {
+    const context =
+        createTravelingWeaponContext(
+            "shotgun"
+        );
+
+    const human =
+        context.players.human;
+
+    human.fireHeld = false;
+    human.firePress = 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.cooldowns[human.body],
+        20
+    );
+
+    assert.equal(
+        context.projectiles.nextId,
+        6
+    );
+
+    // Attempt to fire throughout
+    // the one-second cooldown.
+    for (let tick = 1; tick < 20; tick++) {
+        context.tick = tick;
+
+        human.firePress =
+            (human.firePress + 1) % 256;
+
+        assert.equal(
+            processDevelopmentRangedFire(context),
+            0,
+
+            `Shotgun fired early at tick ${tick}`
+        );
+    }
+
+    // No additional pellets were spawned.
+    assert.equal(
+        context.projectiles.nextId,
+        6
+    );
+
+    // Previous rejected presses must
+    // not fire after the cooldown ends.
+    context.tick = 20;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    // A fresh mouse press is accepted.
+    human.firePress =
+        (human.firePress + 1) % 256;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.projectiles.nextId,
+        11
+    );
+});
+
+// 34
+test("potato projectiles apply substantially greater debris impulse than automatic weapons", () => {
+    function measureDebrisImpulse(weaponId) {
+        const context =
+            createTravelingWeaponContext(
+                weaponId
+            );
+
+        const impacts = [];
+
+        context.players.zombie.alive = false;
+
+        context.blockers = [
+            {
+                bodyId: 42,
+
+                x: 220,
+
+                y: 100,
+
+                width: 20,
+
+                height: 40,
+
+                angle: 0
+            }
+        ];
+
+        context.applyDebrisKnockback =
+            (
+                bodyId,
+
+                directionX,
+
+                directionY,
+
+                impulse,
+
+                impactPoint
+            ) => {
+                impacts.push({
+                    bodyId,
+
+                    directionX,
+
+                    directionY,
+
+                    impulse,
+
+                    impactPoint
+                });
+            };
+
+        assert.equal(
+            processDevelopmentRangedFire(context),
+            1
+        );
+
+        // No immediate impact at firing time.
+        assert.equal(
+            impacts.length,
+            0
+        );
+
+        // Advance the traveling projectile.
+        for (let tick = 1; tick <= 10; tick++) {
+            context.tick = tick;
+
+            processDevelopmentRangedFire(context);
+        }
+
+        // Only one physical impact is allowed.
+        assert.equal(
+            impacts.length,
+            1
+        );
+
+        assert.equal(
+            impacts[0].bodyId,
+            42
+        );
+
+        // Verify the actual collision point.
+        assert.ok(
+            Math.abs(
+                impacts[0].impactPoint.x - 210
+            ) < 1e-8
+        );
+
+        assert.ok(
+            Math.abs(
+                impacts[0].impactPoint.y - 100
+            ) < 1e-8
+        );
+
+        // Potatoes remain active after impact.
+        // Ordinary bullets disappear.
+        assert.equal(
+            context.projectiles.active.length,
+
+            weaponId === "potato-gun" ? 1 : 0
+        );
+
+        // Verify that the potato has entered
+        // its post-impact bouncing phase.
+        if (weaponId === "potato-gun") {
+            assert.ok(
+                Number.isFinite(
+                    context.projectiles.active[0]
+                        .bounceUntilTick
+                )
+            );
+        }
+
+        return impacts[0].impulse;
+    }
+
+    const potatoImpulse =
+        measureDebrisImpulse(
+            "potato-gun"
+        );
+
+    const automaticImpulse =
+        measureDebrisImpulse(
+            "ak47"
+        );
+
+    assert.equal(
+        potatoImpulse,
+        120
+    );
+
+    assert.equal(
+        automaticImpulse,
+        12
+    );
+
+    assert.equal(
+        potatoImpulse,
+        automaticImpulse * 10
+    );
+});
+// 35
+test("off-center impacts from every ranged weapon rotate movable debris", () => {
+    const weapons = [
+        "glock",
+        "shotgun",
+        "ak47",
+        "uzi",
+        "minigun",
+        "sniper",
+        "potato-gun"
+    ];
+
+    function measureRotation(weaponId, crateY) {
+        const lab =
+            createDebrisShotContext(
+                1,
+                [],
+                crateY
+            );
+
+        const context = lab.context;
+
+        context.weaponId = weaponId;
+
+        context.fireMode =
+            getRangedWeaponDefinition(
+                weaponId
+            ).fireMode;
+
+        context.projectiles =
+            createRangedProjectileState();
+
+        context.tickRate = 20;
+
+        context.players.human.fireHeld = false;
+
+        context.players.human.firePress = 1;
+
+        context.players.human.aim = 0;
+
+        assert.equal(
+            processDevelopmentRangedFire(
+                context
+            ),
+            1
+        );
+
+        return lab.crate.getAngularVelocity();
+    }
+
+    for (const weaponId of weapons) {
+        const centerRotation =
+            measureRotation(
+                weaponId,
+                100
+            );
+
+        const upperRotation =
+            measureRotation(
+                weaponId,
+                120
+            );
+
+        const lowerRotation =
+            measureRotation(
+                weaponId,
+                80
+            );
+
+        assert.ok(
+            Math.abs(centerRotation) < 1e-8,
+
+            `${weaponId}: center hit caused rotation`
+        );
+
+        assert.ok(
+            Math.abs(upperRotation) > 1e-6,
+
+            `${weaponId}: upper impact did not rotate debris`
+        );
+
+        assert.ok(
+            Math.abs(lowerRotation) > 1e-6,
+
+            `${weaponId}: lower impact did not rotate debris`
+        );
+
+        assert.ok(
+            upperRotation * lowerRotation < 0,
+
+            `${weaponId}: opposite impacts must rotate in opposite directions`
+        );
+    }
+});
+// 36
+test("potatoes knock back other humans without knocking back their shooter", () => {
+    const context =
+        createTravelingWeaponContext(
+            "potato-gun"
+        );
+
+    // Replace the second player's zombie
+    // character with a human character.
+    context.players.zombie =
+        createCharacterPlayerState(
+            2,
+            1,
+            "human"
+        );
+
+    const target =
+        context.players.zombie;
+
+    const initialHealth = target.health;
+
+    assert.equal(
+        processDevelopmentRangedFire(
+            context
+        ),
+        1
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
+
+    for (let tick = 1; tick <= 10; tick++) {
         context.tick = tick;
 
         processDevelopmentRangedFire(
@@ -1869,14 +2440,204 @@ test("removes traveling projectiles after their maximum range expires", () => {
     }
 
     assert.equal(
-        context.projectiles.active.length,
+        getKnockbackVelocity(
+            context.knockbackEffects,
+            target.body
+        ).x,
 
+        900
+    );
+
+    // Verify the human actually receives
+    // physical movement from the effect.
+    const velocity =
+        calculatePlayerVelocityWithKnockback(
+            target,
+
+            SCALE,
+
+            context.knockbackEffects,
+
+            true
+        );
+
+    assert.ok(
+        Math.abs(
+            velocity.x - 900 / SCALE
+        ) < 1e-8
+    );
+
+    assert.deepEqual(
+        getKnockbackVelocity(
+            context.knockbackEffects,
+
+            context.players.human.body
+        ),
+
+        { x: 0, y: 0 }
+    );
+
+    assert.equal(
+        target.health,
+
+        initialHealth
+    );
+
+    assert.equal(
+        target.faction,
+
+        "human"
+    );
+});
+// 37
+test("potatoes bounce off walls and expire after their post-impact lifetime", () => {
+    const context =
+        createTravelingWeaponContext(
+            "potato-gun"
+        );
+
+    context.players.zombie.alive = false;
+
+    context.blockers = [
+        {
+            x: 220,
+
+            y: 100,
+
+            width: 10,
+
+            height: 100,
+
+            angle: 0
+        }
+    ];
+
+    assert.equal(
+        processDevelopmentRangedFire(
+            context
+        ),
+        1
+    );
+
+    // Advance until the first collision.
+    for (let tick = 1; tick <= 10; tick++) {
+        context.tick = tick;
+
+        processDevelopmentRangedFire(
+            context
+        );
+
+        if (
+            context.projectiles.active[0]
+                ?.bounceUntilTick !== undefined
+        ) {
+            break;
+        }
+    }
+
+    assert.equal(
+        context.projectiles.active.length,
+        1
+    );
+
+    const potato =
+        context.projectiles.active[0];
+
+    assert.ok(
+        Math.cos(potato.angle) < -0.99,
+
+        "Expected the potato to reflect backward"
+    );
+
+    assert.ok(
+        potato.x < 215,
+
+        "Potato must remain outside the wall"
+    );
+
+    assert.equal(
+        potato.bounceUntilTick,
+
+        context.tick + 30
+    );
+
+    const expirationTick =
+        potato.bounceUntilTick;
+
+    for (
+        let tick = context.tick + 1;
+        tick < expirationTick;
+        tick++
+    ) {
+        context.tick = tick;
+
+        processDevelopmentRangedFire(
+            context
+        );
+
+        assert.equal(
+            context.projectiles.active.length,
+            1
+        );
+
+        assert.ok(
+            context.projectiles.active[0].x < 215
+        );
+    }
+
+    context.tick = expirationTick;
+
+    processDevelopmentRangedFire(
+        context
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
         0
     );
 
     assert.deepEqual(
         context.knockbackEffects,
-
         {}
+    );
+});
+
+// 38
+test("ordinary ranged bullets continue ignoring friendly humans", () => {
+    const context =
+        createTravelingWeaponContext(
+            "ak47"
+        );
+
+    context.players.zombie =
+        createCharacterPlayerState(
+            2,
+            1,
+            "human"
+        );
+
+    assert.equal(
+        processDevelopmentRangedFire(
+            context
+        ),
+        1
+    );
+
+    for (let tick = 1; tick <= 10; tick++) {
+        context.tick = tick;
+
+        processDevelopmentRangedFire(
+            context
+        );
+    }
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+        1
     );
 });

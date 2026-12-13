@@ -1,3 +1,7 @@
+import {
+    MELEE_SPRITE_LAYOUT
+} from "./melee-sprite-layout.ts";
+
 export const MELEE_WEAPON_IDS = Object.freeze([
     "stick",
     "drumstick",
@@ -33,14 +37,60 @@ function defineWeapon(
     width: number,
     pushingSpeed: number
 ): MeleeWeaponDefinition {
+    const layout = MELEE_SPRITE_LAYOUT[id];
+
+    const quarterTurn =
+        Math.abs(layout.rotationDegrees) % 180 === 90;
+
+    // Visible dimensions after rotation.
+    const sourceLength = quarterTurn
+        ? layout.sourceHeight
+        : layout.sourceWidth;
+
+    const sourceThickness = quarterTurn
+        ? layout.sourceWidth
+        : layout.sourceHeight;
+
+    // Preserve the original intended weapon length.
+    let fittedLength = length;
+
+    // Preserve the crowbar's previously fitted
+    // visible size.
+    if (id === "crowbar") {
+        const originalImageLength = quarterTurn
+            ? layout.imageHeight
+            : layout.imageWidth;
+
+        const originalImageThickness = quarterTurn
+            ? layout.imageWidth
+            : layout.imageHeight;
+
+        const previousScale = Math.min(
+            length / originalImageLength,
+            width / originalImageThickness
+        );
+
+        fittedLength =
+            sourceLength * previousScale;
+    }
+
+    // Fit collision thickness to the artwork
+    // without shortening the weapon.
+    const fittedWidth =
+        fittedLength *
+        sourceThickness /
+        sourceLength;
+
     return Object.freeze({
         id,
         name,
 
         category: "melee",
 
-        length,
-        width,
+        length: fittedLength,
+
+        width: fittedWidth,
+
         pushingSpeed,
 
         spritePath:
@@ -60,7 +110,7 @@ export const MELEE_WEAPON_DEFINITIONS:
     > = Object.freeze({
         stick:
             defineWeapon(
-                "stick", "Stick", 48, 8, 80
+                "stick", "Stick", 28, 8, 80
             ),
 
         drumstick:

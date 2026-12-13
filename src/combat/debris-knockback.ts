@@ -31,7 +31,12 @@ export function applyDebrisKnockback(
 
     directionY: number,
 
-    impulseStrength: number
+    impulseStrength: number,
+
+    impactPoint?: {
+        x: number;
+        y: number;
+    }
 
 ): boolean {
     // Reject missing and immovable bodies.
@@ -64,11 +69,23 @@ export function applyDebrisKnockback(
     }
 
     // Normalize the shooting direction.
+    // Normalize the shooting direction.
     const normalizedX =
         directionX / magnitude;
 
     const normalizedY =
         directionY / magnitude;
+
+    // NEW: Validate the optional impact point.
+    if (
+        impactPoint &&
+        (
+            !Number.isFinite(impactPoint.x) ||
+            !Number.isFinite(impactPoint.y)
+        )
+    ) {
+        return false;
+    }
 
     // Construct a physical impulse.
     const impulse = geometry.Vec2(
@@ -77,12 +94,20 @@ export function applyDebrisKnockback(
         normalizedY * impulseStrength
     );
 
-    // Apply the impulse at the center of mass.
+    // Apply the impulse at the actual impact point.
+    // Fall back to the center of mass if no point
+    // was supplied.
+
     // Wake the object if it is sleeping.
     body.applyLinearImpulse(
         impulse,
 
-        body.getWorldCenter(),
+        impactPoint
+            ? geometry.Vec2(
+                impactPoint.x,
+                impactPoint.y
+            )
+            : body.getWorldCenter(),
 
         true
     );

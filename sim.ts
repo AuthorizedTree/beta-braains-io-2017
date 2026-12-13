@@ -162,7 +162,7 @@ const ENABLE_MELEE_TEST = false;
 const ENABLE_RANGED_TEST = true;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
-    RangedWeaponId = "sniper";
+    RangedWeaponId = "potato-gun";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "stick";
@@ -218,7 +218,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "21",
+    version: "24",
 
     tickRate: TICK_RATE,
 
@@ -658,12 +658,11 @@ export default defineSim({
                     bodyId,
                     directionX,
                     directionY,
-                    impulseStrength
+                    impulseStrength,
+                    impactPoint
                 ) => {
-                    const body = world.bodyOf(bodyId);
-
                     applyDebrisKnockback(
-                        body,
+                        world.bodyOf(bodyId),
 
                         pl,
 
@@ -671,7 +670,15 @@ export default defineSim({
 
                         directionY,
 
-                        impulseStrength
+                        impulseStrength,
+
+                        impactPoint
+                            ? {
+                                x: impactPoint.x / SCALE,
+
+                                y: impactPoint.y / SCALE
+                            }
+                            : undefined
                     );
                 },
 
@@ -906,9 +913,18 @@ export default defineSim({
                     )
                     .map(projectile => [
                         projectile.id,
+
                         projectile.x,
+
                         projectile.y,
-                        projectile.remainingRange
+
+                        projectile.remainingRange,
+
+                        projectile.angle,
+
+                        projectile.speed,
+
+                        projectile.bounceUntilTick ?? null
                     ])
             )
             ].join(",");
@@ -1159,7 +1175,21 @@ export default defineSim({
                         diameter:
                             getRangedProjectileProfile(
                                 projectile.weaponId
-                            ).visualDiameter
+                            ).visualDiameter,
+
+                        bouncing:
+                            projectile.bounceUntilTick !==
+                            undefined,
+
+                        bounceRemainingTicks:
+                            projectile.bounceUntilTick === undefined
+                                ? 0
+                                : Math.max(
+                                    0,
+
+                                    projectile.bounceUntilTick -
+                                    state.tick
+                                )
                     })
                 ),
 

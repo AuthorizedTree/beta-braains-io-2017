@@ -1,3 +1,6 @@
+import {
+    MELEE_SPRITE_LAYOUT
+} from "../../src/weapons/melee-sprite-layout.ts";
 
 import {
     MELEE_WEAPON_IDS,
@@ -60,6 +63,7 @@ export async function preloadMeleeSprites(
  * geometry as authoritative interaction.
  */
 
+
 export function drawHeldMelee(
     ctx: CanvasRenderingContext2D,
 
@@ -73,7 +77,7 @@ export function drawHeldMelee(
     ctx.save();
 
     try {
-        // Use only the synchronized physical pose.
+        // Shared authoritative physical transform.
         ctx.translate(
             pose.x,
             pose.y
@@ -86,43 +90,56 @@ export function drawHeldMelee(
         const image =
             images.get(pose.weaponId);
 
-        if (image) {
-            if (
-                image.naturalWidth >=
-                image.naturalHeight
-            ) {
-                // Horizontal source image.
+        const layout =
+            MELEE_SPRITE_LAYOUT[pose.weaponId];
+
+        const validImage =
+            image &&
+            image.naturalWidth === layout.imageWidth &&
+            image.naturalHeight === layout.imageHeight;
+
+        if (validImage && image) {
+            ctx.save();
+
+            try {
+                const rotation =
+                    layout.rotationDegrees *
+                    Math.PI / 180;
+
+                ctx.rotate(rotation);
+
+                const quarterTurn =
+                    Math.abs(layout.rotationDegrees)
+                        % 180 === 90;
+
+                const drawWidth = quarterTurn
+                    ? pose.height
+                    : pose.width;
+
+                const drawHeight = quarterTurn
+                    ? pose.width
+                    : pose.height;
+
+                // Draw only the visible portion
+                // of the recovered weapon sprite.
                 ctx.drawImage(
                     image,
 
-                    -pose.width / 2,
-                    -pose.height / 2,
+                    layout.sourceX,
+                    layout.sourceY,
 
-                    pose.width,
-                    pose.height
+                    layout.sourceWidth,
+                    layout.sourceHeight,
+
+                    -drawWidth / 2,
+                    -drawHeight / 2,
+
+                    drawWidth,
+                    drawHeight
                 );
 
-            } else {
-                // Convert vertical source images
-                // into horizontal held weapons.
-                ctx.save();
-
-                try {
-                    ctx.rotate(Math.PI / 2);
-
-                    ctx.drawImage(
-                        image,
-
-                        -pose.height / 2,
-                        -pose.width / 2,
-
-                        pose.height,
-                        pose.width
-                    );
-
-                } finally {
-                    ctx.restore();
-                }
+            } finally {
+                ctx.restore();
             }
 
         } else {
@@ -138,8 +155,8 @@ export function drawHeldMelee(
             );
         }
 
-        // Draw the collision outline using
-        // exactly the same position and rotation.
+        // The collision outline uses the same
+        // dimensions and physical transform.
         if (showDebug) {
             ctx.strokeStyle = "#facc15";
 
