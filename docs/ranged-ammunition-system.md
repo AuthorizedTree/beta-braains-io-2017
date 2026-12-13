@@ -50,10 +50,11 @@ rarity modifiers and are not confirmed base values.
 - Empty magazine restrictions: implemented.
 - Individual firing rates: upcoming.
 - Manual reloading: implemented.
-- Automatic reloading: upcoming.
-- Historical individual weapon ranges: implemented.
+- Automatic reloading: implemented.
 - Reload progress indicators: implemented.
-- Ammunition HUD: upcoming.
+- Historical ammunition HUD: implemented.
+- Comprehensive regression tests: upcoming.
+- Multiplayer verification: upcoming.
 ## Authoritative ammunition state
 
 Ammunition is stored in GameState.rangedAmmunition,
@@ -284,3 +285,48 @@ when available.
 Base statistics and item-specific bonuses
 will be separated during the rarity system
 implementation.
+## Historical ammunition HUD
+
+The equipped ranged weapon's name,
+loaded ammunition and reserve ammunition
+are displayed in the bottom-right corner.
+
+Example:
+
+AK-47 30 / 90
+
+The HUD uses white, right-aligned text
+against a translucent black background.
+
+Ammunition is retrieved from synchronized
+state using the local player's body ID.
+
+The HUD is rendered in screen space
+and does not move with the world camera.
+
+The HUD remains visible when ammunition
+is completely exhausted.
+
+The ammunition HUD does not appear
+for zombies, inactive players or players
+without an equipped ranged weapon.
+
+## Local reload progress indicator
+
+The reload progress indicator remains
+visible only to the owning human player.
+
+Other players do not see the indicator
+above the reloading character.
+
+The indicator displays remaining reload
+time and completion progress.
+
+Fractional client rendering ticks are
+supported for smooth progress updates.
+
+Reload completion and ammunition transfers
+remain authoritative simulation operations.
+
+Both the ammunition HUD and reload indicator
+are read-only client-side visual components.

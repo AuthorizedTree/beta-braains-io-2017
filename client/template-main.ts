@@ -1,4 +1,11 @@
 import {
+    getRangedAmmunitionHudText,
+
+    drawRangedAmmunitionHud
+
+} from "./rendering/ranged-ammunition-hud.ts";
+
+import {
     drawRangedReloadIndicator,
 
     calculateRangedReloadProgress
@@ -991,6 +998,46 @@ game.onFrame(({ state, self }) => {
     }
 
     ctx.restore();
+
+    // Render the original bottom-right
+    // ammunition HUD in screen space.
+    const ammunitionHudText =
+        getRangedAmmunitionHudText(
+            renderState.players[player],
+
+            rangedWeaponId,
+
+            renderState.rangedAmmunition
+        );
+
+    drawRangedAmmunitionHud(
+        ctx,
+
+        ammunitionHudText,
+
+        view.width,
+
+        view.height
+    );
+
+    // Local ammunition HUD diagnostics.
+    if (SHOW_INPUT_DEBUG) {
+        canvas.dataset.ammunitionHudDebug =
+            JSON.stringify({
+                tick: renderState.tick,
+
+                localId: player,
+
+                weaponId:
+                    rangedWeaponId ?? null,
+
+                visible:
+                    ammunitionHudText !== null,
+
+                text:
+                    ammunitionHudText
+            });
+    }
 
     if (SHOW_PHYSICS_DEBUG) {
         canvas.dataset.physicsDebug = JSON.stringify({

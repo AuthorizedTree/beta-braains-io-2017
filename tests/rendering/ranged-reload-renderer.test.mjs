@@ -295,3 +295,65 @@ test("draws half-completed reload progress without modifying ammunition", () => 
         before
     );
 });
+// 7
+test("supports fractional client rendering ticks during an active reload", () => {
+    const ammunition = {
+        reloadStartedTick: 100,
+
+        reloadUntilTick: 156
+    };
+
+    const renderTick = 128.5;
+
+    const result =
+        calculateRangedReloadProgress(
+            ammunition,
+
+            renderTick,
+
+            20
+        );
+
+    // Fractional client ticks must not
+    // hide an otherwise active reload.
+    assert.notEqual(
+        result,
+        null
+    );
+
+    assert.equal(
+        result.totalTicks,
+        56
+    );
+
+    assert.equal(
+        result.remainingTicks,
+        27.5
+    );
+
+    assert.equal(
+        result.remainingSeconds,
+        1.375
+    );
+
+    assert.ok(
+        Math.abs(
+            result.progress -
+            28.5 / 56
+        ) < 1e-9
+    );
+
+    // Verify the indicator disappears
+    // after the authoritative deadline.
+    assert.equal(
+        calculateRangedReloadProgress(
+            ammunition,
+
+            156.5,
+
+            20
+        ),
+
+        null
+    );
+});
