@@ -272,3 +272,58 @@ knockback speed and debris impulse remain unchanged.
 
 Randomized rarity modifiers will be implemented
 during Step 7.14.
+
+## Additional recovered weapon statistics
+
+| Weapon | Rarity | Magazine | Ammo total | Reload | Rounds/s | Range |
+|---|---|---:|---:|---:|---:|---:|
+| Glock | Special | 20 | 60 | 2.00 | 9.62 | 700 |
+| Shotgun | Rare | 8 | 28 | 2.50 | 1.10 | 300 |
+| AK-47 | Legendary | 32 | 102 | 2.60 | 14.29 | 1300 |
+| Uzi | Rare | 35 | 96 | 2.35 | 22.22 | 995 |
+| Minigun | Rare | 100 | Not shown | 4.50 | 20.00 | 1300 |
+| Potato Gun | Special | 8 | 34 | 3.00 | 0.71 | Not shown |
+
+## Recovered additional combat statistics
+
+| Weapon | Knockback force | Recoil | Other |
+|---|---:|---:|---|
+| Glock | 20 | Not shown | |
+| Shotgun | 30 | 30 | Stun target chance 9% |
+| AK-47 | 15 | Not shown | Stamina bonus 23 |
+| Uzi | 10 | Not shown | |
+| Minigun | 12 | 8 | Stamina bonus 33 |
+| Potato Gun | 18000 | Not shown | Speed bonus 10.5 |
+
+## Historical modifier observations
+
+The recovered screenshots display both additive
+and percentage-based rarity modifiers.
+
+Uzi:
+- Reload time: -149
+- Range: +495
+- Magazine size: +3
+- slowChance: 0
+
+AK-47:
+- Reload time: -201
+- Magazine size: +2
+- Ammo total: +12
+- slowChance: 0
+- Stamina bonus: +23
+
+Shotgun:
+- Fire rate modifier: -24%
+- Ammo total: +17%
+- Stun target chance: 9%
+
+Potato Gun:
+- Ammo total: +13%
+- Speed bonus: 10.5 displayed
+
+These modified values must not be confused
+with confirmed Normal rarity base statistics.
+
+Randomized rarity modifiers will be
+implemented during Step 7.14.

@@ -1426,13 +1426,13 @@ test("sniper shots apply greater knockback than automatic weapons", () => {
 // 23
 test("assigns individual firing intervals to all seven ranged weapons", () => {
     const expected = {
-        glock: 4,
+        glock: 3,
 
-        shotgun: 20,
+        shotgun: 19,
 
         ak47: 2,
 
-        uzi: 2,
+        uzi: 1,
 
         minigun: 1,
 
@@ -2050,14 +2050,17 @@ test("removes traveling projectiles after their maximum range expires", () => {
         projectile.speed /
         context.tickRate;
 
-    // Verify the extended weapon range.
-    assert.equal(
-        RANGED_TEST_CONFIG.range,
-        3000
-    );
+    // The Glock's historical maximum
+    // range is 700 world pixels.
+    const muzzleDistance =
+        initialX - 100;
 
     assert.ok(
-        initialRemainingRange > 2500
+        Math.abs(
+            initialRemainingRange +
+            muzzleDistance -
+            700
+        ) < 1e-8
     );
 
     const expectedLifetimeTicks =
@@ -2183,11 +2186,18 @@ test("prevents rapid clicking from bypassing the shotgun firing delay", () => {
             "shotgun"
         );
 
-    const human =
-        context.players.human;
+    const human = context.players.human;
 
     human.fireHeld = false;
     human.firePress = 1;
+
+    const cooldownTicks =
+        getRangedCooldownTicks(
+            "shotgun",
+            20
+        );
+
+    assert.equal(cooldownTicks, 19);
 
     assert.equal(
         processDevelopmentRangedFire(context),
@@ -2196,17 +2206,19 @@ test("prevents rapid clicking from bypassing the shotgun firing delay", () => {
 
     assert.equal(
         context.cooldowns[human.body],
-        20
+        18.2
     );
-
+    
     assert.equal(
         context.projectiles.nextId,
         6
     );
 
-    // Attempt to fire throughout
-    // the one-second cooldown.
-    for (let tick = 1; tick < 20; tick++) {
+    for (
+        let tick = 1;
+        tick < cooldownTicks;
+        tick++
+    ) {
         context.tick = tick;
 
         human.firePress =
@@ -2214,28 +2226,22 @@ test("prevents rapid clicking from bypassing the shotgun firing delay", () => {
 
         assert.equal(
             processDevelopmentRangedFire(context),
-            0,
-
-            `Shotgun fired early at tick ${tick}`
+            0
         );
     }
 
-    // No additional pellets were spawned.
     assert.equal(
         context.projectiles.nextId,
         6
     );
 
-    // Previous rejected presses must
-    // not fire after the cooldown ends.
-    context.tick = 20;
+    context.tick = cooldownTicks;
 
     assert.equal(
         processDevelopmentRangedFire(context),
         0
     );
 
-    // A fresh mouse press is accepted.
     human.firePress =
         (human.firePress + 1) % 256;
 
@@ -2789,7 +2795,7 @@ test("a five-pellet shotgun blast consumes only one shell", () => {
             context.players.human.body
         ];
 
-    assert.equal(ammunition.loadedAmmo, 6);
+    assert.equal(ammunition.loadedAmmo, 8);
 
     assert.equal(
         processDevelopmentRangedFire(context),
@@ -2801,9 +2807,9 @@ test("a five-pellet shotgun blast consumes only one shell", () => {
         5
     );
 
-    assert.equal(ammunition.loadedAmmo, 5);
+    assert.equal(ammunition.loadedAmmo, 7);
 
-    assert.equal(ammunition.reserveAmmo, 24);
+    assert.equal(ammunition.reserveAmmo, 28);
 });
 // 41
 test("automatic weapons stop firing when their magazine becomes empty", () => {
@@ -2897,7 +2903,7 @@ test("shots rejected during a firing cooldown do not consume ammunition", () => 
         1
     );
 
-    assert.equal(ammunition.loadedAmmo, 5);
+    assert.equal(ammunition.loadedAmmo, 7);
 
     // Attempt to fire too early.
     context.tick = 1;
@@ -2909,7 +2915,7 @@ test("shots rejected during a firing cooldown do not consume ammunition", () => 
         0
     );
 
-    assert.equal(ammunition.loadedAmmo, 5);
+    assert.equal(ammunition.loadedAmmo, 7);
 
     // Reach the end of the cooldown.
     context.tick =
@@ -2925,7 +2931,7 @@ test("shots rejected during a firing cooldown do not consume ammunition", () => 
         0
     );
 
-    assert.equal(ammunition.loadedAmmo, 5);
+    assert.equal(ammunition.loadedAmmo, 7);
 
     // A new mouse press is accepted.
     human.firePress += 1;
@@ -2935,9 +2941,9 @@ test("shots rejected during a firing cooldown do not consume ammunition", () => 
         1
     );
 
-    assert.equal(ammunition.loadedAmmo, 4);
+    assert.equal(ammunition.loadedAmmo, 6);
 
-    assert.equal(ammunition.reserveAmmo, 24);
+    assert.equal(ammunition.reserveAmmo, 28);
 });
 // 43
 test("empty semi-automatic firing attempts are not queued for later", () => {
@@ -3001,7 +3007,7 @@ test("empty semi-automatic firing attempts are not queued for later", () => {
 
     assert.equal(ammunition.loadedAmmo, 0);
 
-    assert.equal(ammunition.reserveAmmo, 32);
+    assert.equal(ammunition.reserveAmmo, 34);
 });
 // 44
 test("shots obstructed immediately at the muzzle still consume ammunition", () => {
@@ -3039,9 +3045,9 @@ test("shots obstructed immediately at the muzzle still consume ammunition", () =
         0
     );
 
-    assert.equal(ammunition.loadedAmmo, 11);
+    assert.equal(ammunition.loadedAmmo, 19);
 
-    assert.equal(ammunition.reserveAmmo, 48);
+    assert.equal(ammunition.reserveAmmo, 60);
 
     assert.deepEqual(
         context.knockbackEffects,
@@ -3113,7 +3119,7 @@ test("the final potato remains active and applies knockback after the magazine b
     // must not consume additional ammunition.
     assert.equal(ammunition.loadedAmmo, 0);
 
-    assert.equal(ammunition.reserveAmmo, 32);
+    assert.equal(ammunition.reserveAmmo, 34);
 });
 // 46
 test("multiple human players consume their ammunition independently", () => {
@@ -3348,9 +3354,9 @@ test("protected gameplay inactive shooters and missing bodies do not consume amm
             0
         );
 
-        assert.equal(ammunition.loadedAmmo, 12);
+        assert.equal(ammunition.loadedAmmo, 20);
 
-        assert.equal(ammunition.reserveAmmo, 48);
+        assert.equal(ammunition.reserveAmmo, 60);
 
         assert.equal(
             context.projectiles.active.length,
@@ -3359,11 +3365,31 @@ test("protected gameplay inactive shooters and missing bodies do not consume amm
     }
 });
 // 49
-test("AK-47 and Uzi sustain approximately 14.29 rounds per second", () => {
-    for (const weaponId of ["ak47", "uzi"]) {
+test("AK-47 and Uzi maintain their configured automatic firing cadence", () => {
+    const scenarios = [
+        {
+            weaponId: "ak47",
+
+            expectedShots: 100,
+
+            expectedFirstTicks:
+                [0, 2, 3, 5, 6, 7, 9, 10, 12, 13, 14]
+        },
+
+        {
+            weaponId: "uzi",
+
+            expectedShots: 140,
+
+            expectedFirstTicks:
+                [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        }
+    ];
+
+    for (const scenario of scenarios) {
         const context =
             createTravelingWeaponContext(
-                weaponId
+                scenario.weaponId
             );
 
         context.players.zombie.alive = false;
@@ -3372,7 +3398,6 @@ test("AK-47 and Uzi sustain approximately 14.29 rounds per second", () => {
 
         const shotTicks = [];
 
-        // Seven seconds at 20 Hz.
         for (let tick = 0; tick < 140; tick++) {
             context.tick = tick;
 
@@ -3390,31 +3415,15 @@ test("AK-47 and Uzi sustain approximately 14.29 rounds per second", () => {
 
         assert.equal(
             shotTicks.length,
-            100,
 
-            `Incorrect sustained firing rate for ${weaponId}`
+            scenario.expectedShots
         );
 
         assert.deepEqual(
             shotTicks.slice(0, 11),
 
-            [0, 2, 3, 5, 6, 7, 9, 10, 12, 13, 14]
+            scenario.expectedFirstTicks
         );
-
-        for (
-            let i = 1;
-            i < shotTicks.length;
-            i++
-        ) {
-            const difference =
-                shotTicks[i] -
-                shotTicks[i - 1];
-
-            assert.ok(
-                difference === 1 ||
-                difference === 2
-            );
-        }
     }
 });
 // 50
@@ -3927,7 +3936,7 @@ test("a previously fired potato continues traveling and bouncing during reloadin
 
     assert.equal(ammunition.loadedAmmo, 7);
 
-    assert.equal(ammunition.reserveAmmo, 32);
+    assert.equal(ammunition.reserveAmmo, 34);
 
     assert.equal(
         ammunition.reloadUntilTick,
@@ -4052,47 +4061,73 @@ test("semi-automatic weapons do not replay rejected shots after automatic reload
 
     ammunition.loadedAmmo = 1;
 
+    // Fire the final loaded shell.
     assert.equal(
         processDevelopmentRangedFire(context),
         1
     );
 
-    assert.equal(ammunition.reloadUntilTick, 20);
+    assert.equal(ammunition.loadedAmmo, 0);
 
-    for (let tick = 1; tick < 20; tick++) {
+    assert.equal(ammunition.reserveAmmo, 28);
+
+    // UPDATED: Reload now takes 50 ticks.
+    assert.equal(
+        ammunition.reloadUntilTick,
+        50
+    );
+
+    // Attempt to fire throughout the reload.
+    for (let tick = 1; tick < 50; tick++) {
         context.tick = tick;
 
         human.firePress =
             (human.firePress + 1) % 256;
 
         completeRangedReload(
-            ammunition, tick
+            ammunition,
+            tick
         );
 
         assert.equal(
             processDevelopmentRangedFire(context),
             0
         );
+
+        assert.equal(ammunition.loadedAmmo, 0);
+
+        assert.equal(ammunition.reserveAmmo, 28);
     }
 
-    context.tick = 20;
+    // UPDATED: Reload completes at tick 50.
+    context.tick = 50;
 
     assert.equal(
-        completeRangedReload(ammunition, 20),
-        6
+        completeRangedReload(ammunition, 50),
+        8
     );
 
-    assert.equal(ammunition.loadedAmmo, 6);
+    // UPDATED: Historical ammunition quantities.
+    assert.equal(ammunition.loadedAmmo, 8);
 
-    assert.equal(ammunition.reserveAmmo, 18);
+    assert.equal(ammunition.reserveAmmo, 20);
 
-    // Previously rejected clicks are not queued.
+    assert.equal(
+        ammunition.reloadUntilTick,
+        null
+    );
+
+    // Previously rejected clicks must not
+    // automatically trigger a shot.
     assert.equal(
         processDevelopmentRangedFire(context),
         0
     );
 
-    context.tick = 21;
+    assert.equal(ammunition.loadedAmmo, 8);
+
+    // UPDATED: Accept a fresh click at tick 51.
+    context.tick = 51;
 
     human.firePress =
         (human.firePress + 1) % 256;
@@ -4102,7 +4137,10 @@ test("semi-automatic weapons do not replay rejected shots after automatic reload
         1
     );
 
-    assert.equal(ammunition.loadedAmmo, 5);
+    // UPDATED: Eight shells minus one.
+    assert.equal(ammunition.loadedAmmo, 7);
+
+    assert.equal(ammunition.reserveAmmo, 20);
 });
 // 60
 test("automatic reloading supports partial reserves and stops when ammunition is exhausted", () => {
@@ -4131,12 +4169,15 @@ test("automatic reloading supports partial reserves and stops when ammunition is
 
     assert.equal(ammunition.reloadStartedTick, 5);
 
-    assert.equal(ammunition.reloadUntilTick, 35);
+    assert.equal(ammunition.reloadUntilTick, 45);
 
-    context.tick = 35;
+    context.tick = 45;
 
     assert.equal(
-        completeRangedReload(ammunition, 35),
+        completeRangedReload(
+            ammunition,
+            45
+        ),
         3
     );
 
@@ -4144,7 +4185,7 @@ test("automatic reloading supports partial reserves and stops when ammunition is
 
     assert.equal(ammunition.reserveAmmo, 0);
 
-    for (const tick of [36, 40, 44]) {
+    for (const tick of [46, 50, 54]) {
         context.tick = tick;
 
         human.firePress =
@@ -4345,6 +4386,168 @@ test("sniper projectiles expire at their historical 1800-pixel maximum range", (
     context.tick = expectedTravelTicks;
 
     processDevelopmentRangedFire(context);
+
+    assert.equal(
+        context.projectiles.active.length,
+        0
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
+});
+// 64
+test("all seven ranged weapons enforce their individual maximum ranges", () => {
+    const expected = {
+        glock: 700,
+
+        shotgun: 300,
+
+        ak47: 1300,
+
+        uzi: 995,
+
+        minigun: 1300,
+
+        sniper: 1800,
+
+        "potato-gun": 3000
+    };
+
+    for (const [weaponId, maximumRange] of
+        Object.entries(expected)
+    ) {
+        const context =
+            createTravelingWeaponContext(
+                weaponId
+            );
+
+        context.players.zombie.alive = false;
+
+        context.players.human.fireHeld = false;
+
+        context.blockers = [];
+
+        assert.equal(
+            processDevelopmentRangedFire(context),
+            1
+        );
+
+        const projectiles =
+            context.projectiles.active;
+
+        assert.ok(projectiles.length > 0);
+
+        const expectedTravelTicks = Math.max(
+            ...projectiles.map(
+                projectile => Math.ceil(
+                    projectile.remainingRange /
+                    (projectile.speed / 20)
+                )
+            )
+        );
+
+        for (const projectile of projectiles) {
+            const muzzleDistance =
+                Math.hypot(
+                    projectile.x - 100,
+
+                    projectile.y - 100
+                );
+
+            assert.ok(
+                Math.abs(
+                    projectile.remainingRange +
+                    muzzleDistance -
+                    maximumRange
+                ) < 1e-8,
+
+                `Incorrect range for ${weaponId}`
+            );
+        }
+
+        for (
+            let tick = 1;
+            tick < expectedTravelTicks;
+            tick++
+        ) {
+            context.tick = tick;
+
+            processDevelopmentRangedFire(
+                context
+            );
+
+            assert.ok(
+                context.projectiles.active.length > 0,
+
+                `${weaponId} expired early`
+            );
+        }
+
+        context.tick = expectedTravelTicks;
+
+        processDevelopmentRangedFire(context);
+
+        assert.equal(
+            context.projectiles.active.length,
+            0,
+
+            `${weaponId} exceeded its maximum range`
+        );
+    }
+});
+// 65
+test("shotgun pellets cannot apply knockback beyond their historical range", () => {
+    const context =
+        createTravelingWeaponContext(
+            "shotgun"
+        );
+
+    context.players.zombie.alive = false;
+
+    const impacts = [];
+
+    context.blockers = [
+        {
+            bodyId: 42,
+
+            x: 450,
+
+            y: 100,
+
+            width: 10,
+
+            height: 300,
+
+            angle: 0
+        }
+    ];
+
+    context.applyDebrisKnockback =
+        (...args) => {
+            impacts.push(args);
+        };
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+        5
+    );
+
+    for (let tick = 1; tick <= 20; tick++) {
+        context.tick = tick;
+
+        processDevelopmentRangedFire(context);
+    }
+
+    // The debris is outside the shotgun's
+    // 300-pixel maximum range.
+    assert.equal(impacts.length, 0);
 
     assert.equal(
         context.projectiles.active.length,

@@ -12,15 +12,15 @@ import {
 export const RANGED_WEAPON_RANGES:
     Readonly<Record<RangedWeaponId, number>> =
     Object.freeze({
-        glock: 3000,
+        glock: 700,
 
-        shotgun: 3000,
+        shotgun: 300,
 
-        ak47: 3000,
+        ak47: 1300,
 
-        uzi: 3000,
+        uzi: 995,
 
-        minigun: 3000,
+        minigun: 1300,
 
         sniper: 1800,
 

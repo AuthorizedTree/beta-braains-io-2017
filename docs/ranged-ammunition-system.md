@@ -10,13 +10,13 @@ for all seven ranged weapons.
 
 | Weapon | Magazine | Starting reserve | Reload seconds |
 |---|---:|---:|---:|
-| Glock | 12 | 48 | 1.5 |
-| Shotgun | 6 | 24 | 1.0 |
-| AK-47 | 30 | 90 | 2.6 |
-| Uzi | 40 | 120 | 2.5 |
-| Minigun | 100 | 300 | 4.5 |
-| Sniper | 15 | 40 | 3.17 |
-| Potato Gun | 8 | 32 | 3.0 |
+| Glock | 20 | 60 | 2.00 |
+| Shotgun | 8 | 28 | 2.50 |
+| AK-47 | 30 | 90 | 2.80 |
+| Uzi | 35 | 96 | 2.35 |
+| Minigun | 100 | 300 | 4.50 |
+| Sniper Rifle | 15 | 40 | 3.17 |
+| Potato Gun | 8 | 34 | 3.00 |
 
 ## Design rules
 
@@ -51,7 +51,8 @@ rarity modifiers and are not confirmed base values.
 - Individual firing rates: upcoming.
 - Manual reloading: implemented.
 - Automatic reloading: upcoming.
-- Reload progress indicators: upcoming.
+- Historical individual weapon ranges: implemented.
+- Reload progress indicators: implemented.
 - Ammunition HUD: upcoming.
 ## Authoritative ammunition state
 
@@ -129,14 +130,14 @@ from ammunition consumption.
 
 ## Individual weapon firing rates
 
-| Weapon | Firing interval | Rounds per second |
+| Weapon | Firing interval | Nominal rounds/second |
 |---|---:|---:|
-| Glock | 200 ms | 5 |
-| Shotgun | 1000 ms | 1 |
+| Glock | 104 ms | 9.62 |
+| Shotgun | 910 ms | 1.10 |
 | AK-47 | 70 ms | 14.29 |
-| Uzi | 70 ms | 14.29 |
-| Minigun | 50 ms | 20 |
-| Sniper | 1900 ms | 0.53 |
+| Uzi | 45 ms | 22.22 |
+| Minigun | 50 ms | 20.00 |
+| Sniper Rifle | 1900 ms | 0.53 |
 | Potato Gun | 1400 ms | 0.71 |
 
 Firing intervals are independent of magazine
@@ -243,3 +244,43 @@ while their owner reloads.
 
 Normal Fortress gameplay prohibits weapon
 firing and reloading.
+
+## Reload progress indicators
+
+The browser displays a reload progress bar
+above the local player's character.
+
+Reload progress is derived from the
+authoritative reload start and completion ticks.
+
+The renderer does not modify ammunition,
+reload timers or gameplay state.
+
+Both manual and automatic reloads use
+the same progress indicator.
+
+The indicator disappears when reloading
+completes or the player loses eligibility.
+
+## Firing rate limitations
+
+The simulation currently runs at 20 Hz.
+
+At most one shot per player may be accepted
+during each simulation tick.
+
+The historical Uzi interval is 45 milliseconds,
+but its current effective firing rate is capped
+at 20 rounds per second.
+
+## Historical weapon configurations
+
+Development weapon profiles temporarily use
+observed historical item statistics.
+
+Confirmed Normal rarity values are preferred
+when available.
+
+Base statistics and item-specific bonuses
+will be separated during the rarity system
+implementation.

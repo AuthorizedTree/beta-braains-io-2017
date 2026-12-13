@@ -55,12 +55,18 @@ function createReloadContext(
 // 1
 test("calculates magazine reload durations independently of firing rates", () => {
     const expected = {
-        glock: 30,
-        shotgun: 20,
+        glock: 40,
+
+        shotgun: 50,
+
         ak47: 56,
-        uzi: 50,
+
+        uzi: 47,
+
         minigun: 90,
+
         sniper: 64,
+
         "potato-gun": 60
     };
 
@@ -227,7 +233,7 @@ test("repeated reload requests cannot restart an active reload", () => {
     );
 
     assert.equal(ammunition.loadedAmmo, 8);
-    assert.equal(ammunition.reserveAmmo, 27);
+    assert.equal(ammunition.reserveAmmo, 29);
 
     // A completed reload cannot transfer
     // ammunition a second time.
@@ -236,7 +242,7 @@ test("repeated reload requests cannot restart an active reload", () => {
         0
     );
 
-    assert.equal(ammunition.reserveAmmo, 27);
+    assert.equal(ammunition.reserveAmmo, 29);
 });
 
 // 6

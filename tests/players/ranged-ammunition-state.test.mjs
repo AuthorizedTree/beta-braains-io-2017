@@ -307,7 +307,7 @@ test("initializes the correct ammunition when the development weapon changes", (
 
     assert.equal(ammunition.loadedAmmo, 8);
 
-    assert.equal(ammunition.reserveAmmo, 32);
+    assert.equal(ammunition.reserveAmmo, 34);
 
     assert.equal(
         ammunition.reloadStartedTick,

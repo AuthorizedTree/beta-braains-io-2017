@@ -109,19 +109,19 @@ test("defines valid magazine capacities and reserve ammunition", () => {
 // 4
 test("preserves the configured default ammunition statistics", () => {
     const expected = {
-        glock: [12, 48, 1.5],
+        glock: [20, 60, 2],
 
-        shotgun: [6, 24, 1],
+        shotgun: [8, 28, 2.5],
 
         ak47: [30, 90, 2.8],
 
-        uzi: [40, 120, 2.5],
+        uzi: [35, 96, 2.35],
 
         minigun: [100, 300, 4.5],
 
         sniper: [15, 40, 3.17],
 
-        "potato-gun": [8, 32, 3]
+        "potato-gun": [8, 34, 3]
     };
 
     for (const id of RANGED_WEAPON_IDS) {
@@ -216,7 +216,7 @@ test("keeps magazine reload durations independent of firing cooldowns", () => {
             "shotgun",
             20
         ),
-        20
+        19
     );
 
     assert.equal(

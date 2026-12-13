@@ -80,16 +80,16 @@ export const RANGED_AMMUNITION_PROFILES:
     > = Object.freeze({
         glock:
             defineAmmunitionProfile(
-                12,
-                48,
-                1.5
+                20,
+                60,
+                2
             ),
 
         shotgun:
             defineAmmunitionProfile(
-                6,
-                24,
-                1
+                8,
+                28,
+                2.5
             ),
 
         ak47:
@@ -101,9 +101,9 @@ export const RANGED_AMMUNITION_PROFILES:
 
         uzi:
             defineAmmunitionProfile(
-                40,
-                120,
-                2.5
+                35,
+                96,
+                2.35
             ),
 
         minigun:
@@ -123,7 +123,7 @@ export const RANGED_AMMUNITION_PROFILES:
         "potato-gun":
             defineAmmunitionProfile(
                 8,
-                32,
+                34,
                 3
             )
     });

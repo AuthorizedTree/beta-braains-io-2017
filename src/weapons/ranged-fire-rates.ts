@@ -15,13 +15,13 @@ import {
 export const RANGED_FIRE_INTERVAL_MS:
     Readonly<Record<RangedWeaponId, number>> =
     Object.freeze({
-        glock: 200,
+        glock: 104,
 
-        shotgun: 1000,
+        shotgun: 910,
 
         ak47: 70,
 
-        uzi: 70,
+        uzi: 45,
 
         minigun: 50,
 

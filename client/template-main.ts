@@ -1,4 +1,11 @@
 import {
+    drawRangedReloadIndicator,
+
+    calculateRangedReloadProgress
+
+} from "./rendering/ranged-reload-renderer.ts";
+
+import {
     createReloadKeyTracker
 } from "./input/reload-key.ts";
 
@@ -784,6 +791,100 @@ game.onFrame(({ state, self }) => {
         );
     }
 
+    // Render the local player's synchronized
+    // weapon reload indicator.
+    {
+        const reloadOwner =
+            renderState.players[player];
+
+        const ammunition =
+            reloadOwner
+                ? renderState.rangedAmmunition?.[
+                    reloadOwner.body
+                ]
+                : undefined;
+
+        const reloadProgress =
+            calculateRangedReloadProgress(
+                ammunition,
+
+                renderState.tick,
+
+                20
+            );
+
+        const canDrawReloadIndicator =
+            isRangedWeaponId(rangedWeaponId) &&
+            reloadOwner &&
+            reloadOwner.alive &&
+            reloadOwner.faction === "human" &&
+            ammunition?.weaponId === rangedWeaponId &&
+            reloadProgress !== null;
+
+        if (canDrawReloadIndicator) {
+            drawRangedReloadIndicator(
+                ctx,
+
+                playerPosition.x,
+
+                playerPosition.y,
+
+                ammunition,
+
+                renderState.tick,
+
+                20
+            );
+        }
+
+        // Detailed reload rendering diagnostics.
+        if (SHOW_INPUT_DEBUG) {
+            canvas.dataset.reloadRenderDebug =
+                JSON.stringify({
+                    tick: renderState.tick,
+
+                    tickIsInteger:
+                        Number.isSafeInteger(
+                            renderState.tick
+                        ),
+
+                    bodyId:
+                        reloadOwner?.body ?? null,
+
+                    alive:
+                        reloadOwner?.alive ?? false,
+
+                    faction:
+                        reloadOwner?.faction ?? null,
+
+                    weaponId:
+                        rangedWeaponId ?? null,
+
+                    canProcessRangedFire:
+                        renderState.rangedDebug
+                            ?.canProcessRangedFire ?? null,
+
+                    ammunition:
+                        ammunition ?? null,
+
+                    reloadProgress,
+
+                    rawTick:
+                        state?.tick ?? null,
+
+                    rawAmmunition:
+                        reloadOwner
+                            ? state?.rangedAmmunition?.[
+                                reloadOwner.body
+                            ] ?? null
+                            : null,
+
+                    indicatorDrawn:
+                        Boolean(canDrawReloadIndicator)
+                });
+        }
+    }
+
     // NEW: Projectile diagnostics.
     if (SHOW_INPUT_DEBUG) {
         canvas.dataset.projectileDebug =
@@ -804,6 +905,45 @@ game.onFrame(({ state, self }) => {
             JSON.stringify(
                 renderState.rangedAmmunition ?? {}
             );
+    }
+
+    // Local weapon reload progress diagnostics.
+    if (SHOW_INPUT_DEBUG) {
+        const reloadOwner =
+            renderState.players[player];
+
+        const ammunition =
+            reloadOwner
+                ? renderState.rangedAmmunition?.[
+                    reloadOwner.body
+                ]
+                : undefined;
+
+        const reloadProgress =
+            calculateRangedReloadProgress(
+                ammunition,
+
+                renderState.tick,
+
+                20
+            );
+
+        canvas.dataset.reloadDebug =
+            JSON.stringify({
+                tick: renderState.tick,
+
+                reloading:
+                    reloadProgress !== null,
+
+                progress:
+                    reloadProgress?.progress ?? null,
+
+                remainingTicks:
+                    reloadProgress?.remainingTicks ?? 0,
+
+                remainingSeconds:
+                    reloadProgress?.remainingSeconds ?? 0
+            });
     }
 
     // NEW: Muzzle flash diagnostics.

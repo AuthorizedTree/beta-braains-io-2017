@@ -45,15 +45,14 @@ test("registers immutable firing rates for all seven weapons", () => {
 // 2
 test("preserves configured weapon firing intervals", () => {
     const expected = {
-        glock: 200,
-        shotgun: 1000,
+        glock: 104,
+        shotgun: 910,
         ak47: 70,
-        uzi: 70,
+        uzi: 45,
         minigun: 50,
         sniper: 1900,
         "potato-gun": 1400
     };
-
     for (const id of RANGED_WEAPON_IDS) {
         assert.equal(
             getRangedFireIntervalMs(id),
@@ -63,37 +62,36 @@ test("preserves configured weapon firing intervals", () => {
 });
 
 // 3
-test("calculates historical automatic weapon firing rates", () => {
-    for (const weaponId of ["ak47", "uzi"]) {
+test("calculates the configured historical weapon firing rates", () => {
+    const expected = {
+        glock: 1000 / 104,
+
+        shotgun: 1000 / 910,
+
+        ak47: 1000 / 70,
+
+        uzi: 1000 / 45,
+
+        minigun: 20,
+
+        sniper: 1000 / 1900,
+
+        "potato-gun": 1000 / 1400
+    };
+
+    for (const [weaponId, rate] of
+        Object.entries(expected)
+    ) {
         assert.ok(
             Math.abs(
                 getRangedRoundsPerSecond(
                     weaponId
-                ) - 14.285714285714286
-            ) < 1e-9
+                ) - rate
+            ) < 1e-9,
+
+            `Incorrect firing rate for ${weaponId}`
         );
     }
-
-    assert.equal(
-        getRangedRoundsPerSecond("minigun"),
-        20
-    );
-
-    assert.ok(
-        Math.abs(
-            getRangedRoundsPerSecond(
-                "potato-gun"
-            ) - 5 / 7
-        ) < 1e-9
-    );
-
-    assert.ok(
-        Math.abs(
-            getRangedRoundsPerSecond(
-                "sniper"
-            ) - 1000 / 1900
-        ) < 1e-9
-    );
 });
 
 // 4
