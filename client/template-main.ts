@@ -1,4 +1,16 @@
 import {
+    preloadRangedSprites,
+
+    drawHeldRanged,
+
+    type HeldRangedPose
+} from "./rendering/held-ranged-renderer.ts";
+
+import {
+    isRangedWeaponId
+} from "../src/weapons/ranged-definitions.ts";
+
+import {
     preloadMeleeSprites,
     drawHeldMelee
 } from "./rendering/held-melee-renderer.ts";
@@ -184,6 +196,12 @@ const SHOW_MELEE_DEBUG =
         window.location.search
     ).get("meleeDebug") === "1";
 
+const SHOW_RANGED_DEBUG =
+    SHOW_INPUT_DEBUG &&
+    new URLSearchParams(
+        window.location.search
+    ).get("rangedDebug") === "1";
+
 const SHOW_ENVIRONMENT_DEBUG =
     (
         window.location.hostname === "localhost" ||
@@ -233,6 +251,20 @@ const meleeSpriteImages =
     await preloadMeleeSprites(
         loadImageAsset
     );
+
+hud.textContent =
+    "Loading ranged weapon sprites...";
+
+const rangedSpriteImages =
+    await preloadRangedSprites(
+        loadImageAsset
+    );
+
+console.log(
+    "Loaded ranged weapon sprites:",
+
+    [...rangedSpriteImages.keys()]
+);
 
 console.log(
     "Loaded melee weapon sprites:",
@@ -413,6 +445,11 @@ game.onFrame(({ state, self }) => {
     // and movable environmental objects.
     const renderQueue: DepthRenderEntry[] = [];
 
+    const rangedRenderPoses: HeldRangedPose[] = [];
+
+    const rangedWeaponId =
+        renderState.developmentRangedWeaponId;
+
     // Register synchronized environmental objects.
     for (const object of environmentObjects) {
         renderQueue.push({
@@ -542,6 +579,26 @@ game.onFrame(({ state, self }) => {
             remoteAimAngles.set(id, angle);
         }
 
+        // Register the held ranged weapon.
+        if (
+            isRangedWeaponId(rangedWeaponId) &&
+            playerState.alive &&
+            playerState.faction === "human" &&
+            !heldMeleeByOwner.has(id)
+        ) {
+            rangedRenderPoses.push({
+                weaponId: rangedWeaponId,
+
+                ownerX: body.x * SCALE,
+
+                ownerY: body.y * SCALE,
+
+                ownerRadius: PLAYER_RADIUS,
+
+                angle
+            });
+        }
+
         renderQueue.push({
             id,
 
@@ -593,23 +650,45 @@ game.onFrame(({ state, self }) => {
 
                 }, characterSpriteImages);
 
-                if (heldMelee) {
-                    drawHeldMelee(
-                        ctx,
-
-                        heldMelee,
-
-                        meleeSpriteImages,
-
-                        SHOW_MELEE_DEBUG
-                    );
-                }
             }
         });
     }
 
     // Execute shared player/object rendering.
     drawDepthSorted(renderQueue);
+
+    // Render equipped melee weapons above debris.
+    for (const pose of heldMeleePoses) {
+        const owner = renderState.players[pose.ownerId];
+
+        if (
+            !owner ||
+            !owner.alive ||
+            owner.faction !== "human"
+        ) {
+            continue;
+        }
+
+        drawHeldMelee(
+            ctx,
+            pose,
+            meleeSpriteImages,
+            SHOW_MELEE_DEBUG
+        );
+    }
+
+    // Render equipped ranged weapons above debris.
+    for (const pose of rangedRenderPoses) {
+        drawHeldRanged(
+            ctx,
+
+            pose,
+
+            rangedSpriteImages,
+
+            SHOW_RANGED_DEBUG
+        );
+    }
 
     // Existing environmental collision diagnostics.
     if (SHOW_ENVIRONMENT_DEBUG) {
@@ -846,6 +925,9 @@ game.onFrame(({ state, self }) => {
 
                 renderTick: renderState.tick,
 
+                collisionFilters:
+                    renderState.collisionFilterDiagnostics ?? [],
+
                 weapons:
                     heldMeleePoses.map(pose => ({
                         ...pose,
@@ -853,7 +935,17 @@ game.onFrame(({ state, self }) => {
                         spriteLoaded:
                             meleeSpriteImages.has(
                                 pose.weaponId
-                            )
+                            ),
+
+                        spriteWidth:
+                            meleeSpriteImages.get(
+                                pose.weaponId
+                            )?.naturalWidth ?? null,
+
+                        spriteHeight:
+                            meleeSpriteImages.get(
+                                pose.weaponId
+                            )?.naturalHeight ?? null
                     }))
             });
     }

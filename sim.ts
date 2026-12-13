@@ -1,3 +1,7 @@
+import type {
+    RangedWeaponId
+} from "./src/weapons/ranged-definitions.ts";
+
 import {
     applyDebrisKnockback
 } from "./src/combat/debris-knockback.ts";
@@ -147,6 +151,9 @@ const ENABLE_MELEE_TEST = false;
 // Development-only ranged weapon testing.
 const ENABLE_RANGED_TEST = false;
 
+const DEVELOPMENT_RANGED_WEAPON_ID:
+    RangedWeaponId = "glock";
+
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "stick";
 
@@ -201,7 +208,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "16",
+    version: "17",
 
     tickRate: TICK_RATE,
 
@@ -1060,6 +1067,14 @@ export default defineSim({
             
             heldMeleePoses,
             collisionFilterDiagnostics,
+
+            developmentRangedWeaponId:
+                ENABLE_RANGED_TEST &&
+                !ENABLE_MELEE_TEST &&
+                gameplayRules.mode === "development-test" &&
+                gameplayRules.allowWeaponKnockback
+                    ? DEVELOPMENT_RANGED_WEAPON_ID
+                    : null,
             
         };
 
