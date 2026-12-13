@@ -262,7 +262,13 @@ test("rejects missing mismatched or malformed ammunition state", () => {
         null
     );
 
-    for (const invalid of [-1, 21, 1.5, NaN]) {
+    for (const invalid of [
+        -1,
+        21,
+        NaN,
+        Infinity,
+        -Infinity
+    ]) {
         state[1].loadedAmmo = invalid;
 
         assert.equal(
@@ -423,4 +429,120 @@ test("does not draw hidden ammunition HUDs or invalid viewports", () => {
         calls,
         []
     );
+});
+// 9
+test("keeps the ammunition HUD visible during interpolated automatic firing", () => {
+    const state =
+        createAmmunitionState("minigun");
+
+    const scenarios = [
+        [100, 100],
+        [99.8, 100],
+        [99.4, 99],
+        [98.7, 99],
+        [98.2, 98],
+        [50.4, 50],
+        [10.2, 10],
+        [1.7, 2],
+        [0.3, 0],
+        [0, 0]
+    ];
+
+    for (
+        const [rawAmmo, displayedAmmo]
+        of scenarios
+    ) {
+        state[1].loadedAmmo = rawAmmo;
+
+        const text =
+            getRangedAmmunitionHudText(
+                human,
+
+                "minigun",
+
+                state
+            );
+
+        assert.equal(
+            text,
+
+            `Minigun ${displayedAmmo} / 300`
+        );
+
+        // Verify the actual HUD is drawn.
+        const { ctx, calls } =
+            createMockCanvasContext();
+
+        drawRangedAmmunitionHud(
+            ctx,
+
+            text,
+
+            1280,
+
+            720
+        );
+
+        assert.ok(
+            calls.some(
+                call =>
+                    call[0] === "fillText" &&
+                    call[1] === text
+            )
+        );
+
+        // Rendering must not change ammunition.
+        assert.equal(
+            state[1].loadedAmmo,
+            rawAmmo
+        );
+    }
+});
+// 10
+test("supports interpolated magazine and reserve values during reload completion", () => {
+    const state =
+        createAmmunitionState("ak47");
+
+    const scenarios = [
+        [0, 90, "AK-47 0 / 90"],
+
+        [7.5, 82.5, "AK-47 8 / 83"],
+
+        [15, 75, "AK-47 15 / 75"],
+
+        [22.5, 67.5, "AK-47 23 / 68"],
+
+        [30, 60, "AK-47 30 / 60"]
+    ];
+
+    for (
+        const [loaded, reserve, expected]
+        of scenarios
+    ) {
+        state[1].loadedAmmo = loaded;
+
+        state[1].reserveAmmo = reserve;
+
+        const before =
+            structuredClone(state);
+
+        const text =
+            getRangedAmmunitionHudText(
+                human,
+
+                "ak47",
+
+                state
+            );
+
+        assert.equal(
+            text,
+            expected
+        );
+
+        assert.deepEqual(
+            state,
+            before
+        );
+    }
 });

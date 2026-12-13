@@ -330,3 +330,34 @@ remain authoritative simulation operations.
 
 Both the ammunition HUD and reload indicator
 are read-only client-side visual components.
+## Ammunition HUD interpolation
+
+The client may receive interpolated numerical
+ammunition values between simulation ticks.
+
+The ammunition HUD accepts valid fractional
+render values and rounds them for display.
+
+This prevents the HUD from disappearing
+during continuous automatic firing.
+
+Authoritative ammunition quantities remain
+nonnegative integers.
+
+Rendering never modifies ammunition state.
+
+## Comprehensive ranged combat regression tests
+
+Regression coverage includes:
+
+- Complete ammunition lifecycles for all
+  seven ranged weapons.
+- Manual and automatic reloading.
+- Ammunition conservation.
+- Partial reloads.
+- Complete ammunition exhaustion.
+- Match-start ammunition reset operations.
+- Deterministic firing and reload sequences.
+- Fractional ammunition HUD rendering.
+- Fractional reload progress rendering.
+- Fortress gameplay restrictions.

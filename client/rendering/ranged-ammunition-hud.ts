@@ -101,33 +101,46 @@ export function getRangedAmmunitionHudText(
         return null;
     }
 
-    // Reject malformed ammunition data.
+    // Validate synchronized ammunition data.
+    //
+    // The client may interpolate numerical
+    // values between authoritative ticks.
     if (
         !Number.isSafeInteger(
             ammunition.magazineCapacity
         ) ||
         ammunition.magazineCapacity <= 0 ||
-        !Number.isSafeInteger(
+        !Number.isFinite(
             ammunition.loadedAmmo
         ) ||
         ammunition.loadedAmmo < 0 ||
         ammunition.loadedAmmo >
             ammunition.magazineCapacity ||
-        !Number.isSafeInteger(
+        !Number.isFinite(
             ammunition.reserveAmmo
         ) ||
-        ammunition.reserveAmmo < 0
+        ammunition.reserveAmmo < 0 ||
+        ammunition.reserveAmmo >
+            Number.MAX_SAFE_INTEGER
     ) {
         return null;
     }
 
     const weaponName =
-        RANGED_HUD_WEAPON_NAMES[weaponId];
+    RANGED_HUD_WEAPON_NAMES[weaponId];
+
+    // Round interpolated ammunition values
+    // for display without modifying state.
+    const displayedLoadedAmmo =
+        Math.round(ammunition.loadedAmmo);
+
+    const displayedReserveAmmo =
+        Math.round(ammunition.reserveAmmo);
 
     return (
         `${weaponName} ` +
-        `${ammunition.loadedAmmo} / ` +
-        `${ammunition.reserveAmmo}`
+        `${displayedLoadedAmmo} / ` +
+        `${displayedReserveAmmo}`
     );
 }
 

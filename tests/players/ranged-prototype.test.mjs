@@ -1,7 +1,9 @@
 import {
     tryStartRangedReload,
 
-    completeRangedReload
+    completeRangedReload,
+
+    getRangedReloadTicks
 
 } from "../../src/weapons/ranged-reload.ts";
 
@@ -15,7 +17,8 @@ import {
 
 import {
     createRangedAmmunitionState,
-    synchronizeRangedAmmunition
+    synchronizeRangedAmmunition,
+    replenishRangedAmmunitionForMatch,
 } from "../../src/weapons/ranged-ammunition-state.ts";
 
 import {
@@ -4557,5 +4560,404 @@ test("shotgun pellets cannot apply knockback beyond their historical range", () 
     assert.deepEqual(
         context.knockbackEffects,
         {}
+    );
+});
+// 66
+test("all seven ranged weapons conserve ammunition throughout their complete firing and reload lifecycle", () => {
+    const weapons = [
+        "glock",
+        "shotgun",
+        "ak47",
+        "uzi",
+        "minigun",
+        "sniper",
+        "potato-gun"
+    ];
+
+    for (const weaponId of weapons) {
+        const context =
+            createAutomaticReloadContext(
+                weaponId
+            );
+
+        const human =
+            context.players.human;
+
+        const ammunition =
+            context.ammunition[human.body];
+
+        context.players.zombie.alive = false;
+
+        context.blockers = [];
+
+        human.fireHeld =
+            context.fireMode === "automatic";
+
+        const startingTotal =
+            ammunition.loadedAmmo +
+            ammunition.reserveAmmo;
+
+        const expectedReloads =
+            Math.ceil(
+                ammunition.reserveAmmo /
+                ammunition.magazineCapacity
+            );
+
+        let totalShots = 0;
+
+        let totalReloads = 0;
+
+        let exhaustedTick = null;
+
+        for (
+            let tick = 0;
+            tick < 20000;
+            tick++
+        ) {
+            context.tick = tick;
+
+            // Complete reloads before firing,
+            // matching the simulation order.
+            completeRangedReload(
+                ammunition,
+                tick
+            );
+
+            // Provide fresh clicks for
+            // semi-automatic weapons.
+            if (
+                context.fireMode !== "automatic"
+            ) {
+                human.firePress =
+                    (human.firePress + 1) % 256;
+            }
+
+            const wasReloading =
+                ammunition.reloadUntilTick !== null;
+
+            const accepted =
+                processDevelopmentRangedFire(
+                    context
+                );
+
+            assert.ok(
+                accepted === 0 ||
+                accepted === 1
+            );
+
+            if (wasReloading) {
+                assert.equal(
+                    accepted,
+                    0,
+
+                    `${weaponId} fired during reload`
+                );
+            }
+
+            totalShots += accepted;
+
+            // Count newly initiated reloads.
+            if (
+                ammunition.reloadStartedTick === tick
+            ) {
+                totalReloads++;
+
+                assert.equal(
+                    ammunition.reloadUntilTick,
+
+                    tick +
+                        getRangedReloadTicks(
+                            weaponId,
+                            20
+                        )
+                );
+            }
+
+            // Authoritative ammunition must
+            // remain a nonnegative integer.
+            assert.ok(
+                Number.isSafeInteger(
+                    ammunition.loadedAmmo
+                )
+            );
+
+            assert.ok(
+                Number.isSafeInteger(
+                    ammunition.reserveAmmo
+                )
+            );
+
+            assert.ok(
+                ammunition.loadedAmmo >= 0
+            );
+
+            assert.ok(
+                ammunition.loadedAmmo <=
+                    ammunition.magazineCapacity
+            );
+
+            assert.ok(
+                ammunition.reserveAmmo >= 0
+            );
+
+            // Every accepted shot consumes
+            // exactly one round.
+            assert.equal(
+                ammunition.loadedAmmo +
+                    ammunition.reserveAmmo +
+                    totalShots,
+
+                startingTotal,
+
+                `${weaponId} failed ammunition conservation`
+            );
+
+            if (
+                ammunition.loadedAmmo === 0 &&
+                ammunition.reserveAmmo === 0
+            ) {
+                exhaustedTick = tick;
+
+                break;
+            }
+        }
+
+        assert.notEqual(
+            exhaustedTick,
+            null,
+
+            `${weaponId} failed to exhaust its ammunition`
+        );
+
+        assert.equal(
+            totalShots,
+            startingTotal
+        );
+
+        assert.equal(
+            totalReloads,
+            expectedReloads
+        );
+
+        assert.equal(
+            ammunition.reloadStartedTick,
+            null
+        );
+
+        assert.equal(
+            ammunition.reloadUntilTick,
+            null
+        );
+
+        // Continue attempting to fire
+        // after all ammunition is exhausted.
+        for (
+            let offset = 1;
+            offset <= 100;
+            offset++
+        ) {
+            context.tick =
+                exhaustedTick + offset;
+
+            human.firePress =
+                (human.firePress + 1) % 256;
+
+            assert.equal(
+                processDevelopmentRangedFire(
+                    context
+                ),
+                0
+            );
+
+            assert.equal(
+                ammunition.loadedAmmo,
+                0
+            );
+
+            assert.equal(
+                ammunition.reserveAmmo,
+                0
+            );
+        }
+    }
+});
+// 67
+test("match ammunition replenishment cancels existing reloads and restores starting ammunition", () => {
+    const context =
+        createAutomaticReloadContext(
+            "ak47"
+        );
+
+    const human =
+        context.players.human;
+
+    const ammunition =
+        context.ammunition[human.body];
+
+    context.players.zombie.alive = false;
+
+    ammunition.loadedAmmo = 1;
+
+    ammunition.reserveAmmo = 23;
+
+    // Fire the final loaded round.
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        ammunition.loadedAmmo,
+        0
+    );
+
+    assert.equal(
+        ammunition.reserveAmmo,
+        23
+    );
+
+    assert.equal(
+        ammunition.reloadUntilTick,
+        56
+    );
+
+    // Simulate the ammunition reset
+    // performed at a future match start.
+    replenishRangedAmmunitionForMatch(
+        ammunition
+    );
+
+    assert.equal(
+        ammunition.loadedAmmo,
+        30
+    );
+
+    assert.equal(
+        ammunition.reserveAmmo,
+        90
+    );
+
+    assert.equal(
+        ammunition.reloadStartedTick,
+        null
+    );
+
+    assert.equal(
+        ammunition.reloadUntilTick,
+        null
+    );
+
+    // An old reload deadline must not
+    // transfer additional ammunition.
+    assert.equal(
+        completeRangedReload(
+            ammunition,
+            56
+        ),
+        0
+    );
+
+    assert.equal(
+        ammunition.loadedAmmo,
+        30
+    );
+
+    assert.equal(
+        ammunition.reserveAmmo,
+        90
+    );
+});
+// 68
+test("identical firing and reload sequences produce deterministic ranged combat state", () => {
+    function runSequence() {
+        const context =
+            createAutomaticReloadContext(
+                "ak47"
+            );
+
+        const human =
+            context.players.human;
+
+        const ammunition =
+            context.ammunition[human.body];
+
+        context.players.zombie.alive = false;
+
+        context.blockers = [];
+
+        const snapshots = [];
+
+        for (
+            let tick = 0;
+            tick < 600;
+            tick++
+        ) {
+            context.tick = tick;
+
+            // Alternate between firing
+            // and releasing the mouse.
+            human.fireHeld =
+                tick % 120 < 90;
+
+            // Include manual reload requests
+            // during the firing sequence.
+            if (
+                tick === 15 ||
+                tick === 130 ||
+                tick === 260
+            ) {
+                tryStartRangedReload(
+                    ammunition,
+
+                    tick,
+
+                    20
+                );
+            }
+
+            completeRangedReload(
+                ammunition,
+
+                tick
+            );
+
+            const acceptedShots =
+                processDevelopmentRangedFire(
+                    context
+                );
+
+            snapshots.push(
+                structuredClone({
+                    tick,
+
+                    acceptedShots,
+
+                    ammunition,
+
+                    cooldowns:
+                        context.cooldowns,
+
+                    consumedPresses:
+                        context.consumedPresses,
+
+                    projectiles:
+                        context.projectiles,
+
+                    knockbackEffects:
+                        context.knockbackEffects
+                })
+            );
+        }
+
+        return snapshots;
+    }
+
+    const first = runSequence();
+
+    const second = runSequence();
+
+    assert.deepEqual(
+        first,
+        second
     );
 });
