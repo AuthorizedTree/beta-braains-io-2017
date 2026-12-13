@@ -1,5 +1,7 @@
-import type {
-    RangedWeaponId
+import {
+    getRangedWeaponDefinition,
+
+    type RangedWeaponId
 } from "./src/weapons/ranged-definitions.ts";
 
 import {
@@ -8,7 +10,15 @@ import {
 
 import {
     createRangedBlockers,
-    processDevelopmentRangedFire
+
+    processDevelopmentRangedFire,
+
+    hasRecentRangedShot,
+
+    POTATO_PROJECTILE_CONFIG,
+
+    getRangedProjectileProfile,
+
 } from "./src/weapons/ranged-prototype.ts";
 
 import {
@@ -136,11 +146,11 @@ import {
 
 // Development-only multiplayer physics fixture.
 // Keep disabled during normal Fortress gameplay.
-const ENABLE_ENVIRONMENT_SYNC_TEST = false;
+const ENABLE_ENVIRONMENT_SYNC_TEST = true;
 
 // Development-only human and zombie testing.
 // Keep disabled during ordinary Fortress gameplay.
-const ENABLE_FACTION_TEST = false;
+const ENABLE_FACTION_TEST = true;
 
 // Temporary development-only knockback control.
 const ENABLE_KNOCKBACK_TEST = false;
@@ -149,10 +159,10 @@ const ENABLE_KNOCKBACK_TEST = false;
 const ENABLE_MELEE_TEST = false;
 
 // Development-only ranged weapon testing.
-const ENABLE_RANGED_TEST = false;
+const ENABLE_RANGED_TEST = true;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
-    RangedWeaponId = "glock";
+    RangedWeaponId = "sniper";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "stick";
@@ -208,7 +218,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "17",
+    version: "21",
 
     tickRate: TICK_RATE,
 
@@ -504,6 +514,8 @@ export default defineSim({
 
         delete state.rangedFireCooldowns[player.body];
 
+        delete state.rangedConsumedPresses[player.body];
+
         if (body) {
             world.destroyBody(body);
         }
@@ -618,6 +630,23 @@ export default defineSim({
 
                 cooldowns:
                     state.rangedFireCooldowns,
+
+                consumedPresses:
+                    state.rangedConsumedPresses,
+
+                fireMode:
+                    getRangedWeaponDefinition(
+                        DEVELOPMENT_RANGED_WEAPON_ID
+                    ).fireMode,
+
+                weaponId:
+                    DEVELOPMENT_RANGED_WEAPON_ID,
+
+                projectiles:
+                    state.rangedProjectiles,
+
+                tickRate:
+                    TICK_RATE,
 
                 knockbackEffects:
                     state.knockbackEffects,
@@ -775,6 +804,10 @@ export default defineSim({
                     infectedPlayer.body
                 ];
 
+                delete state.rangedConsumedPresses[
+                    infectedPlayer.body
+                ];
+
                 const infectedBody =
                     world.bodyOf(
                         infectedPlayer.body
@@ -861,7 +894,23 @@ export default defineSim({
             knockback.x,
             knockback.y,
 
-            state.rangedFireCooldowns[player.body] ?? 0
+            state.rangedFireCooldowns[player.body] ?? 0,
+
+            state.rangedConsumedPresses[player.body] ?? 0,
+
+            JSON.stringify(
+                state.rangedProjectiles.active
+                    .filter(
+                        projectile =>
+                            projectile.ownerId === id
+                    )
+                    .map(projectile => [
+                        projectile.id,
+                        projectile.x,
+                        projectile.y,
+                        projectile.remainingRange
+                    ])
+            )
             ].join(",");
     },
 
@@ -1034,7 +1083,25 @@ export default defineSim({
 
                 cooldowns: {
                     ...state.rangedFireCooldowns
-                }
+                },
+
+                reloadRemainingTicks: Object.fromEntries(
+                    Object.entries(state.players).map(
+                        ([id, player]) => [
+                            id,
+
+                            Math.max(
+                                0,
+
+                                (
+                                    state.rangedFireCooldowns[
+                                        player.body
+                                    ] ?? 0
+                                ) - state.tick
+                            )
+                        ]
+                    )
+                ),
             },
 
             mapId: state.mapId,
@@ -1075,6 +1142,58 @@ export default defineSim({
                 gameplayRules.allowWeaponKnockback
                     ? DEVELOPMENT_RANGED_WEAPON_ID
                     : null,
+
+            rangedProjectiles:
+                state.rangedProjectiles.active.map(
+                    projectile => ({
+                        id: projectile.id,
+
+                        weaponId: projectile.weaponId,
+
+                        x: projectile.x,
+
+                        y: projectile.y,
+
+                        angle: projectile.angle,
+
+                        diameter:
+                            getRangedProjectileProfile(
+                                projectile.weaponId
+                            ).visualDiameter
+                    })
+                ),
+
+            // Identify players displaying a muzzle flash.
+            rangedMuzzleFlashBodyIds:
+                ENABLE_RANGED_TEST &&
+                !ENABLE_MELEE_TEST &&
+                gameplayRules.mode === "development-test" &&
+                gameplayRules.allowWeaponKnockback
+
+                    ? playerIds
+                        .filter(id => {
+                            const player =
+                                state.players[id];
+
+                            return (
+                                player.alive &&
+                                player.faction === "human" &&
+                                hasRecentRangedShot(
+                                    state.rangedFireCooldowns,
+
+                                    player.body,
+
+                                    state.tick,
+
+                                    DEVELOPMENT_RANGED_WEAPON_ID,
+
+                                    TICK_RATE
+                                )
+                            );
+                        })
+                        .map(id => state.players[id].body)
+
+                    : [],
             
         };
 

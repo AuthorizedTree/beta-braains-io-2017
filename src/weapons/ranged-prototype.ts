@@ -1,4 +1,18 @@
 import {
+    RANGED_RELOAD_SECONDS,
+
+    getRangedImpactProfile,
+
+    getRangedWeaponDefinition,
+
+    type RangedFireMode,
+
+    type RangedWeaponId,
+
+    type RangedImpactProfile
+} from "./ranged-definitions.ts";
+
+import {
     applyZombieKnockback,
     type KnockbackState
 } from "../combat/player-knockback.ts";
@@ -22,9 +36,43 @@ export const RANGED_TEST_CONFIG = Object.freeze({
 
     cooldownTicks: 4,
 
-    // Physical impulse applied to movable debris.
-    debrisImpulse: 12
+    debrisImpulse: 12,
+
+    // Duration of a visible muzzle flash.
+    muzzleFlashTicks: 3
 });
+
+/**
+ * Convert the selected weapon's reload
+ * duration into simulation ticks.
+ */
+export function getRangedCooldownTicks(
+    weaponId?: RangedWeaponId,
+
+    tickRate: number = 20
+
+): number {
+    if (
+        !Number.isFinite(tickRate) ||
+        tickRate <= 0
+    ) {
+        throw new Error(
+            "Invalid ranged weapon tick rate"
+        );
+    }
+
+    const seconds = weaponId
+        ? RANGED_RELOAD_SECONDS[weaponId]
+        : RANGED_TEST_CONFIG.cooldownTicks / 20;
+
+    return Math.max(
+        1,
+
+        Math.ceil(
+            seconds * tickRate
+        )
+    );
+}
 
 /**
  * Next permitted firing tick, indexed
@@ -36,6 +84,183 @@ export type RangedFireState =
 export function createRangedFireState():
     RangedFireState {
     return {};
+}
+
+export const POTATO_PROJECTILE_CONFIG =
+    Object.freeze({
+        speed: 400,
+
+        visualDiameter: 18,
+
+        muzzleHoldGap: 2
+    });
+
+export interface RangedProjectileProfile {
+    readonly speed: number;
+
+    readonly visualDiameter: number;
+
+    readonly spreadDegrees: readonly number[];
+}
+
+function defineProjectileProfile(
+    speed: number,
+
+    visualDiameter: number,
+
+    spreadDegrees: readonly number[] = [0]
+
+): RangedProjectileProfile {
+    return Object.freeze({
+        speed,
+
+        visualDiameter,
+
+        spreadDegrees:
+            Object.freeze([...spreadDegrees])
+    });
+}
+
+export const RANGED_PROJECTILE_PROFILES:
+    Readonly<
+        Record<RangedWeaponId, RangedProjectileProfile>
+    > = Object.freeze({
+        glock:
+            defineProjectileProfile(
+                800,
+                3
+            ),
+
+        shotgun:
+            defineProjectileProfile(
+                750,
+                2,
+                [-12, -6, 0, 6, 12]
+            ),
+
+        ak47:
+            defineProjectileProfile(
+                1000,
+                3
+            ),
+
+        uzi:
+            defineProjectileProfile(
+                900,
+                3
+            ),
+
+        minigun:
+            defineProjectileProfile(
+                1100,
+                3
+            ),
+
+        sniper:
+            defineProjectileProfile(
+                1400,
+                4
+            ),
+
+        "potato-gun":
+            defineProjectileProfile(
+                POTATO_PROJECTILE_CONFIG.speed,
+
+                POTATO_PROJECTILE_CONFIG.visualDiameter
+            )
+    });
+
+export function getRangedProjectileProfile(
+    weaponId: RangedWeaponId
+): RangedProjectileProfile {
+    return RANGED_PROJECTILE_PROFILES[
+        weaponId
+    ];
+}
+
+export interface RangedProjectile {
+    id: number;
+
+    ownerId: string;
+
+    weaponId: RangedWeaponId;
+
+    x: number;
+
+    y: number;
+
+    angle: number;
+
+    speed: number;
+
+    remainingRange: number;
+
+    impact: RangedImpactProfile;
+}
+
+export interface RangedProjectileState {
+    nextId: number;
+
+    active: RangedProjectile[];
+}
+
+export function createRangedProjectileState():
+    RangedProjectileState {
+    return {
+        nextId: 1,
+
+        active: []
+    };
+}
+
+/**
+ * Determine whether a recently accepted shot
+ * should still display its muzzle flash.
+ *
+ * The current prototype uses one fixed cooldown
+ * for all ranged weapons.
+ */
+export function hasRecentRangedShot(
+    cooldowns: Readonly<RangedFireState>,
+
+    bodyId: number,
+
+    currentTick: number,
+
+    weaponId?: RangedWeaponId,
+
+    tickRate: number = 20
+
+): boolean {
+    // Potato guns never produce ordinary gunfire.
+    if (weaponId === "potato-gun") {
+        return false;
+    }
+
+    const nextFireTick =
+        cooldowns[bodyId];
+
+    if (nextFireTick === undefined) {
+        return false;
+    }
+
+    const cooldownTicks =
+        getRangedCooldownTicks(
+            weaponId,
+
+            tickRate
+        );
+
+    const lastShotTick =
+        nextFireTick - cooldownTicks;
+
+    const age =
+        currentTick - lastShotTick;
+
+    return (
+        age >= 1 &&
+        age <= RANGED_TEST_CONFIG.muzzleFlashTicks
+    );
 }
 
 interface Vector {
@@ -396,6 +621,16 @@ export interface RangedFireContext {
 
     cooldowns: RangedFireState;
 
+    consumedPresses: Record<number, number>;
+
+    fireMode: RangedFireMode;
+
+    weaponId?: RangedWeaponId;
+
+    projectiles?: RangedProjectileState;
+
+    tickRate?: number;
+
     knockbackEffects: KnockbackState;
 
     blockers: readonly RangedBlocker[];
@@ -417,6 +652,295 @@ export interface RangedFireContext {
     enabled: boolean;
 
     allowKnockback: boolean;
+}
+
+function applyRangedHit(
+    context: RangedFireContext,
+
+    hit: RangedHit,
+
+    angle: number,
+
+    impact: RangedImpactProfile
+
+): void {
+    if (!context.allowKnockback) {
+        return;
+    }
+
+    const directionX = Math.cos(angle);
+    const directionY = Math.sin(angle);
+
+    if (hit.kind === "blocked") {
+        if (hit.bodyId !== undefined) {
+            context.applyDebrisKnockback(
+                hit.bodyId,
+                directionX,
+                directionY,
+                impact.debrisImpulse
+            );
+        }
+
+        return;
+    }
+
+    if (hit.kind === "miss") {
+        return;
+    }
+
+    const target =
+        context.players[hit.targetId];
+
+    if (!target) {
+        return;
+    }
+
+    applyZombieKnockback(
+        context.knockbackEffects,
+        target,
+        directionX,
+        directionY,
+        impact.knockbackSpeed,
+        context.allowKnockback
+    );
+}
+
+function advanceRangedProjectiles(
+    context: RangedFireContext,
+
+    targets: readonly RangedTarget[]
+
+): void {
+    const state = context.projectiles;
+
+    if (!state || state.active.length === 0) {
+        return;
+    }
+
+    const tickRate = context.tickRate ?? 20;
+
+    if (
+        !Number.isFinite(tickRate) ||
+        tickRate <= 0
+    ) {
+        throw new Error(
+            "Invalid projectile tick rate"
+        );
+    }
+
+    const remaining: RangedProjectile[] = [];
+
+    // Process projectiles in stable ID order.
+    const ordered = [...state.active].sort(
+        (a, b) => a.id - b.id
+    );
+
+    for (const projectile of ordered) {
+        const distance = Math.min(
+            projectile.speed / tickRate,
+
+            projectile.remainingRange
+        );
+
+        if (distance <= 0) {
+            continue;
+        }
+
+        // Check the entire distance traveled
+        // this tick, not only the endpoint.
+        const hit = traceRangedShot(
+            {
+                x: projectile.x,
+                y: projectile.y
+            },
+
+            projectile.angle,
+
+            distance,
+
+            targets,
+
+            context.blockers
+        );
+
+        if (hit.kind !== "miss") {
+            applyRangedHit(
+                context,
+                hit,
+                projectile.angle,
+                projectile.impact
+            );
+
+            // The projectile is consumed
+            // immediately upon impact.
+            continue;
+        }
+
+        projectile.x +=
+            Math.cos(projectile.angle) *
+            distance;
+
+        projectile.y +=
+            Math.sin(projectile.angle) *
+            distance;
+
+        projectile.remainingRange -=
+            distance;
+
+        // Preserve projectiles that still
+        // have distance left to travel.
+        if (projectile.remainingRange > 0) {
+            remaining.push(projectile);
+        }
+    }
+
+    state.active = remaining;
+}
+
+/**
+ * Spawn one or more traveling projectiles
+ * at the selected weapon's muzzle.
+ */
+function spawnRangedProjectiles(
+    context: RangedFireContext,
+
+    ownerId: string,
+
+    weaponId: RangedWeaponId,
+
+    origin: Vector,
+
+    angle: number,
+
+    targets: readonly RangedTarget[],
+
+    impact: RangedImpactProfile
+
+): void {
+    const state = context.projectiles;
+
+    if (!state) {
+        throw new Error(
+            "Missing ranged projectile state"
+        );
+    }
+
+    const definition =
+        getRangedWeaponDefinition(
+            weaponId
+        );
+
+    const projectileProfile =
+        getRangedProjectileProfile(
+            weaponId
+        );
+
+    const radius =
+        getCharacterDefinition(
+            "human"
+        ).collisionRadius;
+
+    const muzzleDistance =
+        radius +
+        POTATO_PROJECTILE_CONFIG.muzzleHoldGap +
+        definition.visualLength;
+
+    // Prevent weapons from spawning
+    // projectiles through walls or debris.
+    const muzzleHit = traceRangedShot(
+        origin,
+
+        angle,
+
+        muzzleDistance,
+
+        targets,
+
+        context.blockers
+    );
+
+    if (muzzleHit.kind !== "miss") {
+        applyRangedHit(
+            context,
+
+            muzzleHit,
+
+            angle,
+
+            impact
+        );
+
+        return;
+    }
+
+    const remainingRange =
+        RANGED_TEST_CONFIG.range -
+        muzzleDistance;
+
+    if (remainingRange <= 0) {
+        return;
+    }
+
+    // Every pellet begins at the same
+    // physical muzzle position.
+    const muzzleX =
+        origin.x +
+        Math.cos(angle) *
+        muzzleDistance;
+
+    const muzzleY =
+        origin.y +
+        Math.sin(angle) *
+        muzzleDistance;
+
+    const projectileCount =
+        projectileProfile.spreadDegrees.length;
+
+    // Divide the shot's total impact
+    // among all generated projectiles.
+    const projectileImpact = {
+        knockbackSpeed:
+            impact.knockbackSpeed /
+            projectileCount,
+
+        debrisImpulse:
+            impact.debrisImpulse /
+            projectileCount
+    };
+
+    // Generate projectiles in stable order.
+    for (
+        const offsetDegrees of
+        projectileProfile.spreadDegrees
+    ) {
+        const projectileAngle =
+            angle +
+            offsetDegrees *
+            Math.PI / 180;
+
+        state.active.push({
+            id: state.nextId++,
+
+            ownerId,
+
+            weaponId,
+
+            x: muzzleX,
+
+            y: muzzleY,
+
+            angle: projectileAngle,
+
+            speed:
+                projectileProfile.speed,
+
+            remainingRange,
+
+            impact: {
+                ...projectileImpact
+            }
+        });
+    }
 }
 
 /**
@@ -483,7 +1007,25 @@ export function processDevelopmentRangedFire(
         });
     }
 
+    // Advance projectiles fired on previous ticks.
+    advanceRangedProjectiles(
+        context,
+        targets
+    );
+
     let shotsFired = 0;
+
+    const impact = context.weaponId
+    ? getRangedImpactProfile(
+        context.weaponId
+    )
+    : {
+        knockbackSpeed:
+            RANGED_TEST_CONFIG.knockbackSpeed,
+
+        debrisImpulse:
+            RANGED_TEST_CONFIG.debrisImpulse
+    };
 
     // Process human shooters in stable ID order.
     for (const id of ids) {
@@ -491,9 +1033,33 @@ export function processDevelopmentRangedFire(
 
         if (
             !player.alive ||
-            player.faction !== "human" ||
-            !player.fireHeld
+            player.faction !== "human"
         ) {
+            continue;
+        }
+
+        // Compare the synchronized mouse-down
+        // sequence with the last processed sequence.
+        const previousPress =
+            context.consumedPresses[player.body] ?? 0;
+
+        const newPress =
+            player.firePress !== previousPress;
+
+        // Consume the press immediately, even if
+        // the weapon is currently on cooldown.
+        context.consumedPresses[player.body] =
+            player.firePress;
+
+        // Semi-automatic weapons require a new press.
+        // Automatic weapons can continue firing
+        // while the primary button is held.
+        const wantsToFire =
+            context.fireMode === "automatic"
+                ? newPress || player.fireHeld
+                : newPress;
+
+        if (!wantsToFire) {
             continue;
         }
 
@@ -526,9 +1092,35 @@ export function processDevelopmentRangedFire(
         // even when blocked or when it misses.
         context.cooldowns[player.body] =
             context.tick +
-            RANGED_TEST_CONFIG.cooldownTicks;
+            getRangedCooldownTicks(
+                context.weaponId,
+
+                context.tickRate ?? 20
+            );
 
         shotsFired++;
+
+        // All registered ranged weapons use
+        // synchronized traveling projectiles.
+        if (context.weaponId !== undefined) {
+            spawnRangedProjectiles(
+                context,
+
+                id,
+
+                context.weaponId,
+
+                origin,
+
+                angle,
+
+                targets,
+
+                impact
+            );
+
+            continue;
+        }
 
         const hit = traceRangedShot(
             origin,
@@ -542,46 +1134,12 @@ export function processDevelopmentRangedFire(
             context.blockers
         );
 
-        // Handle shots obstructed by walls or debris.
-        if (hit.kind === "blocked") {
-            if (hit.bodyId !== undefined) {
-                context.applyDebrisKnockback(
-                    hit.bodyId,
-
-                    Math.cos(angle),
-
-                    Math.sin(angle),
-
-                    RANGED_TEST_CONFIG.debrisImpulse
-                );
-            }
-
-            // The shot stops at the obstruction.
-            continue;
-        }
-
-        // Shots that miss have no physical effect.
-        if (hit.kind === "miss") {
-            continue;
-        }
-
-        const target =
-            context.players[hit.targetId];
-
-        applyZombieKnockback(
-            context.knockbackEffects,
-
-            target,
-
-            Math.cos(angle),
-
-            Math.sin(angle),
-
-            RANGED_TEST_CONFIG.knockbackSpeed,
-
-            context.allowKnockback
+        applyRangedHit(
+            context,
+            hit,
+            angle,
+            impact
         );
-
     }
 
     return shotsFired;

@@ -36,6 +36,8 @@ export interface RangedWeaponDefinition {
 
     readonly fallbackThickness: number;
 
+    readonly spriteThicknessScale: number;
+
     readonly spriteRotationDegrees:
         0 | 90 | 180 | 270;
 
@@ -56,35 +58,26 @@ export const RANGED_ASSET_PATHS = Object.freeze({
 
 function defineWeapon(
     id: RangedWeaponId,
-
     name: string,
-
     fireMode: RangedFireMode,
-
     projectileType: RangedProjectileType,
-
     visualLength: number,
-
     fallbackThickness: number,
-
-    spriteRotationDegrees:
-        0 | 90 | 180 | 270
-
+    spriteRotationDegrees: 0 | 90 | 180 | 270,
+    spriteThicknessScale: number = 1
 ): RangedWeaponDefinition {
     return Object.freeze({
         id,
-
         name,
 
         category: "ranged",
 
         fireMode,
-
         projectileType,
 
         visualLength,
-
         fallbackThickness,
+        spriteThicknessScale,
 
         spriteRotationDegrees,
 
@@ -114,9 +107,10 @@ export const RANGED_WEAPON_DEFINITIONS:
             "Glock",
             "semi-automatic",
             "bullet",
-            30,
+            24,
             8,
-            90
+            90,
+            1.3
         ),
 
         shotgun: defineWeapon(
@@ -134,9 +128,10 @@ export const RANGED_WEAPON_DEFINITIONS:
             "AK-47",
             "automatic",
             "bullet",
-            58,
-            12,
-            90
+            46,
+            8,
+            90,
+            2
         ),
 
         uzi: defineWeapon(
@@ -211,3 +206,78 @@ export function getRangedWeaponDefinition(
 
     return RANGED_WEAPON_DEFINITIONS[id];
 }
+export interface RangedImpactProfile {
+    readonly knockbackSpeed: number;
+
+    readonly debrisImpulse: number;
+}
+
+export const RANGED_IMPACT_PROFILES:
+    Readonly<Record<RangedWeaponId, RangedImpactProfile>> =
+    Object.freeze({
+        glock: Object.freeze({
+            knockbackSpeed: 240,
+            debrisImpulse: 12
+        }),
+
+        shotgun: Object.freeze({
+            knockbackSpeed: 240,
+            debrisImpulse: 12
+        }),
+
+        ak47: Object.freeze({
+            knockbackSpeed: 180,
+            debrisImpulse: 12
+        }),
+
+        uzi: Object.freeze({
+            knockbackSpeed: 180,
+            debrisImpulse: 12
+        }),
+
+        minigun: Object.freeze({
+            knockbackSpeed: 180,
+            debrisImpulse: 12
+        }),
+
+        sniper: Object.freeze({
+            knockbackSpeed: 750,
+
+            debrisImpulse: 30
+        }),
+
+        "potato-gun": Object.freeze({
+            knockbackSpeed: 900,
+            debrisImpulse: 36
+        })
+    });
+
+export function getRangedImpactProfile(
+    weaponId: RangedWeaponId
+): RangedImpactProfile {
+    return RANGED_IMPACT_PROFILES[weaponId];
+}
+/**
+ * Minimum time between accepted shots,
+ * expressed in seconds.
+ *
+ * Heavy single-shot weapons automatically
+ * reload after each shot.
+ */
+export const RANGED_RELOAD_SECONDS:
+    Readonly<Record<RangedWeaponId, number>> =
+    Object.freeze({
+        glock: 0.2,
+
+        shotgun: 0.2,
+
+        ak47: 0.2,
+
+        uzi: 0.2,
+
+        minigun: 0.2,
+
+        sniper: 1.5,
+
+        "potato-gun": 2
+    });

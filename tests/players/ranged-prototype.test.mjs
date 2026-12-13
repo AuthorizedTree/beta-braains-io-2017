@@ -14,8 +14,16 @@ import {
     createRangedFireState,
     traceRangedShot,
     createRangedBlockers,
-    processDevelopmentRangedFire
+    processDevelopmentRangedFire,
+    hasRecentRangedShot,
+    createRangedProjectileState,
+    getRangedCooldownTicks,
+    getRangedProjectileProfile,
 } from "../../src/weapons/ranged-prototype.ts";
+
+import {
+    getRangedWeaponDefinition
+} from "../../src/weapons/ranged-definitions.ts";
 
 import {
     createCharacterPlayerState
@@ -99,6 +107,10 @@ function createContext() {
         world,
 
         cooldowns: createRangedFireState(),
+
+        consumedPresses: {},
+
+        fireMode: "automatic",
 
         knockbackEffects:
             createKnockbackState(),
@@ -787,5 +799,1084 @@ test("prevents repeated ranged shots from pushing debris through static walls", 
         finalX > initialX + 2,
 
         "Expected ranged shots to move the crate"
+    );
+});
+// 15
+test("fires a semi-automatic weapon only once per mouse press", () => {
+    const context = createContext();
+
+    context.fireMode = "semi-automatic";
+
+    const human = context.players.human;
+
+    human.fireHeld = true;
+    human.firePress = 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    // Continue holding without another click.
+    for (let tick = 1; tick <= 20; tick++) {
+        context.tick = tick;
+
+        assert.equal(
+            processDevelopmentRangedFire(context),
+            0
+        );
+    }
+
+    // Releasing the mouse does not fire.
+    human.fireHeld = false;
+
+    context.tick = 21;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    // A new mouse-down event fires again.
+    human.fireHeld = true;
+    human.firePress = 2;
+
+    context.tick = 22;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+});
+
+// 16
+test("detects brief clicks and discards presses made during cooldown", () => {
+    const context = createContext();
+
+    context.fireMode = "semi-automatic";
+
+    const human = context.players.human;
+
+    // A click that was released before
+    // the next simulation tick.
+    human.fireHeld = false;
+    human.firePress = 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    // Attempt another shot during cooldown.
+    context.tick = 1;
+
+    human.firePress = 2;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    // The rejected click must not fire later.
+    context.tick = 4;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    // A fresh click is accepted.
+    context.tick = 5;
+
+    human.firePress = 3;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+});
+
+// 17
+test("recognizes mouse presses when the unsigned press counter wraps", () => {
+    const context = createContext();
+
+    context.fireMode = "semi-automatic";
+
+    const human = context.players.human;
+
+    context.consumedPresses[human.body] = 255;
+
+    human.firePress = 0;
+    human.fireHeld = true;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.consumedPresses[human.body],
+        0
+    );
+});
+
+// 18
+test("displays muzzle flashes only during the configured firing interval", () => {
+    const context = createContext();
+
+    context.fireMode = "semi-automatic";
+
+    const human = context.players.human;
+
+    human.fireHeld = false;
+    human.firePress = 0;
+
+    assert.equal(
+        hasRecentRangedShot(
+            context.cooldowns,
+            human.body,
+            0
+        ),
+        false
+    );
+
+    // Accept a new shot.
+    context.tick = 10;
+
+    human.firePress = 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    for (const tick of [11, 12, 13]) {
+        assert.equal(
+            hasRecentRangedShot(
+                context.cooldowns,
+                human.body,
+                tick
+            ),
+            true
+        );
+    }
+
+    // The flash must disappear.
+    for (const tick of [14, 15, 20]) {
+        assert.equal(
+            hasRecentRangedShot(
+                context.cooldowns,
+                human.body,
+                tick
+            ),
+            false
+        );
+    }
+});
+
+function createTravelingWeaponContext(
+    weaponId
+) {
+    const context = createContext();
+
+    context.weaponId = weaponId;
+
+    context.fireMode =
+        getRangedWeaponDefinition(
+            weaponId
+        ).fireMode;
+
+    context.projectiles =
+        createRangedProjectileState();
+
+    context.tickRate = 20;
+
+    context.players.human.firePress = 1;
+
+    context.players.human.fireHeld = false;
+
+    return context;
+}
+
+function createPotatoContext() {
+    const context = createContext();
+
+    context.weaponId = "potato-gun";
+
+    context.fireMode = "semi-automatic";
+
+    context.projectiles =
+        createRangedProjectileState();
+
+    context.tickRate = 20;
+
+    context.players.human.firePress = 1;
+
+    context.players.human.fireHeld = false;
+
+    return context;
+}
+
+// 19
+test("potato projectiles travel before applying zombie knockback", () => {
+    const context = createPotatoContext();
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+        1
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
+
+    const initialX =
+        context.projectiles.active[0].x;
+
+    context.tick = 1;
+
+    processDevelopmentRangedFire(context);
+
+    assert.ok(
+        context.projectiles.active[0].x >
+        initialX
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
+
+    for (let tick = 2; tick <= 10; tick++) {
+        context.tick = tick;
+
+        processDevelopmentRangedFire(context);
+    }
+
+    assert.equal(
+        context.projectiles.active.length,
+        0
+    );
+
+    assert.equal(
+        getKnockbackVelocity(
+            context.knockbackEffects,
+            context.players.zombie.body
+        ).x,
+
+        900
+    );
+});
+
+// 20
+test("prevents potato projectiles from spawning through walls", () => {
+    const context = createPotatoContext();
+
+    context.blockers = [
+        {
+            x: 150,
+            y: 100,
+
+            width: 10,
+            height: 80,
+
+            angle: 0
+        }
+    ];
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+        0
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
+});
+
+// 21
+test("traveling potatoes apply debris impulse instead of hitting a protected zombie", () => {
+    const context = createPotatoContext();
+
+    const impacts = [];
+
+    context.blockers = [
+        {
+            bodyId: 42,
+
+            x: 220,
+            y: 100,
+
+            width: 20,
+            height: 40,
+
+            angle: 0
+        }
+    ];
+
+    context.applyDebrisKnockback =
+        (...args) => {
+            impacts.push(args);
+        };
+
+    processDevelopmentRangedFire(context);
+
+    assert.equal(
+        impacts.length,
+        0
+    );
+
+    for (let tick = 1; tick <= 10; tick++) {
+        context.tick = tick;
+
+        processDevelopmentRangedFire(context);
+    }
+
+    assert.deepEqual(
+        impacts,
+        [
+            [42, 1, 0, 36]
+        ]
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+        0
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+        {}
+    );
+});
+
+// 22
+test("sniper shots apply greater knockback than automatic weapons", () => {
+    const sniperContext =
+        createTravelingWeaponContext(
+            "sniper"
+        );
+
+    const automaticContext =
+        createTravelingWeaponContext(
+            "ak47"
+        );
+
+    assert.equal(
+        processDevelopmentRangedFire(
+            sniperContext
+        ),
+
+        1
+    );
+
+    assert.equal(
+        processDevelopmentRangedFire(
+            automaticContext
+        ),
+
+        1
+    );
+
+    // Neither shot applies immediate
+    // knockback at the moment of firing.
+    assert.deepEqual(
+        sniperContext.knockbackEffects,
+
+        {}
+    );
+
+    assert.deepEqual(
+        automaticContext.knockbackEffects,
+
+        {}
+    );
+
+    // Advance the traveling bullets.
+    for (let tick = 1; tick <= 10; tick++) {
+        sniperContext.tick = tick;
+
+        automaticContext.tick = tick;
+
+        processDevelopmentRangedFire(
+            sniperContext
+        );
+
+        processDevelopmentRangedFire(
+            automaticContext
+        );
+    }
+
+    const sniperVelocity =
+        getKnockbackVelocity(
+            sniperContext.knockbackEffects,
+
+            sniperContext.players.zombie.body
+        );
+
+    const automaticVelocity =
+        getKnockbackVelocity(
+            automaticContext.knockbackEffects,
+
+            automaticContext.players.zombie.body
+        );
+
+    assert.equal(
+        sniperVelocity.x,
+
+        750
+    );
+
+    assert.equal(
+        automaticVelocity.x,
+
+        180
+    );
+
+    assert.ok(
+        sniperVelocity.x >
+        automaticVelocity.x
+    );
+
+    assert.equal(
+        sniperContext.projectiles.active.length,
+
+        0
+    );
+
+    assert.equal(
+        automaticContext.projectiles.active.length,
+
+        0
+    );
+});
+
+// 23
+test("assigns longer reload delays to sniper and potato weapons", () => {
+    assert.equal(
+        getRangedCooldownTicks("glock", 20),
+        4
+    );
+
+    assert.equal(
+        getRangedCooldownTicks("ak47", 20),
+        4
+    );
+
+    assert.equal(
+        getRangedCooldownTicks("sniper", 20),
+        30
+    );
+
+    assert.equal(
+        getRangedCooldownTicks("potato-gun", 20),
+        40
+    );
+});
+
+// 24
+test("prevents rapid clicking from bypassing the sniper reload", () => {
+    const context =
+    createTravelingWeaponContext(
+        "sniper"
+    );
+
+    const human = context.players.human;
+
+    human.fireHeld = false;
+    human.firePress = 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.cooldowns[human.body],
+        30
+    );
+
+    // Attempt to fire during every reload tick.
+    for (let tick = 1; tick < 30; tick++) {
+        context.tick = tick;
+
+        human.firePress =
+            (human.firePress + 1) % 256;
+
+        assert.equal(
+            processDevelopmentRangedFire(context),
+            0,
+
+            `Sniper fired during reload at tick ${tick}`
+        );
+    }
+
+    // Finishing the reload must not release
+    // a previously rejected mouse press.
+    context.tick = 30;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    // A fresh click is accepted.
+    human.firePress =
+        (human.firePress + 1) % 256;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+});
+
+// 25
+test("prevents rapid clicking from bypassing the potato gun reload", () => {
+    const context = createPotatoContext();
+
+    const human = context.players.human;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.cooldowns[human.body],
+        40
+    );
+
+    // Repeated clicks must not spawn
+    // additional potatoes during reload.
+    for (let tick = 1; tick < 40; tick++) {
+        context.tick = tick;
+
+        human.firePress =
+            (human.firePress + 1) % 256;
+
+        assert.equal(
+            processDevelopmentRangedFire(context),
+            0,
+
+            `Potato gun fired during reload at tick ${tick}`
+        );
+    }
+
+    assert.equal(
+        context.projectiles.nextId,
+        2
+    );
+
+    context.tick = 40;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    human.firePress =
+        (human.firePress + 1) % 256;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    assert.equal(
+        context.projectiles.nextId,
+        3
+    );
+});
+
+// 26
+test("displays sniper gunfire immediately after shooting rather than after reloading", () => {
+    const context =
+    createTravelingWeaponContext(
+        "sniper"
+    );
+
+    context.tick = 10;
+
+    const human = context.players.human;
+
+    human.firePress = 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    for (const tick of [11, 12, 13]) {
+        assert.equal(
+            hasRecentRangedShot(
+                context.cooldowns,
+
+                human.body,
+
+                tick,
+
+                "sniper",
+
+                20
+            ),
+
+            true
+        );
+    }
+
+    for (const tick of [14, 20, 30, 39, 40]) {
+        assert.equal(
+            hasRecentRangedShot(
+                context.cooldowns,
+
+                human.body,
+
+                tick,
+
+                "sniper",
+
+                20
+            ),
+
+            false
+        );
+    }
+
+    // Potato guns must never show gunfire.
+    assert.equal(
+        hasRecentRangedShot(
+            context.cooldowns,
+
+            human.body,
+
+            11,
+
+            "potato-gun",
+
+            20
+        ),
+
+        false
+    );
+});
+// 27
+test("all single-bullet weapons launch traveling projectiles before applying knockback", () => {
+    const weapons = [
+        ["glock", 240],
+        ["ak47", 180],
+        ["uzi", 180],
+        ["minigun", 180],
+        ["sniper", 750]
+    ];
+
+    for (
+        const [weaponId, expectedKnockback]
+        of weapons
+    ) {
+        const context =
+            createTravelingWeaponContext(
+                weaponId
+            );
+
+        const initialHealth =
+            context.players.zombie.health;
+
+        assert.equal(
+            processDevelopmentRangedFire(
+                context
+            ),
+
+            1
+        );
+
+        assert.equal(
+            context.projectiles.active.length,
+
+            1
+        );
+
+        const projectile =
+            context.projectiles.active[0];
+
+        assert.equal(
+            projectile.weaponId,
+
+            weaponId
+        );
+
+        assert.equal(
+            projectile.speed,
+
+            getRangedProjectileProfile(
+                weaponId
+            ).speed
+        );
+
+        // No damage or instantaneous
+        // knockback at the time of firing.
+        assert.deepEqual(
+            context.knockbackEffects,
+
+            {}
+        );
+
+        for (let tick = 1; tick <= 20; tick++) {
+            context.tick = tick;
+
+            processDevelopmentRangedFire(
+                context
+            );
+        }
+
+        const velocity =
+            getKnockbackVelocity(
+                context.knockbackEffects,
+
+                context.players.zombie.body
+            );
+
+        assert.equal(
+            velocity.x,
+
+            expectedKnockback,
+
+            `Incorrect impact for ${weaponId}`
+        );
+
+        assert.equal(
+            context.players.zombie.health,
+
+            initialHealth
+        );
+
+        assert.equal(
+            context.projectiles.active.length,
+
+            0
+        );
+    }
+});
+
+// 28
+test("spawns five deterministic shotgun pellets with divided impact strength", () => {
+    const context =
+        createTravelingWeaponContext(
+            "shotgun"
+        );
+
+    assert.equal(
+        processDevelopmentRangedFire(
+            context
+        ),
+
+        1
+    );
+
+    const projectiles =
+        context.projectiles.active;
+
+    assert.equal(
+        projectiles.length,
+
+        5
+    );
+
+    assert.deepEqual(
+        projectiles.map(p => p.id),
+
+        [1, 2, 3, 4, 5]
+    );
+
+    const expectedAngles = [
+        -12,
+        -6,
+        0,
+        6,
+        12
+    ];
+
+    for (
+        let i = 0;
+        i < projectiles.length;
+        i++
+    ) {
+        const projectile =
+            projectiles[i];
+
+        const expectedAngle =
+            expectedAngles[i] *
+            Math.PI / 180;
+
+        assert.ok(
+            Math.abs(
+                projectile.angle -
+                expectedAngle
+            ) < 1e-8
+        );
+
+        assert.equal(
+            projectile.weaponId,
+
+            "shotgun"
+        );
+
+        assert.equal(
+            projectile.x,
+
+            projectiles[0].x
+        );
+
+        assert.equal(
+            projectile.y,
+
+            projectiles[0].y
+        );
+
+        assert.equal(
+            projectile.impact.knockbackSpeed,
+
+            48
+        );
+    }
+
+    const totalKnockback =
+        projectiles.reduce(
+            (sum, projectile) =>
+                sum +
+                projectile.impact.knockbackSpeed,
+
+            0
+        );
+
+    const totalDebrisImpulse =
+        projectiles.reduce(
+            (sum, projectile) =>
+                sum +
+                projectile.impact.debrisImpulse,
+
+            0
+        );
+
+    assert.equal(
+        totalKnockback,
+
+        240
+    );
+
+    assert.ok(
+        Math.abs(
+            totalDebrisImpulse - 12
+        ) < 1e-8
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+
+        {}
+    );
+});
+
+// 29
+test("traveling bullets are intercepted by static walls", () => {
+    const context =
+        createTravelingWeaponContext(
+            "glock"
+        );
+
+    // Place a wall beyond the muzzle
+    // but before the zombie.
+    context.blockers = [
+        {
+            x: 210,
+
+            y: 100,
+
+            width: 10,
+
+            height: 80,
+
+            angle: 0
+        }
+    ];
+
+    assert.equal(
+        processDevelopmentRangedFire(
+            context
+        ),
+
+        1
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+
+        1
+    );
+
+    for (let tick = 1; tick <= 10; tick++) {
+        context.tick = tick;
+
+        processDevelopmentRangedFire(
+            context
+        );
+    }
+
+    assert.equal(
+        context.projectiles.active.length,
+
+        0
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+
+        {}
+    );
+});
+
+// 30
+test("traveling bullets apply debris knockback only upon impact", () => {
+    const context =
+        createTravelingWeaponContext(
+            "ak47"
+        );
+
+    const impacts = [];
+
+    context.blockers = [
+        {
+            bodyId: 42,
+
+            x: 220,
+
+            y: 100,
+
+            width: 20,
+
+            height: 40,
+
+            angle: 0
+        }
+    ];
+
+    context.applyDebrisKnockback =
+        (...args) => {
+            impacts.push(args);
+        };
+
+    processDevelopmentRangedFire(
+        context
+    );
+
+    assert.equal(
+        impacts.length,
+
+        0
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+
+        1
+    );
+
+    for (let tick = 1; tick <= 10; tick++) {
+        context.tick = tick;
+
+        processDevelopmentRangedFire(
+            context
+        );
+    }
+
+    assert.deepEqual(
+        impacts,
+
+        [
+            [42, 1, 0, 12]
+        ]
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+
+        0
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+
+        {}
+    );
+});
+
+// 31
+test("removes traveling projectiles after their maximum range expires", () => {
+    const context =
+        createTravelingWeaponContext(
+            "glock"
+        );
+
+    // Remove all eligible targets.
+    context.players.zombie.alive = false;
+
+    context.blockers = [];
+
+    processDevelopmentRangedFire(
+        context
+    );
+
+    assert.equal(
+        context.projectiles.active.length,
+
+        1
+    );
+
+    // One simulation tick of travel.
+    context.tick = 1;
+
+    const initialX =
+        context.projectiles.active[0].x;
+
+    processDevelopmentRangedFire(
+        context
+    );
+
+    assert.equal(
+        context.projectiles.active[0].x,
+
+        initialX + 40
+    );
+
+    // Continue beyond the maximum range.
+    for (let tick = 2; tick <= 30; tick++) {
+        context.tick = tick;
+
+        processDevelopmentRangedFire(
+            context
+        );
+    }
+
+    assert.equal(
+        context.projectiles.active.length,
+
+        0
+    );
+
+    assert.deepEqual(
+        context.knockbackEffects,
+
+        {}
     );
 });
