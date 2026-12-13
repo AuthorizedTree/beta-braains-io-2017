@@ -28,7 +28,11 @@ export const SYNC_TEST_CRATE = {
 
     width: 64,
 
-    height: 64
+    height: 64,
+
+    collisionWidth: 52,
+
+    collisionHeight: 52,
 } as const;
 
 interface StaticRectangle {

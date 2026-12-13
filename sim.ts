@@ -180,7 +180,7 @@ const ENABLE_MELEE_TEST = false;
 const ENABLE_RANGED_TEST = true;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
-    RangedWeaponId = "glock";
+    RangedWeaponId = "minigun";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "stick";
@@ -236,7 +236,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "30",
+    version: "31",
 
     tickRate: TICK_RATE,
 
@@ -372,26 +372,63 @@ export default defineSim({
 
         // NEW: Initialize optional synchronization fixture.
         if (ENABLE_ENVIRONMENT_SYNC_TEST) {
-            state.environment = createSyncTestEnvironment(
-                state.mapId,
-                FORTRESS_COLLISIONS
-            );
+        state.environment = createSyncTestEnvironment(
+            state.mapId,
+            FORTRESS_COLLISIONS
+        );
 
-            createEnvironmentBodies(
-                world,
-                pl,
-                state.environment,
-                SCALE,
-                getSyncTestDefinition
-            );
-        } else {
-            createEnvironmentBodies(
-                world,
-                pl,
-                state.environment,
-                SCALE
-            );
+        // Correct the wooden crate's collision dimensions
+        // using the measured historical sprite bounds.
+        for (const [id, object] of
+            Object.entries(state.environment)
+        ) {
+            if (object.gid === 129) {
+                state.environment[id] = {
+                    ...object,
+
+                    collisionWidth:
+                        object.width * (54 / 64),
+
+                    collisionHeight:
+                        object.height * (54 / 64)
+                };
+
+                console.log(
+                    "Corrected crate collision:",
+                    {
+                        id,
+
+                        visualWidth:
+                            object.width,
+
+                        visualHeight:
+                            object.height,
+
+                        collisionWidth:
+                            state.environment[id].collisionWidth,
+
+                        collisionHeight:
+                            state.environment[id].collisionHeight
+                    }
+                );
+            }
         }
+
+        createEnvironmentBodies(
+            world,
+            pl,
+            state.environment,
+            SCALE,
+            getSyncTestDefinition
+        );
+    } else {
+        createEnvironmentBodies(
+            world,
+            pl,
+            state.environment,
+            SCALE
+        );
+    }
         // Initialize potential hidden item locations.
         state.hiddenItemSlots = ENABLE_ENVIRONMENT_SYNC_TEST
             ? createHiddenItemSlots(
