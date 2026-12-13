@@ -52,3 +52,47 @@ rarity modifiers and are not confirmed base values.
 - Automatic reloading: upcoming.
 - Reload progress indicators: upcoming.
 - Ammunition HUD: upcoming.
+## Authoritative ammunition state
+
+Ammunition is stored in GameState.rangedAmmunition,
+indexed by physical player body ID.
+
+Each entry contains:
+
+- Weapon ID
+- Magazine capacity
+- Loaded ammunition
+- Reserve ammunition
+- Reload start tick
+- Reload completion tick
+
+Ammunition is initialized for eligible armed humans.
+
+Repeated synchronization preserves existing ammunition
+quantities and reload timers.
+
+Ammunition is removed when a player disconnects,
+becomes infected, dies, or loses ranged eligibility.
+
+The ammunition state participates in deterministic
+prediction fingerprint verification.
+
+Independent snapshots are exported to the renderer.
+
+## Historical ammunition HUD
+
+The recovered original interface displays ammunition
+in the bottom-right corner of the screen.
+
+Example:
+
+AK-47 30 / 90
+
+Our recreation interprets these quantities as loaded
+ammunition and reserve ammunition.
+
+The historical Normal AK-47 has a magazine size of 30,
+Ammo total of 90, and reload duration of 2.80 seconds.
+
+The permanent ammunition HUD will be implemented
+during Step 7.13D.9.

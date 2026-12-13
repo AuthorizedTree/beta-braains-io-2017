@@ -113,7 +113,7 @@ test("preserves the configured default ammunition statistics", () => {
 
         shotgun: [6, 24, 1],
 
-        ak47: [30, 90, 2.6],
+        ak47: [30, 90, 2.8],
 
         uzi: [40, 120, 2.5],
 

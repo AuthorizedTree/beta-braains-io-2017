@@ -1,4 +1,15 @@
 import {
+    synchronizeRangedAmmunition,
+
+    clearPlayerRangedAmmunition,
+
+    getPlayerRangedAmmunition,
+
+    createRangedAmmunitionSnapshot
+
+} from "./src/weapons/ranged-ammunition-state.ts";
+
+import {
     getRangedWeaponDefinition,
 
     type RangedWeaponId
@@ -162,7 +173,7 @@ const ENABLE_MELEE_TEST = false;
 const ENABLE_RANGED_TEST = true;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
-    RangedWeaponId = "potato-gun";
+    RangedWeaponId = "ak47";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "stick";
@@ -218,7 +229,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "24",
+    version: "25",
 
     tickRate: TICK_RATE,
 
@@ -490,6 +501,21 @@ export default defineSim({
             spawnSlot,
             characterType
         );
+
+        // Initialize ammunition for armed humans
+        // in the ranged development fixture.
+        synchronizeRangedAmmunition(
+            state.rangedAmmunition,
+
+            state.players[id],
+
+            ENABLE_RANGED_TEST &&
+                !ENABLE_MELEE_TEST &&
+                gameplayRules.mode === "development-test" &&
+                gameplayRules.allowWeaponKnockback,
+
+            DEVELOPMENT_RANGED_WEAPON_ID
+        );
     },
 
     /**
@@ -515,6 +541,12 @@ export default defineSim({
         delete state.rangedFireCooldowns[player.body];
 
         delete state.rangedConsumedPresses[player.body];
+
+        clearPlayerRangedAmmunition(
+            state.rangedAmmunition,
+
+            player.body
+        );
 
         if (body) {
             world.destroyBody(body);
@@ -602,6 +634,28 @@ export default defineSim({
             state.mapId,
             ENABLE_FACTION_TEST
         );
+
+        // Maintain authoritative ammunition
+        // for eligible ranged weapon owners.
+        const rangedAmmunitionEnabled =
+            ENABLE_RANGED_TEST &&
+            !ENABLE_MELEE_TEST &&
+            gameplayRules.mode === "development-test" &&
+            gameplayRules.allowWeaponKnockback;
+
+        for (
+            const id of Object.keys(state.players).sort()
+        ) {
+            synchronizeRangedAmmunition(
+                state.rangedAmmunition,
+
+                state.players[id],
+
+                rangedAmmunitionEnabled,
+
+                DEVELOPMENT_RANGED_WEAPON_ID
+            );
+        }
 
         // Development ranged weapon processing.
         if (
@@ -815,6 +869,13 @@ export default defineSim({
                     infectedPlayer.body
                 ];
 
+                // Remove the newly infected player's ammunition.
+                clearPlayerRangedAmmunition(
+                    state.rangedAmmunition,
+
+                    infectedPlayer.body
+                );
+
                 const infectedBody =
                     world.bodyOf(
                         infectedPlayer.body
@@ -869,6 +930,13 @@ export default defineSim({
                 player.body
             );
 
+        const ammunition =
+            getPlayerRangedAmmunition(
+                state.rangedAmmunition,
+
+                player.body
+            );
+
         return [
             Math.round(position.x * 100),
             Math.round(position.y * 100),
@@ -904,6 +972,19 @@ export default defineSim({
             state.rangedFireCooldowns[player.body] ?? 0,
 
             state.rangedConsumedPresses[player.body] ?? 0,
+
+            // Authoritative ammunition fingerprint.
+            ammunition?.weaponId ?? "none",
+
+            ammunition?.magazineCapacity ?? 0,
+
+            ammunition?.loadedAmmo ?? 0,
+
+            ammunition?.reserveAmmo ?? 0,
+
+            ammunition?.reloadStartedTick ?? -1,
+
+            ammunition?.reloadUntilTick ?? -1,
 
             JSON.stringify(
                 state.rangedProjectiles.active
@@ -1081,6 +1162,11 @@ export default defineSim({
             : [];
 
         return {
+            rangedAmmunition:
+                createRangedAmmunitionSnapshot(
+                    state.rangedAmmunition
+                ),
+
             rangedDebug: {
                 enabled: ENABLE_RANGED_TEST,
 

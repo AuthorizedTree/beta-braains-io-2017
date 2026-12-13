@@ -784,6 +784,14 @@ game.onFrame(({ state, self }) => {
             });
     }
 
+    // Authoritative ammunition diagnostics.
+    if (SHOW_INPUT_DEBUG) {
+        canvas.dataset.ammunitionDebug =
+            JSON.stringify(
+                renderState.rangedAmmunition ?? {}
+            );
+    }
+
     // NEW: Muzzle flash diagnostics.
     if (SHOW_INPUT_DEBUG) {
         canvas.dataset.muzzleFlashDebug =

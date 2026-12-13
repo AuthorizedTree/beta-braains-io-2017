@@ -96,7 +96,7 @@ export const RANGED_AMMUNITION_PROFILES:
             defineAmmunitionProfile(
                 30,
                 90,
-                2.6
+                2.8
             ),
 
         uzi:

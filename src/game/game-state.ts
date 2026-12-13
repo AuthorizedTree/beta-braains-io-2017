@@ -1,4 +1,11 @@
 import {
+    createRangedAmmunitionState,
+
+    type RangedAmmunitionState
+
+} from "../weapons/ranged-ammunition-state.ts";
+
+import {
     createInfectionHistory,
     type InfectionHistory
 } from "../combat/infection-history.ts";
@@ -44,6 +51,7 @@ export interface GameState {
     // Last processed mouse-down sequence per player body.
     rangedConsumedPresses: Record<number, number>;
     rangedProjectiles: RangedProjectileState;
+    rangedAmmunition: RangedAmmunitionState;
 }
 
 export function createGameState(
@@ -59,6 +67,7 @@ export function createGameState(
         knockbackEffects: createKnockbackState(),
         rangedFireCooldowns: createRangedFireState(),
         rangedConsumedPresses: {},
-        rangedProjectiles: createRangedProjectileState()
+        rangedProjectiles: createRangedProjectileState(),
+        rangedAmmunition: createRangedAmmunitionState(),
     };
 }
