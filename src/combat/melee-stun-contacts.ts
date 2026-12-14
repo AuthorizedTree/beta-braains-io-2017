@@ -294,11 +294,9 @@ export function collectMeleeStunContacts(
 
                 targetId,
 
-                instanceId:
-                    weapon.instanceId,
+                instanceId: weapon.instanceId,
 
-                seed:
-                    weapon.seed,
+                seed: weapon.seed,
 
                 chancePercent:
                     statistics.stunChancePercent,

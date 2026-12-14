@@ -1,4 +1,8 @@
 import {
+    validateWeaponModifierDependencies,
+} from "./weapon-modifier-dependencies.ts";
+
+import {
     WEAPON_EFFECT_DURATIONS,
 } from "./weapon-effect-durations.ts";
 
@@ -386,6 +390,7 @@ function buildModifierLookup(
             );
         }
 
+        
         const value =
             decodeWeaponModifierValue(
                 id,
@@ -399,8 +404,15 @@ function buildModifierLookup(
         });
     }
 
+    // Validate dependencies between individual
+    // weapon modifiers.
+    validateWeaponModifierDependencies(
+        instance.modifiers,
+    );
+
     return lookup;
 }
+
 
 type ModifierLookup = ReadonlyMap<
     WeaponModifierId,

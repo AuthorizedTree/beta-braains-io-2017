@@ -1,3 +1,14 @@
+import {
+    MELEE_WEAPON_IDS,
+} from "../../src/weapons/melee-definitions.ts";
+
+import {
+    RANGED_WEAPON_IDS,
+} from "../../src/weapons/ranged-definitions.ts";
+
+import {
+    validateWeaponModifierDependencies,
+} from "../../src/weapons/weapon-modifier-dependencies.ts";
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -144,6 +155,7 @@ test("normal weapons have zero effect chances and durations", () => {
     );
 });
 
+
 test("individual stun duration matches the stored modifier", () => {
     const weapon =
         findWeapon(
@@ -162,10 +174,29 @@ test("individual stun duration matches the stored modifier", () => {
                 "stunDuration",
         );
 
+    const chanceModifier =
+        weapon.modifiers.find(
+            modifier =>
+                modifier.modifierId ===
+                "stunChance",
+        );
+
+    assert.ok(modifier);
+
+    assert.ok(chanceModifier);
+
+    assert.ok(
+        chanceModifier.scaledValue > 0,
+    );
+
     const statistics =
         calculateEffectiveWeaponStatistics(
             weapon,
         );
+
+    assert.ok(
+        statistics.stunChancePercent > 0,
+    );
 
     assert.equal(
         statistics.stunDurationSeconds,
@@ -173,6 +204,8 @@ test("individual stun duration matches the stored modifier", () => {
         modifier.scaledValue / 1000,
     );
 });
+
+
 
 test("individual slow duration matches the stored modifier", () => {
     const weapon =
@@ -192,10 +225,29 @@ test("individual slow duration matches the stored modifier", () => {
                 "slowDuration",
         );
 
+    const chanceModifier =
+        weapon.modifiers.find(
+            modifier =>
+                modifier.modifierId ===
+                "slowChance",
+        );
+
+    assert.ok(modifier);
+
+    assert.ok(chanceModifier);
+
+    assert.ok(
+        chanceModifier.scaledValue > 0,
+    );
+
     const statistics =
         calculateEffectiveWeaponStatistics(
             weapon,
         );
+
+    assert.ok(
+        statistics.slowChancePercent > 0,
+    );
 
     assert.equal(
         statistics.slowDurationSeconds,
@@ -204,69 +256,153 @@ test("individual slow duration matches the stored modifier", () => {
     );
 });
 
-test("stun duration can exist independently of stun chance", () => {
-    const weapon =
-        findWeapon(
-            weapon =>
-                weapon.modifiers.some(
-                    modifier =>
-                        modifier.modifierId ===
-                        "stunDuration",
-                ) &&
 
-                !weapon.modifiers.some(
-                    modifier =>
-                        modifier.modifierId ===
-                        "stunChance",
-                ),
-        );
+test("generated stun duration requires positive stun chance", () => {
+    let generatedDurationCount = 0;
 
-    const statistics =
-        calculateEffectiveWeaponStatistics(
-            weapon,
-        );
+    for (let seed = 0; seed < 5000; seed++) {
+        const weapon =
+            createWeaponInstance(
+                1,
+
+                "katana",
+
+                seed,
+            );
+
+        const chanceModifier =
+            weapon.modifiers.find(
+                modifier =>
+                    modifier.modifierId ===
+                    "stunChance",
+            );
+
+        const durationModifier =
+            weapon.modifiers.find(
+                modifier =>
+                    modifier.modifierId ===
+                    "stunDuration",
+            );
+
+        const statistics =
+            calculateEffectiveWeaponStatistics(
+                weapon,
+            );
+
+        if (durationModifier !== undefined) {
+            generatedDurationCount++;
+
+            assert.ok(
+                chanceModifier !== undefined,
+            );
+
+            assert.ok(
+                chanceModifier.scaledValue > 0,
+            );
+        }
+
+        if (
+            statistics.stunChancePercent === 0
+        ) {
+            assert.equal(
+                durationModifier,
+
+                undefined,
+            );
+
+            assert.equal(
+                statistics.stunDurationSeconds,
+
+                0,
+            );
+        } else {
+            assert.ok(
+                statistics.stunDurationSeconds > 0,
+            );
+        }
+    }
 
     assert.ok(
-        statistics.stunDurationSeconds > 0,
-    );
+        generatedDurationCount > 0,
 
-    assert.equal(
-        statistics.stunChancePercent,
-        0,
+        "No individual stun duration modifiers were generated",
     );
 });
 
-test("slow duration can exist independently of slow chance", () => {
-    const weapon =
-        findWeapon(
-            weapon =>
-                weapon.modifiers.some(
-                    modifier =>
-                        modifier.modifierId ===
-                        "slowDuration",
-                ) &&
 
-                !weapon.modifiers.some(
-                    modifier =>
-                        modifier.modifierId ===
-                        "slowChance",
-                ),
-        );
 
-    const statistics =
-        calculateEffectiveWeaponStatistics(
-            weapon,
-        );
+test("generated slow duration requires positive slow chance", () => {
+    let generatedDurationCount = 0;
+
+    for (let seed = 0; seed < 5000; seed++) {
+        const weapon =
+            createWeaponInstance(
+                1,
+
+                "katana",
+
+                seed,
+            );
+
+        const chanceModifier =
+            weapon.modifiers.find(
+                modifier =>
+                    modifier.modifierId ===
+                    "slowChance",
+            );
+
+        const durationModifier =
+            weapon.modifiers.find(
+                modifier =>
+                    modifier.modifierId ===
+                    "slowDuration",
+            );
+
+        const statistics =
+            calculateEffectiveWeaponStatistics(
+                weapon,
+            );
+
+        if (durationModifier !== undefined) {
+            generatedDurationCount++;
+
+            assert.ok(
+                chanceModifier !== undefined,
+            );
+
+            assert.ok(
+                chanceModifier.scaledValue > 0,
+            );
+        }
+
+        if (
+            statistics.slowChancePercent === 0
+        ) {
+            assert.equal(
+                durationModifier,
+
+                undefined,
+            );
+
+            assert.equal(
+                statistics.slowDurationSeconds,
+
+                0,
+            );
+        } else {
+            assert.ok(
+                statistics.slowDurationSeconds > 0,
+            );
+        }
+    }
 
     assert.ok(
-        statistics.slowDurationSeconds > 0,
-    );
+        generatedDurationCount > 0,
 
-    assert.equal(
-        statistics.slowChancePercent,
-        0,
+        "No individual slow duration modifiers were generated",
     );
 });
+
 
 
 test("effect durations remain bounded across generated weapons", () => {
@@ -385,5 +521,159 @@ test("slow chance without duration uses the fallback duration", () => {
     assert.equal(
         statistics.slowDurationSeconds,
         1,
+    );
+});
+
+test("all generated weapons respect effect duration dependencies", () => {
+    const weaponIds = [
+        ...MELEE_WEAPON_IDS,
+
+        ...RANGED_WEAPON_IDS,
+    ];
+
+    for (const weaponId of weaponIds) {
+        for (let seed = 0; seed < 1000; seed++) {
+            const weapon =
+                createWeaponInstance(
+                    1,
+
+                    weaponId,
+
+                    seed,
+                );
+
+            validateWeaponModifierDependencies(
+                weapon.modifiers,
+            );
+
+            const statistics =
+                calculateEffectiveWeaponStatistics(
+                    weapon,
+                );
+
+            if (
+                statistics.stunChancePercent === 0
+            ) {
+                assert.equal(
+                    statistics.stunDurationSeconds,
+
+                    0,
+                );
+            } else {
+                assert.ok(
+                    statistics.stunDurationSeconds > 0,
+                );
+            }
+
+            if (
+                statistics.slowChancePercent === 0
+            ) {
+                assert.equal(
+                    statistics.slowDurationSeconds,
+
+                    0,
+                );
+            } else {
+                assert.ok(
+                    statistics.slowDurationSeconds > 0,
+                );
+            }
+        }
+    }
+});
+
+
+test("modified weapons without effect chances have zero durations", () => {
+    const weapon =
+        findWeapon(
+            weapon =>
+                weapon.rarity !== "normal" &&
+
+                !weapon.modifiers.some(
+                    modifier =>
+                        modifier.modifierId === "stunChance" ||
+
+                        modifier.modifierId === "slowChance",
+                ),
+        );
+
+    const statistics =
+        calculateEffectiveWeaponStatistics(
+            weapon,
+        );
+
+    assert.notEqual(
+        weapon.rarity,
+
+        "normal",
+    );
+
+    assert.equal(
+        statistics.stunChancePercent,
+
+        0,
+    );
+
+    assert.equal(
+        statistics.stunDurationSeconds,
+
+        0,
+    );
+
+    assert.equal(
+        statistics.slowChancePercent,
+
+        0,
+    );
+
+    assert.equal(
+        statistics.slowDurationSeconds,
+
+        0,
+    );
+});
+
+test("zero percent slow chance has no effective duration", () => {
+    const weapon =
+        findWeapon(
+            weapon =>
+                weapon.rarity === "rare" &&
+
+                weapon.modifiers.some(
+                    modifier =>
+                        modifier.modifierId === "slowChance" &&
+
+                        modifier.scaledValue === 0,
+                ),
+        );
+
+    const durationModifier =
+        weapon.modifiers.find(
+            modifier =>
+                modifier.modifierId ===
+                "slowDuration",
+        );
+
+    const statistics =
+        calculateEffectiveWeaponStatistics(
+            weapon,
+        );
+
+    assert.equal(
+        durationModifier,
+
+        undefined,
+    );
+
+    assert.equal(
+        statistics.slowChancePercent,
+
+        0,
+    );
+
+    assert.equal(
+        statistics.slowDurationSeconds,
+
+        0,
     );
 });

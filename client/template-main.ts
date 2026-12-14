@@ -794,6 +794,21 @@ game.onFrame(({ state, self }) => {
                     );
                 }
 
+                // Draw the synchronized temporary slow indicator.
+                if (
+                    renderState.playerSlow?.[id]?.slowed
+                ) {
+                    drawPlayerSlowIndicator(
+                        ctx,
+
+                        visualX,
+
+                        visualY,
+
+                        PLAYER_RADIUS
+                    );
+                }
+
             }
         });
     }
@@ -1342,6 +1357,16 @@ game.onFrame(({ state, self }) => {
             );
     } else {
         delete canvas.dataset.stunDebug;
+    }
+
+    // Deterministic player slow diagnostics.
+    if (SHOW_MELEE_DEBUG) {
+        canvas.dataset.slowDebug =
+            JSON.stringify(
+                renderState.playerSlow ?? {}
+            );
+    } else {
+        delete canvas.dataset.slowDebug;
     }
 
     // Deterministic player slow diagnostics.

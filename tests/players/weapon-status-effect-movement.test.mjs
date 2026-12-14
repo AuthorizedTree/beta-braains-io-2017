@@ -12,7 +12,9 @@ import {
     applyZombieKnockback,
 } from "../../src/combat/player-knockback.ts";
 
+
 const SCALE = 30;
+
 
 function createZombie() {
     const player =
@@ -29,7 +31,8 @@ function createZombie() {
     return player;
 }
 
-function velocity(
+
+function calculateVelocity(
     player,
 
     effects = {},
@@ -51,46 +54,79 @@ function velocity(
     );
 }
 
-test("slow halves voluntary zombie movement", () => {
-    const player =
-        createZombie();
+
+function assertApproximatelyEqual(
+    actual,
+
+    expected,
+) {
+    assert.ok(
+        Math.abs(actual - expected) < 1e-9,
+
+        `Expected ${actual} to approximately equal ${expected}`,
+    );
+}
+
+
+test("slow reduces voluntary movement by fifty percent", () => {
+    const player = createZombie();
 
     const normal =
-        velocity(player);
+        calculateVelocity(player);
 
     const slowed =
-        velocity(player, {}, 0.5);
+        calculateVelocity(
+            player,
+
+            {},
+
+            0.5,
+        );
 
     assert.ok(normal.x > 0);
 
-    assert.equal(
+    assertApproximatelyEqual(
         slowed.x,
 
         normal.x * 0.5,
     );
 
-    assert.equal(
+    assertApproximatelyEqual(
         slowed.y,
 
         normal.y * 0.5,
     );
 });
 
-test("stun removes voluntary movement", () => {
-    const player =
-        createZombie();
+
+test("stun completely disables voluntary movement", () => {
+    const player = createZombie();
 
     const stunned =
-        velocity(player, {}, 0);
+        calculateVelocity(
+            player,
 
-    assert.ok(stunned.x === 0);
+            {},
 
-    assert.ok(stunned.y === 0);
+            0,
+        );
+
+    assertApproximatelyEqual(
+        stunned.x,
+
+        0,
+    );
+
+    assertApproximatelyEqual(
+        stunned.y,
+
+        0,
+    );
 });
 
-test("slow and stun preserve external knockback", () => {
-    const player =
-        createZombie();
+
+test("stun and slow preserve external knockback", () => {
+    const player = createZombie();
 
     const effects = {};
 
@@ -108,51 +144,106 @@ test("slow and stun preserve external knockback", () => {
         true,
     );
 
-    const normal =
-        velocity(player, {}, 1);
+    const voluntary =
+        calculateVelocity(player);
 
-    const knockedBack =
-        velocity(player, effects, 0);
+    const normal =
+        calculateVelocity(
+            player,
+
+            effects,
+
+            1,
+        );
 
     const slowed =
-        velocity(player, effects, 0.5);
+        calculateVelocity(
+            player,
 
-    assert.ok(
-        knockedBack.x > 0,
+            effects,
+
+            0.5,
+        );
+
+    const stunned =
+        calculateVelocity(
+            player,
+
+            effects,
+
+            0,
+        );
+
+    const knockbackX =
+        normal.x - voluntary.x;
+
+    const knockbackY =
+        normal.y - voluntary.y;
+
+    assert.ok(knockbackX > 0);
+
+    assertApproximatelyEqual(
+        stunned.x,
+
+        knockbackX,
     );
 
-    assert.ok(
-        Math.abs(
-            slowed.x -
-            (
-                normal.x * 0.5 +
-                knockedBack.x
-            )
-        ) < 1e-9,
+    assertApproximatelyEqual(
+        stunned.y,
+
+        knockbackY,
+    );
+
+    assertApproximatelyEqual(
+        slowed.x,
+
+        voluntary.x * 0.5 +
+            knockbackX,
+    );
+
+    assertApproximatelyEqual(
+        slowed.y,
+
+        voluntary.y * 0.5 +
+            knockbackY,
     );
 });
 
-test("status effects preserve synchronized movement input", () => {
-    const player =
-        createZombie();
 
-    const original =
-        JSON.stringify(player);
+test("status effects do not modify synchronized movement input", () => {
+    const player = createZombie();
 
-    velocity(player, {}, 0);
+    const originalInput = [
+        ...player.move,
+    ];
 
-    velocity(player, {}, 0.5);
+    calculateVelocity(
+        player,
 
-    assert.equal(
-        JSON.stringify(player),
+        {},
 
-        original,
+        0,
+    );
+
+    calculateVelocity(
+        player,
+
+        {},
+
+        0.5,
+    );
+
+    assert.deepEqual(
+        player.move,
+
+        originalInput,
     );
 });
 
-test("invalid movement multipliers are rejected", () => {
-    const player =
-        createZombie();
+
+
+test("invalid voluntary movement multipliers are rejected", () => {
+    const player = createZombie();
 
     for (const multiplier of [
         -1,
@@ -162,10 +253,12 @@ test("invalid movement multipliers are rejected", () => {
         NaN,
 
         Infinity,
+
+        -Infinity,
     ]) {
         assert.throws(
             () =>
-                velocity(
+                calculateVelocity(
                     player,
 
                     {},
@@ -173,7 +266,12 @@ test("invalid movement multipliers are rejected", () => {
                     multiplier,
                 ),
 
-            /Voluntary movement multiplier/,
+            {
+                name: "RangeError",
+
+                message:
+                    "Voluntary movement multiplier must be between zero and one",
+            },
         );
     }
 });

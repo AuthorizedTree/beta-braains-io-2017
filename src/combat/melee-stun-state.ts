@@ -9,33 +9,32 @@ import type {
 /**
  * Provisional historical stun configuration.
  */
+export const MELEE_STUN_CONFIG =
+    Object.freeze({
+        durationSeconds:
+            WEAPON_EFFECT_DURATIONS.stun.fallbackSeconds,
 
-export const MELEE_STUN_CONFIG = Object.freeze({
-    durationSeconds:
-        WEAPON_EFFECT_DURATIONS.stun.fallbackSeconds,
+        maximumSeconds:
+            WEAPON_EFFECT_DURATIONS.stun.maximumSeconds,
 
-    maximumSeconds:
-        WEAPON_EFFECT_DURATIONS.stun.maximumSeconds,
+        immunitySeconds: 0.5,
+    });
 
-    immunitySeconds: 0.5,
-});
+export const MELEE_SLOW_CONFIG =
+    Object.freeze({
+        durationSeconds:
+            WEAPON_EFFECT_DURATIONS.slow.fallbackSeconds,
 
-export const MELEE_SLOW_CONFIG = Object.freeze({
-    durationSeconds:
-        WEAPON_EFFECT_DURATIONS.slow.fallbackSeconds,
+        maximumSeconds:
+            WEAPON_EFFECT_DURATIONS.slow.maximumSeconds,
 
-    maximumSeconds:
-        WEAPON_EFFECT_DURATIONS.slow.maximumSeconds,
+        immunitySeconds: 0.5,
 
-    immunitySeconds: 0.5,
-
-    movementMultiplier: 0.5,
-});
+        movementMultiplier: 0.5,
+    });
 
 export type MeleeEffectKind =
-    | "stun"
-    | "slow";
-
+    "stun" | "slow";
 
 /**
  * Minimal player information required for
@@ -69,10 +68,8 @@ export interface MeleeStunContact
 
     readonly chancePercent: number;
 
-    // Individual stun duration.
     readonly durationSeconds?: number;
 
-    // Individual slow statistics.
     readonly slowChancePercent?: number;
 
     readonly slowDurationSeconds?: number;
@@ -720,7 +717,7 @@ export function processMeleeStunContacts(
 
                 tickRate,
             );
-
+        
 
         const untilTick =
             startTick + durationTicks;

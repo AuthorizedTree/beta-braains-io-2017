@@ -58,3 +58,12 @@ A development collision visualization mode should support identifying inaccurate
 Map-specific collision regression tests should be introduced.
 
 These refinements must preserve the recovered historical map layouts and established gameplay behavior.
+
+## Future weapon status effect refinements
+
+- Display separate chance and duration statistics in
+  individual weapon tooltips.
+- Integrate eligible ranged weapon status effects.
+- Recover historically accurate stun and slow visuals.
+- Refine status effect balancing using historical evidence.
+- Verify status effects during destination survival matches.

@@ -446,14 +446,34 @@ test("individual equipped weapon modifiers determine stamina capacity", () => {
     const equipment =
         createMeleeEquipmentState();
 
-    const instance =
-        createWeaponInstance(
-            1,
+    let instance;
 
-            "katana",
+    for (let seed = 0; seed < 10000; seed++) {
+        const candidate =
+            createWeaponInstance(
+                1,
+                "katana",
+                seed,
+            );
 
-            12345,
-        );
+        const hasStaminaBonus =
+            candidate.modifiers.some(
+                modifier =>
+                    modifier.modifierId === "stamina" &&
+                    modifier.scaledValue > 0,
+            );
+
+        if (hasStaminaBonus) {
+            instance = candidate;
+
+            break;
+        }
+    }
+
+    assert.ok(
+        instance,
+        "Expected to generate a weapon with a positive stamina bonus",
+    );
 
     equipment.equipped["player:alice"] =
         instance;

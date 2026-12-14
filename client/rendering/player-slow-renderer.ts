@@ -1,6 +1,9 @@
 
 /**
- * Temporary development slow indicator.
+ * Draws a temporary visual indicator around
+ * a player affected by a melee slow effect.
+ *
+ * This renderer does not modify gameplay state.
  */
 export function drawPlayerSlowIndicator(
     ctx: CanvasRenderingContext2D,
@@ -11,6 +14,18 @@ export function drawPlayerSlowIndicator(
 
     radius: number,
 ): void {
+    if (
+        !Number.isFinite(x) ||
+
+        !Number.isFinite(y) ||
+
+        !Number.isFinite(radius) ||
+
+        radius <= 0
+    ) {
+        return;
+    }
+
     ctx.save();
 
     ctx.strokeStyle =
@@ -18,10 +33,7 @@ export function drawPlayerSlowIndicator(
 
     ctx.lineWidth = 2;
 
-    ctx.setLineDash([
-        5,
-        4,
-    ]);
+    ctx.setLineDash([5, 4]);
 
     ctx.beginPath();
 

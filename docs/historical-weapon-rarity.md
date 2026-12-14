@@ -1046,3 +1046,48 @@ Simulation version: 40.
 Tick rate: 20 Hz.
 
 Input packet size: 8 bytes.
+
+## Individual Weapon Status Effects
+
+Weapons support four separate status effect statistics:
+
+- Stun chance
+- Stun duration
+- Slow chance
+- Slow duration
+
+Normal weapons have zero values for all four statistics.
+
+Duration modifiers require a corresponding chance modifier with a strictly positive value. A positive chance without an explicit duration modifier receives the corresponding fallback duration.
+
+### Effect configuration
+
+| Property | Stun | Slow |
+|---|---:|---:|
+| Default duration | 0 seconds | 0 seconds |
+| Fallback duration | 0.5 seconds | 1 second |
+| Maximum duration | 1.5 seconds | 3 seconds |
+| Recovery immunity | 0.5 seconds | 0.5 seconds |
+| Voluntary movement multiplier | 0 | 0.5 |
+
+### Runtime behavior
+
+- Effects activate through eligible new physical melee contacts.
+- Stun and slow use separate deterministic probability rolls.
+- Stun and slow maintain independent authoritative state.
+- Continuous physical contact does not repeatedly roll for effects.
+- Stun takes priority over slow when both effects are active.
+- External knockback is preserved independently of voluntary movement.
+- Effect durations are converted into authoritative simulation ticks.
+- Status effect state participates in deterministic simulation fingerprints.
+
+### Version information
+
+- Weapon generation version: 6
+- Simulation version: 40
+- Simulation frequency: 20 Hz
+- Input packet size: 8 bytes
+
+### Historical accuracy
+
+The exact duration ranges, slow movement penalty, recovery immunity periods, and temporary visual indicators are provisional reconstruction values. These may be refined when additional historical evidence becomes available.

@@ -27,18 +27,20 @@ import {
     type MeleeStunContact,
 } from "./melee-stun-state.ts";
 
-/**
- * Slow uses the same serializable effect
- * window format as stun, but maintains
- * completely independent state.
- */
+
 export type MeleeSlowState =
     MeleeStunState;
 
+
+/**
+ * Creates an independent status effect state.
+ */
 export function createMeleeSlowState():
     MeleeSlowState {
+
     return createMeleeStunState();
 }
+
 
 export const maintainMeleeSlowState =
     maintainMeleeStunState;
@@ -61,8 +63,10 @@ export const clearMeleeSlowPlayer =
 export const createMeleeSlowSnapshot =
     createMeleeStunSnapshot;
 
+
 /**
- * Processes individual melee slow modifiers.
+ * Processes slow chances independently
+ * from stun chances.
  */
 export function processMeleeSlowContacts(
     state: MeleeSlowState,
@@ -108,9 +112,10 @@ export function processMeleeSlowContacts(
     );
 }
 
+
 /**
- * Returns the voluntary movement multiplier
- * while slow is active.
+ * Returns the current voluntary movement
+ * multiplier associated with slow.
  */
 export function getSlowMovementMultiplier(
     state: MeleeSlowState,

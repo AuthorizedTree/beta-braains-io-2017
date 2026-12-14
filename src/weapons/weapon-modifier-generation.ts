@@ -1,3 +1,8 @@
+import {
+    canSelectWeaponModifier,
+
+    validateWeaponModifierDependencies,
+} from "./weapon-modifier-dependencies.ts";
 
 import type {
     WeaponId,
@@ -25,7 +30,7 @@ import {
  * Changing the algorithm, draw order, or generation
  * policy may change the results produced by old seeds.
  */
-export const WEAPON_GENERATION_VERSION = 5;
+export const WEAPON_GENERATION_VERSION = 6;
 
 /**
  * Number of modifiers assigned to each rarity.
@@ -400,6 +405,7 @@ function generateModifierCount(
  * Modifier counts respect both weapon rarity
  * and the available eligibility pool.
  */
+
 function generateModifiers(
     weaponId: WeaponId,
     rarity: WeaponRarityId,
@@ -412,6 +418,7 @@ function generateModifiers(
             random,
         );
 
+    // Normal weapons never receive modifiers.
     if (modifierCount === 0) {
         return Object.freeze([]);
     }
@@ -440,17 +447,37 @@ function generateModifiers(
         index < modifierCount;
         index++
     ) {
+        // Only consider modifiers whose dependencies
+        // are currently satisfied.
+        const selectableModifiers =
+            availableModifiers.filter(
+                modifierId =>
+                    canSelectWeaponModifier(
+                        modifierId,
+
+                        generatedModifiers,
+                    ),
+            );
+
+        // Never silently reduce the modifier count.
+        if (selectableModifiers.length === 0) {
+            throw new Error(
+                `No dependency-safe modifiers remain for ${weaponId}`,
+            );
+        }
+
+        // Select from the dependency-safe pool
+        // using the existing deterministic PRNG.
         const selectedIndex = randomInteger(
             random,
+
             0,
-            availableModifiers.length - 1,
+
+            selectableModifiers.length - 1,
         );
 
-        const [modifierId] =
-            availableModifiers.splice(
-                selectedIndex,
-                1,
-            );
+        const modifierId =
+            selectableModifiers[selectedIndex];
 
         if (modifierId === undefined) {
             throw new Error(
@@ -458,8 +485,29 @@ function generateModifiers(
             );
         }
 
+        // Remove the selected modifier from the
+        // complete availability pool.
+        const availableIndex =
+            availableModifiers.indexOf(
+                modifierId,
+            );
+
+        if (availableIndex === -1) {
+            throw new Error(
+                `Selected modifier is unavailable: ${modifierId}`,
+            );
+        }
+
+        availableModifiers.splice(
+            availableIndex,
+
+            1,
+        );
+
+        // Retrieve its rarity-specific value range.
         const range = getWeaponModifierRange(
             modifierId,
+
             rarity,
         );
 
@@ -469,19 +517,29 @@ function generateModifiers(
             );
         }
 
+        // Generate the individual modifier value.
         const scaledValue = randomInteger(
             random,
+
             range.min,
+
             range.max,
         );
 
         generatedModifiers.push(
             Object.freeze({
                 modifierId,
+
                 scaledValue,
             }),
         );
     }
+
+    // Final defensive validation of the completed
+    // weapon modifier collection.
+    validateWeaponModifierDependencies(
+        generatedModifiers,
+    );
 
     return Object.freeze(
         generatedModifiers,
@@ -523,9 +581,12 @@ export function generateWeaponModifiers(
  *
  * 1. Roll the weapon rarity.
  * 2. Roll the modifier count if the count is variable.
- * 3. Select an eligible modifier.
- * 4. Generate that modifier's magnitude.
- * 5. Repeat until the selected count is reached.
+ * 3. Filter modifiers by their satisfied dependencies.
+ * 4. Select a dependency-safe modifier.
+ * 5. Generate that modifier's magnitude.
+ * 6. Remove the selected modifier from availability.
+ * 7. Repeat until the selected count is reached.
+ * 8. Validate the completed modifier dependencies.
  */
 export function generateWeaponRoll(
     weaponId: WeaponId,
