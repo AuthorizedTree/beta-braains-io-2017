@@ -327,3 +327,46 @@ Weapon integration establishes the foundation
 for randomized weapon rarity, persistent
 inventory, equipment modifiers and match
 gameplay.
+## Final physical melee interaction verification
+
+Physical melee weapons use attached solid collision
+fixtures rather than visual-only overlap detection.
+
+All six melee weapon types share the same underlying
+physical interaction system.
+
+### Supported interactions
+
+- Forward debris pushing.
+- Sideways debris pushing.
+- Rotational debris pushing.
+- Physical barricade positioning.
+- Individual weapon length modifiers.
+- Weapon-to-zombie collision.
+- Individual stun and slow effects.
+- Physical interactions with Normal weapons.
+
+### Infection restrictions
+
+Weapon-only zombie contact does not cause human
+infection.
+
+Direct eligible human-to-zombie body contact continues
+to cause infection, independently of temporary zombie
+status effects.
+
+### Environmental restrictions
+
+Players and movable debris remain restricted by
+applicable structural wall collisions.
+
+Current melee fixture wall permissions remain
+provisional pending historical physics refinement.
+
+### Future work
+
+- Refine debris mass, friction, damping and leverage.
+- Verify physical interactions across destination maps.
+- Integrate permanent inventory-based weapon equipment.
+- Verify historically accurate barricade behavior.
+- Refine temporary status effect visuals and balancing.
