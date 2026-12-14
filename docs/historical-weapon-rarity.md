@@ -173,3 +173,51 @@ The Normal statistics registry is not yet connected
 to the authoritative combat simulation.
 
 Gameplay integration will occur in later steps.
+## 7.14.4 — Weapon-Specific Modifier Eligibility
+
+Weapon modifier eligibility is defined independently of weapon rarity, modifier probability, modifier magnitude, and gameplay effects.
+
+The centralized eligibility registry is implemented in `src/weapons/weapon-modifier-eligibility.ts`.
+
+### Melee modifier eligibility
+
+- Height
+- Stun chance
+- Slow chance
+- Speed
+- Stamina
+
+### Ranged modifier eligibility
+
+- Bullet force
+- Magazine capacity
+- Total ammunition
+- Reload
+- Fire rate
+- Range
+- Recoil
+- Stun chance
+- Slow chance
+- Speed
+- Stamina
+
+### Historical accuracy
+
+The initial eligibility rules are provisional reconstruction policies. They do not establish that every listed modifier historically appeared on every eligible weapon.
+
+Historically observed Legendary Sniper modifiers include bullet force, reload, magazine capacity, total ammunition, and slow chance.
+
+Each of the thirteen registered weapons owns an independent, immutable eligibility list. Weapon-specific restrictions can therefore be introduced when additional historical evidence becomes available.
+
+### Implementation boundaries
+
+- Normal weapon base statistics remain unchanged.
+- Rarity probabilities remain unchanged.
+- Normal: 50%.
+- Special: 25%.
+- Rare: 15%.
+- Legendary: 10%.
+- Modifier generation is not yet implemented.
+- Modifier magnitudes and formulas are not yet implemented.
+- Existing combat and weapon behavior remain unchanged.
+- Simulation version remains v35.
