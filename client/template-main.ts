@@ -763,6 +763,39 @@ game.onFrame(({ state, self }) => {
     // Execute shared player/object rendering.
     drawDepthSorted(renderQueue);
 
+    // Individual melee rendering diagnostics.
+    if (SHOW_MELEE_DEBUG) {
+        canvas.dataset.meleeEquipmentDebug =
+            JSON.stringify({
+                tick: renderState.tick,
+
+                weaponCount:
+                    heldMeleePoses.length,
+
+                weapons:
+                    heldMeleePoses.map(pose => ({
+                        ownerId: pose.ownerId,
+
+                        weaponId: pose.weaponId,
+
+                        heightBonus:
+                            pose.heightBonus,
+
+                        width: pose.width,
+
+                        height: pose.height,
+
+                        x: pose.x,
+
+                        y: pose.y,
+
+                        angle: pose.angle,
+                    })),
+            });
+    } else {
+        delete canvas.dataset.meleeEquipmentDebug;
+    }
+
     // Render equipped melee weapons above debris.
     for (const pose of heldMeleePoses) {
         const owner = renderState.players[pose.ownerId];
@@ -1242,6 +1275,26 @@ game.onFrame(({ state, self }) => {
         });
     }
 
+    // NEW: Individual melee movement diagnostics.
+    if (SHOW_MELEE_DEBUG) {
+        canvas.dataset.meleeMovementDebug =
+            JSON.stringify(
+                renderState.meleeMovementDebug ?? {}
+            );
+    } else {
+        delete canvas.dataset.meleeMovementDebug;
+    }
+
+    // Individual player stamina diagnostics.
+    if (SHOW_MELEE_DEBUG) {
+        canvas.dataset.staminaDebug =
+            JSON.stringify(
+                renderState.playerStamina ?? {}
+            );
+    } else {
+        delete canvas.dataset.staminaDebug;
+    }
+
     if (SHOW_CONTACT_DEBUG) {
         canvas.dataset.contactDebug =
             JSON.stringify({
@@ -1298,6 +1351,9 @@ game.onFrame(({ state, self }) => {
     const localPlayer =
         renderState.players[player];
 
+    const localStamina =
+        renderState.playerStamina?.[player];
+
     const position =
         `(${Math.round(playerPosition.x)}, ` +
         `${Math.round(playerPosition.y)})`;
@@ -1334,5 +1390,16 @@ game.onFrame(({ state, self }) => {
         `Faction: ${localPlayer?.faction ?? "unknown"} | ` +
         `Character: ${localPlayer?.characterType ?? "unknown"} | ` +
         `Health: ${localPlayer?.health ?? 0} | ` +
-        `Stamina: ${localPlayer?.stamina ?? 0}`;
+        `Stamina: ${
+            localStamina?.currentStamina ??
+            localPlayer?.stamina ??
+            0
+        }/${
+            localStamina?.maximumStamina ?? 0
+        } | ` +
+
+        `Stamina Bonus: +${
+            localStamina?.staminaBonus ?? 0
+        }`;
+
 });

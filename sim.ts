@@ -9,6 +9,12 @@
  */
 
 import {
+    synchronizePlayerStamina,
+
+    createPlayerStaminaSnapshot,
+} from "./src/players/player-stamina.ts";
+
+import {
     synchronizeAllDevelopmentMeleeEquipment,
     getEquippedMeleeWeapon,
     getEquippedMeleeStatistics,
@@ -275,7 +281,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "37",
+    version: "38",
 
     tickRate: TICK_RATE,
 
@@ -928,6 +934,24 @@ export default defineSim({
                     ? meleeStatistics?.heightBonus ?? 0
                     : DEVELOPMENT_MELEE_HEIGHT_BONUS;
 
+            // Resolve the equipped weapon's stamina bonus.
+            const meleeStaminaBonus =
+                meleePhysicsEnabled &&
+                ENABLE_RANDOMIZED_MELEE_TEST &&
+                player.alive &&
+                player.faction === "human"
+                    ? meleeStatistics?.staminaBonus ?? 0
+                    : 0;
+
+            // Synchronize current stamina with the
+            // player's effective stamina capacity.
+            synchronizePlayerStamina(
+                player,
+
+                meleeStaminaBonus
+            );
+
+
             synchronizeMeleePhysics(
                 body,
 
@@ -1043,6 +1067,14 @@ export default defineSim({
                 clearEquippedMeleeWeapon(
                     state.meleeEquipment,
                     result.humanId
+                );
+
+                // Remove the previous human weapon stamina bonus
+                // and apply the newly infected character's capacity.
+                synchronizePlayerStamina(
+                    infectedPlayer,
+
+                    0
                 );
 
                 // Remove ranged weapon firing cooldown.
@@ -1347,6 +1379,40 @@ export default defineSim({
 
                     ENABLE_RANDOMIZED_MELEE_TEST
                 );
+            
+            // Derive synchronized stamina statistics
+            // without modifying authoritative state.
+            const playerStamina =
+                Object.fromEntries(
+                    playerIds.map(id => {
+                        const player =
+                            state.players[id];
+
+                        const statistics =
+                            meleeRenderEnabled &&
+                            ENABLE_RANDOMIZED_MELEE_TEST
+                                ? getEquippedMeleeStatistics(
+                                    state.meleeEquipment,
+
+                                    id
+                                )
+                                : undefined;
+
+                        const staminaBonus =
+                            statistics?.staminaBonus ?? 0;
+
+                        return [
+                            id,
+
+                            createPlayerStaminaSnapshot(
+                                player,
+
+                                staminaBonus
+                            )
+                        ];
+                    })
+                );
+
 
 
         const collisionFilterDiagnostics = ENABLE_MELEE_TEST
@@ -1492,6 +1558,8 @@ export default defineSim({
                 ),
             
             heldMeleePoses,
+
+            playerStamina,
 
             meleeMovementDebug:
                 Object.fromEntries(

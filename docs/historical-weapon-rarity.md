@@ -845,3 +845,55 @@ Simulation version: 37.
 Tick rate: 20 Hz.
 
 Input packet size: 8 bytes.
+
+## 7.14.9.13 — Individual Melee Stamina Bonuses
+
+### Stamina capacity
+
+Individual weapon stamina modifiers increase the maximum stamina capacity of eligible living humans.
+
+Effective maximum stamina is calculated by adding the individual weapon stamina bonus to the character's original configured stamina capacity.
+
+The current reconstruction limits weapon stamina bonuses to a maximum of 30.
+
+This limit and the capacity-based interpretation are provisional historical reconstruction policies.
+
+### Current stamina synchronization
+
+Current stamina and maximum stamina capacity are distinct statistics.
+
+Equipping a stamina-modified weapon does not automatically replenish current stamina.
+
+Removing a weapon clamps current stamina to the remaining available capacity.
+
+Repeated equipment changes must not generate free stamina.
+
+Inactive players and zombies receive no weapon stamina modifiers.
+
+Infection removes the previous human weapon stamina bonus.
+
+### Rendering
+
+The authoritative simulation exports current stamina, base stamina capacity, individual stamina bonus, and effective maximum stamina.
+
+The development HUD displays current stamina relative to maximum stamina.
+
+The browser exposes stamina statistics through `canvas.dataset.staminaDebug`.
+
+Rendering does not modify authoritative player resources.
+
+### Implementation boundaries
+
+- Individual melee stamina capacity bonuses are integrated.
+- Current stamina capacity synchronization is integrated.
+- Stamina regeneration and consumption mechanics remain pending.
+- Deterministic stun effects remain pending.
+- Deterministic slow effects remain pending.
+
+Weapon generation version: 4.
+
+Simulation version: 38.
+
+Tick rate: 20 Hz.
+
+Input packet size: 8 bytes.
