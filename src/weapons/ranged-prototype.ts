@@ -1,4 +1,8 @@
 import {
+    getRangedRecoilSpeed
+} from "./ranged-recoil-definitions.ts";
+
+import {
     tryStartAutomaticRangedReload
 } from "./ranged-reload.ts";
 
@@ -748,6 +752,8 @@ export interface RangedFireContext {
     ammunition?: RangedAmmunitionState;
 
     automaticReload?: boolean;
+
+    recoilEnabled?: boolean;
 
     tickRate?: number;
 
@@ -1541,6 +1547,58 @@ function spawnRangedProjectiles(
 }
 
 /**
+ * Apply backward recoil to the shooter
+ * after an accepted ranged shot.
+ */
+function applyRangedShooterRecoil(
+    context: RangedFireContext,
+
+    player: PlayerState,
+
+    angle: number
+
+): void {
+    if (
+        !context.enabled ||
+        !context.allowKnockback ||
+        context.recoilEnabled !== true ||
+        !context.weaponId ||
+        !player.alive ||
+        player.faction !== "human" ||
+        !Number.isFinite(angle)
+    ) {
+        return;
+    }
+
+    const recoilSpeed =
+        getRangedRecoilSpeed(
+            context.weaponId
+        );
+
+    if (recoilSpeed <= 0) {
+        return;
+    }
+
+    // Apply recoil opposite to the
+    // synchronized aiming direction.
+    applyZombieKnockback(
+        context.knockbackEffects,
+
+        player,
+
+        -Math.cos(angle),
+
+        -Math.sin(angle),
+
+        recoilSpeed,
+
+        context.allowKnockback,
+
+        true
+    );
+}
+
+/**
  * Automatically reload empty ranged
  * weapons belonging to eligible players.
  */
@@ -1793,6 +1851,15 @@ export function processDevelopmentRangedFire(
             scheduledNextFireTick;
 
         shotsFired++;
+
+        // Apply one recoil impulse per accepted shot.
+        applyRangedShooterRecoil(
+            context,
+
+            player,
+
+            angle
+        );
 
         // All registered ranged weapons use
         // synchronized traveling projectiles.

@@ -30,9 +30,9 @@ export const SYNC_TEST_CRATE = {
 
     height: 64,
 
-    collisionWidth: 52,
+    collisionWidth: 54,
 
-    collisionHeight: 52,
+    collisionHeight: 54,
 } as const;
 
 interface StaticRectangle {
@@ -171,8 +171,33 @@ export function createSyncTestEnvironment(
         definition
     );
 
-    return createEnvironmentState(
+    const environment = createEnvironmentState(
         mapId,
         [placement]
     );
+
+    const instanceId =
+        `${mapId}:${crate.historicalId}`;
+
+    const object = environment[instanceId];
+
+    if (!object) {
+        throw new Error(
+            "Missing initialized synchronization crate"
+        );
+    }
+
+    // Apply the measured physical dimensions
+    // while preserving the original sprite size.
+    environment[instanceId] = {
+        ...object,
+
+        collisionWidth:
+            crate.collisionWidth,
+
+        collisionHeight:
+            crate.collisionHeight
+    };
+
+    return environment;
 }

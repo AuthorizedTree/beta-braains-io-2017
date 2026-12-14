@@ -4961,3 +4961,323 @@ test("identical firing and reload sequences produce deterministic ranged combat 
         second
     );
 });
+// 69
+test("shotgun applies one backward recoil impulse per accepted shell", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "shotgun"
+        );
+
+    context.recoilEnabled = true;
+
+    context.players.zombie.alive = false;
+
+    const human = context.players.human;
+
+    human.aim = 0;
+
+    const ammunition =
+        context.ammunition[human.body];
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    const recoil =
+        getKnockbackVelocity(
+            context.knockbackEffects,
+            human.body
+        );
+
+    // One recoil impulse, not five.
+    assert.equal(recoil.x, -30);
+
+    assert.ok(Math.abs(recoil.y) < 1e-9);
+
+    assert.equal(ammunition.loadedAmmo, 7);
+
+    assert.equal(ammunition.reserveAmmo, 28);
+
+    assert.equal(
+        context.projectiles.active.length,
+        5
+    );
+
+    // Recoil does not change aim.
+    assert.equal(human.aim, 0);
+});
+// 70
+test("minigun applies repeated recoil opposite the synchronized aiming direction", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "minigun"
+        );
+
+    context.recoilEnabled = true;
+
+    context.players.zombie.alive = false;
+
+    const human = context.players.human;
+
+    // Aim 90 degrees.
+    human.aim = 16384;
+
+    human.fireHeld = true;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    let recoil =
+        getKnockbackVelocity(
+            context.knockbackEffects,
+            human.body
+        );
+
+    assert.ok(Math.abs(recoil.x) < 1e-9);
+
+    assert.ok(
+        Math.abs(recoil.y + 8) < 1e-9
+    );
+
+    // Accept another automatic shot.
+    context.tick = 1;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    recoil =
+        getKnockbackVelocity(
+            context.knockbackEffects,
+            human.body
+        );
+
+    // This isolated firing test does not
+    // run the simulation's decay function.
+    assert.ok(
+        Math.abs(recoil.y + 16) < 1e-9
+    );
+
+    assert.equal(human.aim, 16384);
+
+    assert.equal(
+        context.ammunition[human.body].loadedAmmo,
+        98
+    );
+});
+// 71
+test("cooldown empty magazine and reload restrictions prevent additional recoil", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "shotgun"
+        );
+
+    context.recoilEnabled = true;
+
+    context.players.zombie.alive = false;
+
+    const human = context.players.human;
+
+    human.aim = 0;
+
+    const ammunition =
+        context.ammunition[human.body];
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    function assertUnchangedRecoil() {
+        const recoil =
+            getKnockbackVelocity(
+                context.knockbackEffects,
+                human.body
+            );
+
+        assert.equal(recoil.x, -30);
+
+        assert.ok(Math.abs(recoil.y) < 1e-9);
+    }
+
+    assertUnchangedRecoil();
+
+    // Reject firing during cooldown.
+    context.tick = 1;
+
+    human.firePress =
+        (human.firePress + 1) % 256;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    assertUnchangedRecoil();
+
+    // Reject firing with an empty magazine.
+    context.tick = 19;
+
+    ammunition.loadedAmmo = 0;
+
+    human.firePress =
+        (human.firePress + 1) % 256;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    assertUnchangedRecoil();
+
+    // Reject firing during reloading.
+    context.tick = 20;
+
+    ammunition.loadedAmmo = 3;
+
+    assert.equal(
+        tryStartRangedReload(
+            ammunition,
+            20,
+            20
+        ),
+        true
+    );
+
+    human.firePress =
+        (human.firePress + 1) % 256;
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        0
+    );
+
+    assertUnchangedRecoil();
+
+    assert.equal(ammunition.loadedAmmo, 3);
+});
+// 72
+test("accepted shots obstructed at the muzzle still apply shooter recoil", () => {
+    const context =
+        createAmmunitionWeaponContext(
+            "shotgun"
+        );
+
+    context.recoilEnabled = true;
+
+    context.players.zombie.alive = false;
+
+    const human = context.players.human;
+
+    human.aim = 0;
+
+    // Wall immediately in front of shooter.
+    context.blockers = [
+        {
+            x: 140,
+
+            y: 100,
+
+            width: 10,
+
+            height: 200,
+
+            angle: 0
+        }
+    ];
+
+    assert.equal(
+        processDevelopmentRangedFire(context),
+        1
+    );
+
+    // The obstruction prevents projectiles
+    // from traveling beyond the muzzle.
+    assert.equal(
+        context.projectiles.active.length,
+        0
+    );
+
+    const recoil =
+        getKnockbackVelocity(
+            context.knockbackEffects,
+            human.body
+        );
+
+    assert.equal(recoil.x, -30);
+
+    assert.equal(
+        context.ammunition[human.body].loadedAmmo,
+        7
+    );
+});
+// 73
+test("ranged weapons preserve deterministic aiming and shotgun pellet spread when recoil is enabled", () => {
+    const weapons = [
+        "glock",
+        "shotgun",
+        "ak47",
+        "uzi",
+        "minigun",
+        "sniper",
+        "potato-gun"
+    ];
+
+    for (const weaponId of weapons) {
+        const context =
+            createAmmunitionWeaponContext(
+                weaponId
+            );
+
+        context.recoilEnabled = true;
+
+        context.players.zombie.alive = false;
+
+        context.blockers = [];
+
+        const human = context.players.human;
+
+        human.aim = 0;
+
+        assert.equal(
+            processDevelopmentRangedFire(context),
+            1
+        );
+
+        const expectedOffsets =
+            weaponId === "shotgun"
+                ? [-12, -6, 0, 6, 12]
+                : [0];
+
+        const projectiles =
+            context.projectiles.active;
+
+        assert.equal(
+            projectiles.length,
+            expectedOffsets.length
+        );
+
+        for (
+            let i = 0;
+            i < projectiles.length;
+            i++
+        ) {
+            const expectedAngle =
+                expectedOffsets[i] *
+                Math.PI / 180;
+
+            assert.ok(
+                Math.abs(
+                    projectiles[i].angle -
+                    expectedAngle
+                ) < 1e-9
+            );
+        }
+
+        assert.equal(human.aim, 0);
+    }
+});

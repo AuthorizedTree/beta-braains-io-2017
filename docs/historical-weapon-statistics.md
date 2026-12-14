@@ -327,3 +327,36 @@ with confirmed Normal rarity base statistics.
 
 Randomized rarity modifiers will be
 implemented during Step 7.14.
+
+## Weapon recoil and accuracy
+
+Recovered historical recoil statistics:
+
+- Shotgun: 30
+- Minigun: 8
+
+Recoil and target knockback are separate
+weapon properties.
+
+The recreation provisionally interprets recoil
+as backward shooter velocity.
+
+The exact original recoil units and physical
+behavior have not been confirmed.
+
+Recoil is applied once per accepted shot,
+regardless of projectile count.
+
+Rejected firing attempts do not apply recoil.
+
+Recoil does not modify synchronized aiming.
+
+The existing deterministic Shotgun spread
+uses five pellets at angular offsets of
+-12, -6, 0, +6 and +12 degrees.
+
+Other ranged weapons currently fire directly
+along the synchronized aiming direction.
+
+Additional recoil and accuracy modifiers
+require further historical evidence.
