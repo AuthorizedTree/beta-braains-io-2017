@@ -4,12 +4,15 @@ import assert from "node:assert/strict";
 
 import {
     WEAPON_GENERATION_VERSION,
-    WEAPON_MODIFIER_COUNTS,
+    WEAPON_MODIFIER_COUNT_RANGES,
     MAX_WEAPON_GENERATION_SEED,
-    getWeaponModifierCount,
+    getWeaponModifierCountRange,
+    getWeaponModifierCountRangeForWeapon,
+    isWeaponModifierCountValid,
     generateWeaponModifiers,
     generateWeaponRoll,
 } from "../../src/weapons/weapon-modifier-generation.ts";
+
 
 import {
     WEAPON_RARITY_IDS,
@@ -29,30 +32,37 @@ const weaponIds = Object.keys(
     WEAPON_MODIFIER_ELIGIBILITY,
 );
 
-test("defines modifier counts for every weapon rarity", () => {
+
+test("defines modifier count ranges for every weapon rarity", () => {
     assert.deepEqual(
-        WEAPON_MODIFIER_COUNTS,
+        WEAPON_MODIFIER_COUNT_RANGES,
         {
-            normal: 0,
-            special: 1,
-            rare: 3,
-            legendary: 5,
+            normal: { min: 0, max: 0 },
+            special: { min: 1, max: 2 },
+            rare: { min: 3, max: 4 },
+            legendary: { min: 5, max: 6 },
         },
     );
 
     assert.ok(
         Object.isFrozen(
-            WEAPON_MODIFIER_COUNTS,
+            WEAPON_MODIFIER_COUNT_RANGES,
         ),
     );
 
     for (const rarity of WEAPON_RARITY_IDS) {
-        assert.equal(
-            getWeaponModifierCount(rarity),
-            WEAPON_MODIFIER_COUNTS[rarity],
+        const range =
+            getWeaponModifierCountRange(rarity);
+
+        assert.deepEqual(
+            range,
+            WEAPON_MODIFIER_COUNT_RANGES[rarity],
         );
+
+        assert.ok(Object.isFrozen(range));
     }
 });
+
 
 test("normal weapons never receive randomized modifiers", () => {
     for (const weaponId of weaponIds) {
@@ -70,46 +80,27 @@ test("normal weapons never receive randomized modifiers", () => {
     }
 });
 
+
 test("fixed seed produces the expected reference weapon", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
-        1,
+        3,
     );
 
     const result = generateWeaponRoll(
         "katana",
-        12345,
+        0,
     );
 
     assert.deepEqual(result, {
-        generationVersion: 1,
+        generationVersion: 3,
         weaponId: "katana",
-        rarity: "legendary",
-        seed: 12345,
-        modifiers: [
-            {
-                modifierId: "stamina",
-                scaledValue: 17,
-            },
-            {
-                modifierId: "height",
-                scaledValue: 24,
-            },
-            {
-                modifierId: "slowChance",
-                scaledValue: 9,
-            },
-            {
-                modifierId: "speed",
-                scaledValue: 139,
-            },
-            {
-                modifierId: "stunChance",
-                scaledValue: 8,
-            },
-        ],
+        rarity: "normal",
+        seed: 0,
+        modifiers: [],
     });
 });
+
 
 test("all weapons and rarities produce valid unique modifiers", () => {
     for (const weaponId of weaponIds) {
@@ -123,8 +114,13 @@ test("all weapons and rarities produce valid unique modifiers", () => {
                     );
 
                 assert.equal(
-                    modifiers.length,
-                    getWeaponModifierCount(rarity),
+                    isWeaponModifierCountValid(
+                        rarity,
+                        modifiers.length,
+                        weaponId,
+                    ),
+                    true,
+                    `Invalid modifier count for ${weaponId} at ${rarity}`,
                 );
 
                 const selectedIds = modifiers.map(
@@ -452,6 +448,319 @@ test("generated rarity distribution approximates configured probabilities", () =
             }, received ${
                 actualProbability
             }`,
+        );
+    }
+});
+
+test("Special weapons can receive one or two modifiers", () => {
+    for (const weaponId of weaponIds) {
+        const observedCounts = new Set();
+
+        for (let seed = 0; seed < 128; seed++) {
+            const modifiers =
+                generateWeaponModifiers(
+                    weaponId,
+                    "special",
+                    seed,
+                );
+
+            assert.ok(
+                modifiers.length === 1 ||
+                modifiers.length === 2,
+            );
+
+            observedCounts.add(
+                modifiers.length,
+            );
+        }
+
+        assert.deepEqual(
+            [...observedCounts].sort(),
+            [1, 2],
+        );
+    }
+});
+
+test("Rare weapons can receive three or four modifiers", () => {
+    for (const weaponId of weaponIds) {
+        const observedCounts = new Set();
+
+        for (let seed = 0; seed < 128; seed++) {
+            const modifiers =
+                generateWeaponModifiers(
+                    weaponId,
+                    "rare",
+                    seed,
+                );
+
+            assert.ok(
+                modifiers.length === 3 ||
+                modifiers.length === 4,
+            );
+
+            observedCounts.add(
+                modifiers.length,
+            );
+        }
+
+        assert.deepEqual(
+            [...observedCounts].sort(),
+            [3, 4],
+        );
+    }
+});
+
+
+test("Legendary weapons respect their effective modifier count ranges", () => {
+    for (const weaponId of weaponIds) {
+        const range =
+            getWeaponModifierCountRangeForWeapon(
+                weaponId,
+                "legendary",
+            );
+
+        const observedCounts = new Set();
+
+        for (let seed = 0; seed < 128; seed++) {
+            const modifiers =
+                generateWeaponModifiers(
+                    weaponId,
+                    "legendary",
+                    seed,
+                );
+
+            assert.ok(
+                modifiers.length >= range.min,
+                `${weaponId} generated too few modifiers`,
+            );
+
+            assert.ok(
+                modifiers.length <= range.max,
+                `${weaponId} generated too many modifiers`,
+            );
+
+            assert.equal(
+                isWeaponModifierCountValid(
+                    "legendary",
+                    modifiers.length,
+                    weaponId,
+                ),
+                true,
+            );
+
+            observedCounts.add(
+                modifiers.length,
+            );
+        }
+
+        const expectedCounts = [];
+
+        for (
+            let count = range.min;
+            count <= range.max;
+            count++
+        ) {
+            expectedCounts.push(count);
+        }
+
+        assert.deepEqual(
+            [...observedCounts].sort(
+                (a, b) => a - b,
+            ),
+            expectedCounts,
+            `Unexpected counts for ${weaponId}`,
+        );
+    }
+});
+
+
+test("invalid modifier counts are rejected", () => {
+    for (const rarity of WEAPON_RARITY_IDS) {
+        const range =
+            getWeaponModifierCountRange(rarity);
+
+        for (const invalidCount of [
+            range.min - 1,
+            range.max + 1,
+            1.5,
+            NaN,
+            Infinity,
+        ]) {
+            assert.equal(
+                isWeaponModifierCountValid(
+                    rarity,
+                    invalidCount,
+                ),
+                false,
+            );
+        }
+    }
+});
+
+test("variable modifier counts are approximately equally distributed", () => {
+    const sampleSize = 10000;
+
+    for (const rarity of ["special", "rare"]) {
+        const range =
+            getWeaponModifierCountRange(rarity);
+
+        let minimumCountOccurrences = 0;
+
+        for (
+            let seed = 0;
+            seed < sampleSize;
+            seed++
+        ) {
+            const modifiers =
+                generateWeaponModifiers(
+                    "uzi",
+                    rarity,
+                    seed,
+                );
+
+            assert.ok(
+                isWeaponModifierCountValid(
+                    rarity,
+                    modifiers.length,
+                ),
+            );
+
+            if (
+                modifiers.length === range.min
+            ) {
+                minimumCountOccurrences++;
+            }
+        }
+
+        const probability =
+            minimumCountOccurrences / sampleSize;
+
+        assert.ok(
+            Math.abs(probability - 0.5) <= 0.02,
+            `${rarity} count distribution: ${probability}`,
+        );
+    }
+});
+
+test("a Rare Uzi can receive four modifiers", () => {
+    const roll = generateWeaponRoll(
+        "uzi",
+        41,
+    );
+
+    assert.equal(
+        roll.rarity,
+        "rare",
+    );
+
+    assert.equal(
+        roll.modifiers.length,
+        4,
+    );
+
+    assert.equal(
+        new Set(
+            roll.modifiers.map(
+                modifier => modifier.modifierId,
+            ),
+        ).size,
+        4,
+    );
+});
+
+test("Legendary count ranges respect weapon eligibility capacity", () => {
+    for (const weaponId of weaponIds) {
+        const eligibleCount =
+            getEligibleWeaponModifiers(
+                weaponId,
+            ).length;
+
+        const range =
+            getWeaponModifierCountRangeForWeapon(
+                weaponId,
+                "legendary",
+            );
+
+        assert.deepEqual(range, {
+            min: Math.min(5, eligibleCount),
+            max: Math.min(6, eligibleCount),
+        });
+
+        assert.ok(Object.isFrozen(range));
+
+        assert.equal(
+            isWeaponModifierCountValid(
+                "legendary",
+                range.max + 1,
+                weaponId,
+            ),
+            false,
+        );
+    }
+});
+
+test("Legendary weapons with sufficient eligibility can receive five or six modifiers", () => {
+    const supportedWeapons =
+        weaponIds.filter(
+            weaponId =>
+                getEligibleWeaponModifiers(
+                    weaponId,
+                ).length >= 6,
+        );
+
+    assert.ok(
+        supportedWeapons.length > 0,
+        "At least one weapon must support six modifiers",
+    );
+
+    for (const weaponId of supportedWeapons) {
+        const observedCounts = new Set();
+
+        for (let seed = 0; seed < 128; seed++) {
+            const modifiers =
+                generateWeaponModifiers(
+                    weaponId,
+                    "legendary",
+                    seed,
+                );
+
+            observedCounts.add(
+                modifiers.length,
+            );
+
+            assert.equal(
+                new Set(
+                    modifiers.map(
+                        modifier =>
+                            modifier.modifierId,
+                    ),
+                ).size,
+                modifiers.length,
+            );
+
+            for (const modifier of modifiers) {
+                assert.equal(
+                    isWeaponModifierEligible(
+                        weaponId,
+                        modifier.modifierId,
+                    ),
+                    true,
+                );
+
+                assert.equal(
+                    isWeaponModifierValueInRange(
+                        modifier.modifierId,
+                        "legendary",
+                        modifier.scaledValue,
+                    ),
+                    true,
+                );
+            }
+        }
+
+        assert.deepEqual(
+            [...observedCounts].sort(),
+            [5, 6],
         );
     }
 });

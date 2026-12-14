@@ -25,21 +25,50 @@ import {
  * Changing the algorithm, draw order, or generation
  * policy may change the results produced by old seeds.
  */
-export const WEAPON_GENERATION_VERSION = 1;
+export const WEAPON_GENERATION_VERSION = 3;
 
 /**
  * Number of modifiers assigned to each rarity.
  *
  * These counts are provisional reconstruction values.
  */
-export const WEAPON_MODIFIER_COUNTS: Readonly<
-    Record<WeaponRarityId, number>
+
+/**
+ * Inclusive range of modifier counts for a rarity.
+ */
+export interface WeaponModifierCountRange {
+    readonly min: number;
+    readonly max: number;
+}
+
+/**
+ * Supported modifier counts by weapon rarity.
+ */
+export const WEAPON_MODIFIER_COUNT_RANGES: Readonly<
+    Record<WeaponRarityId, WeaponModifierCountRange>
 > = Object.freeze({
-    normal: 0,
-    special: 1,
-    rare: 3,
-    legendary: 5,
+    normal: Object.freeze({
+        min: 0,
+        max: 0,
+    }),
+
+    special: Object.freeze({
+        min: 1,
+        max: 2,
+    }),
+
+    rare: Object.freeze({
+        min: 3,
+        max: 4,
+    }),
+
+    legendary: Object.freeze({
+        min: 5,
+        max: 6,
+    }),
 });
+
+
 
 /**
  * Maximum supported unsigned 32-bit seed.
@@ -228,21 +257,148 @@ function generateRarityRoll(
     return selectWeaponRarity(roll);
 }
 
+
 /**
- * Returns the configured modifier count for a rarity.
+ * Returns the permitted modifier count range.
  */
-export function getWeaponModifierCount(
+export function getWeaponModifierCountRange(
     rarity: WeaponRarityId,
-): number {
+): WeaponModifierCountRange {
     validateRarity(rarity);
 
-    return WEAPON_MODIFIER_COUNTS[rarity];
+    return WEAPON_MODIFIER_COUNT_RANGES[rarity];
 }
 
+
 /**
- * Internal modifier generation implementation.
+ * Returns the effective modifier count range
+ * supported by an individual weapon type.
  *
- * Modifiers are sampled uniformly without replacement.
+ * Legendary weapons with insufficient eligible
+ * modifiers temporarily use a reduced count.
+ */
+export function getWeaponModifierCountRangeForWeapon(
+    weaponId: WeaponId,
+    rarity: WeaponRarityId,
+): WeaponModifierCountRange {
+    validateWeaponId(weaponId);
+
+    const rarityRange =
+        getWeaponModifierCountRange(rarity);
+
+    if (rarity === "normal") {
+        return rarityRange;
+    }
+
+    const eligibleCount =
+        getEligibleWeaponModifiers(
+            weaponId,
+        ).length;
+
+    if (eligibleCount === 0) {
+        throw new Error(
+            `No eligible modifiers for ${weaponId}`,
+        );
+    }
+
+    // Provisional exception for Legendary weapons
+    // with insufficient eligible modifier types.
+    if (rarity === "legendary") {
+        return Object.freeze({
+            min: Math.min(
+                rarityRange.min,
+                eligibleCount,
+            ),
+
+            max: Math.min(
+                rarityRange.max,
+                eligibleCount,
+            ),
+        });
+    }
+
+    // Preserve the full Special and Rare count ranges.
+    if (eligibleCount < rarityRange.max) {
+        throw new Error(
+            `Not enough eligible modifiers for ${weaponId} at ${rarity} rarity`,
+        );
+    }
+
+    return rarityRange;
+}
+
+
+
+/**
+ * Validates a modifier count against either the
+ * general rarity policy or a weapon-specific range.
+ */
+export function isWeaponModifierCountValid(
+    rarity: WeaponRarityId,
+    count: number,
+    weaponId?: WeaponId,
+): boolean {
+    if (!Number.isSafeInteger(count)) {
+        return false;
+    }
+
+    const range =
+        weaponId === undefined
+            ? getWeaponModifierCountRange(rarity)
+            : getWeaponModifierCountRangeForWeapon(
+                weaponId,
+                rarity,
+            );
+
+    return (
+        count >= range.min &&
+        count <= range.max
+    );
+}
+
+
+/**
+ * Deterministically selects the number of modifiers.
+ *
+ * Fixed counts do not consume additional random draws.
+ */
+
+/**
+ * Selects a deterministic modifier count from the
+ * effective weapon-specific range.
+ *
+ * Fixed counts do not consume random draws.
+ */
+function generateModifierCount(
+    weaponId: WeaponId,
+    rarity: WeaponRarityId,
+    random: WeaponRandomSource,
+): number {
+    const range =
+        getWeaponModifierCountRangeForWeapon(
+            weaponId,
+            rarity,
+        );
+
+    if (range.min === range.max) {
+        return range.min;
+    }
+
+    return randomInteger(
+        random,
+        range.min,
+        range.max,
+    );
+}
+
+
+
+
+/**
+ * Generates unique weapon-specific modifiers.
+ *
+ * Modifier counts respect both weapon rarity
+ * and the available eligibility pool.
  */
 function generateModifiers(
     weaponId: WeaponId,
@@ -250,22 +406,29 @@ function generateModifiers(
     random: WeaponRandomSource,
 ): readonly GeneratedWeaponModifier[] {
     const modifierCount =
-        getWeaponModifierCount(rarity);
+        generateModifierCount(
+            weaponId,
+            rarity,
+            random,
+        );
 
     if (modifierCount === 0) {
         return Object.freeze([]);
     }
 
-    // Copy the immutable eligibility registry.
     const availableModifiers = [
-        ...getEligibleWeaponModifiers(weaponId),
+        ...getEligibleWeaponModifiers(
+            weaponId,
+        ),
     ];
 
+    // Defensive invariant check.
     if (
-        modifierCount > availableModifiers.length
+        modifierCount >
+        availableModifiers.length
     ) {
         throw new Error(
-            `Not enough eligible modifiers for ${weaponId} at ${rarity} rarity`,
+            `Generated modifier count exceeds eligibility for ${weaponId}`,
         );
     }
 
@@ -277,15 +440,12 @@ function generateModifiers(
         index < modifierCount;
         index++
     ) {
-        // Select one currently available modifier.
         const selectedIndex = randomInteger(
             random,
             0,
             availableModifiers.length - 1,
         );
 
-        // Remove the selected modifier to prevent
-        // duplicate modifiers on the same weapon.
         const [modifierId] =
             availableModifiers.splice(
                 selectedIndex,
@@ -323,8 +483,11 @@ function generateModifiers(
         );
     }
 
-    return Object.freeze(generatedModifiers);
+    return Object.freeze(
+        generatedModifiers,
+    );
 }
+
 
 /**
  * Generates modifiers for an explicitly selected rarity.
@@ -359,9 +522,10 @@ export function generateWeaponModifiers(
  * Draw order:
  *
  * 1. Roll the weapon rarity.
- * 2. Select an eligible modifier.
- * 3. Generate that modifier's magnitude.
- * 4. Repeat until the rarity's modifier count is reached.
+ * 2. Roll the modifier count if the count is variable.
+ * 3. Select an eligible modifier.
+ * 4. Generate that modifier's magnitude.
+ * 5. Repeat until the selected count is reached.
  */
 export function generateWeaponRoll(
     weaponId: WeaponId,

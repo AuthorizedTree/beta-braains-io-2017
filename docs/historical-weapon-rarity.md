@@ -368,3 +368,132 @@ The current implementation is a deterministic reconstruction rather than a confi
 - Effective weapon statistics are not yet calculated.
 - Combat, physics, networking, rendering, and rollback state remain unchanged.
 - Simulation version remains v35.
+## Additional Historical Evidence — Legendary Modifier Counts
+
+A recovered historical gameplay screenshot displays a Legendary weapon with six modifier entries:
+
+- Knock-back force: +7%
+- Reload time: -7%
+- Magazine size: +7%
+- Ammo total: approximately -36%
+- Stun target chance: 3%
+- Stamina bonus: +23
+
+This confirms that Legendary weapons could possess six modifiers and that some historical modifiers could negatively affect weapon statistics.
+
+### Revised rarity modifier count policy
+
+| Rarity | Probability | Minimum | Maximum |
+|---|---|---|---|
+| Normal | 50% | 0 | 0 |
+| Special | 25% | 1 | 2 |
+| Rare | 15% | 3 | 4 |
+| Legendary | 10% | 5 | 6 |
+
+The weapon generation algorithm version has been increased to 3.
+
+### Weapon-specific capacity restrictions
+
+Legendary modifier counts are temporarily restricted by the available weapon-specific eligibility pool.
+
+Weapons supporting six or more eligible modifiers can receive five or six modifiers.
+
+Weapons supporting five eligible modifiers receive five.
+
+Weapons supporting fewer than five eligible modifiers temporarily receive all available eligible modifiers.
+
+Reduced Legendary modifier counts are a provisional reconstruction exception, not confirmed historical behavior.
+
+Special and Rare weapons retain their complete modifier count ranges.
+
+### Additional historical findings
+
+The screenshot provides evidence of unfavorable modifiers and mixed numerical units.
+
+The existing provisional modifier ranges must be reviewed before implementing effective weapon statistics.
+
+The simulation version remains v35.
+
+## 7.14.7 — Individual Weapon Instances
+
+### Additional historical evidence
+
+A recovered gameplay screenshot shows a Rare Uzi containing four modifier entries:
+
+- Reload time: -149
+- Range: 495
+- Magazine size: 3
+- slowChance: appears to be 0, although the value is slightly unclear
+
+The displayed weapon statistics are:
+
+- Magazine size: 35
+- Ammo total: 96
+- Reload time: 2.35 seconds
+- Fire rate: 22.22 rounds per second
+- Range: 995
+- Knock-back force: 10
+
+This confirms that Rare weapons could possess four modifier entries.
+
+The displayed modifier magnitudes also suggest that certain historical modifiers may have used absolute numerical adjustments rather than relative percentages. This requires further investigation before effective weapon statistic calculations are implemented.
+
+### Revised modifier count policy
+
+This policy supersedes the fixed modifier counts documented in Step 7.14.6.
+
+| Rarity | Probability | Minimum modifiers | Maximum modifiers |
+|---|---|---|---|
+| Normal | 50% | 0 | 0 |
+| Special | 25% | 1 | 2 |
+| Rare | 15% | 3 | 4 |
+| Legendary | 10% | 5 | 5 |
+
+Variable modifier counts are selected using deterministic uniform integer sampling.
+
+Special and Rare weapons consume an additional random draw to determine their modifier count. Normal and Legendary weapons retain their previous random draw sequences.
+
+The weapon generation algorithm version has been increased from 1 to 2.
+
+The rarity probabilities remain unchanged.
+
+### Individual weapon instances
+
+Individual weapon instances are implemented in `src/weapons/weapon-instance.ts`.
+
+Each instance contains:
+
+- Individual instance identifier.
+- Weapon generation algorithm version.
+- Weapon type identifier.
+- Weapon rarity.
+- Original deterministic generation seed.
+- Immutable generated modifiers.
+
+Weapon instance identifiers are positive unsigned 32-bit integers.
+
+Instance identifiers are supplied by the caller. The instance factory does not own a global counter or generate random identifiers.
+
+The authoritative simulation will eventually be responsible for allocating unique instance identifiers and preserving allocator state during rollback.
+
+### Instance persistence
+
+A weapon's identity, rarity, seed, and generated modifiers must remain unchanged when the weapon changes ownership, is equipped, is dropped, or is picked up.
+
+Weapons must not reroll their rarity or modifiers during inventory transfers.
+
+Different individual weapons may possess identical randomized attributes while retaining separate instance identifiers.
+
+### Implementation boundaries
+
+- Individual weapon creation is deterministic.
+- Weapon instances and generated modifiers are immutable.
+- No global weapon instance registry is introduced.
+- Authoritative instance ID allocation is not yet integrated.
+- Actual inventory ownership and transfer operations are not yet integrated.
+- Ammunition and cooldown state remain separate.
+- Effective weapon statistics are not yet calculated.
+- Historical modifier units require further investigation.
+- Combat, physics, networking, and rendering remain unchanged.
+- Weapon generation version: 2.
+- Simulation version: v35.
