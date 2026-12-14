@@ -221,3 +221,70 @@ Each of the thirteen registered weapons owns an independent, immutable eligibili
 - Modifier magnitudes and formulas are not yet implemented.
 - Existing combat and weapon behavior remain unchanged.
 - Simulation version remains v35.
+## 7.14.5 — Rarity-Dependent Modifier Ranges
+
+Rarity-dependent modifier ranges are implemented in `src/weapons/weapon-modifier-ranges.ts`.
+
+### Reconstruction policy
+
+Normal weapons do not receive randomized modifiers. Special, Rare, and Legendary weapons have independently configured inclusive modifier ranges.
+
+Higher rarities generally support stronger modifiers. Ranges may overlap between rarities.
+
+The configured ranges are provisional reconstruction values and must not be represented as historically verified constants.
+
+### Modifier ranges
+
+| Modifier | Special | Rare | Legendary |
+|---|---|---|---|
+| Height (%) | 5–10 | 8–20 | 12–30 |
+| Bullet force (%) | 3–8 | 6–15 | 10–25 |
+| Magazine (%) | 5–10 | 8–20 | 10–35 |
+| Total ammunition (%) | 3–8 | 6–15 | 10–30 |
+| Reload (%) | −8 to −3 | −15 to −6 | −25 to −10 |
+| Fire rate (%) | 3–8 | 6–15 | 10–25 |
+| Range (%) | 3–8 | 6–15 | 10–25 |
+| Recoil (%) | −8 to −3 | −15 to −6 | −25 to −10 |
+| Stun chance (%) | 1–3 | 2–6 | 4–10 |
+| Slow chance (%) | 1–3 | 2–6 | 4–10 |
+| Speed (flat) | 1–7 | 4–12 | 6–15 |
+| Stamina (flat) | 3–8 | 6–16 | 10–30 |
+
+### Deterministic numerical representation
+
+Modifier values are stored as scaled integers.
+
+- Speed uses scale 10, supporting one decimal place.
+- All other currently registered modifiers use scale 1.
+- Chance modifiers use percentages rather than relative percentage adjustments.
+- Reload and recoil use signed negative values.
+- All range boundaries are inclusive.
+- All modifier definitions and range objects are immutable.
+
+### Historical compatibility
+
+The configured ranges support the observed Legendary Sniper modifiers, including bullet force +13%, reload −14%, magazine +25%, total ammunition +11%, and slow chance 6%.
+
+The observed Legendary AK-47 stamina modifier of +23 is also supported.
+
+Observed Potato Gun and Drumstick values are representable without losing their recorded numerical precision.
+
+### Unresolved historical behavior
+
+- Exact historical minimum and maximum modifier values.
+- Historical modifier selection probabilities.
+- Number of modifiers assigned to each rarity.
+- Whether individual modifiers were sampled uniformly.
+- Historical rounding rules.
+- Whether unfavorable modifiers existed.
+- Exact effective statistic formulas.
+
+### Implementation boundaries
+
+- Normal base statistics remain unchanged.
+- Weapon-specific modifier eligibility remains unchanged.
+- Rarity probabilities remain unchanged.
+- Deterministic modifier generation is not yet implemented.
+- Effective statistics are not yet calculated.
+- Combat, physics, networking, and rendering remain unchanged.
+- Simulation version remains v35.
