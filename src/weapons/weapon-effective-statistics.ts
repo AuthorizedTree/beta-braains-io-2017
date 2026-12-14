@@ -11,7 +11,7 @@ import {
 } from "./weapon-modifier-eligibility.ts";
 
 import {
-    getWeaponModifierRangeDefinition,
+    getWeaponModifierRange,
     isWeaponModifierValueInRange,
     decodeWeaponModifierValue,
 } from "./weapon-modifier-ranges.ts";
@@ -368,18 +368,27 @@ function buildModifierLookup(
             );
         }
 
-        const definition =
-            getWeaponModifierRangeDefinition(id);
+        const range = getWeaponModifierRange(
+            id,
+            instance.rarity,
+        );
+
+        if (range === null) {
+            throw new Error(
+                `Missing rarity-specific modifier range: ${id}`,
+            );
+        }
 
         const value =
             decodeWeaponModifierValue(
                 id,
                 modifier.scaledValue,
+                instance.rarity,
             );
 
         lookup.set(id, {
             value,
-            unit: definition.unit,
+            unit: range.unit,
         });
     }
 

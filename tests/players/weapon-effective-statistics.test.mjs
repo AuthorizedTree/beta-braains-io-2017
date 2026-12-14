@@ -20,7 +20,7 @@ import {
 
 import {
     decodeWeaponModifierValue,
-    getWeaponModifierRangeDefinition,
+    getWeaponModifierRange,
 } from "../../src/weapons/weapon-modifier-ranges.ts";
 
 import {
@@ -59,6 +59,7 @@ function readModifier(
     return decodeWeaponModifierValue(
         modifierId,
         modifier.scaledValue,
+        instance.rarity,
     );
 }
 
@@ -67,22 +68,43 @@ function expectedAdjustment(
     instance,
     modifierId,
 ) {
+    const modifier = instance.modifiers.find(
+        entry =>
+            entry.modifierId === modifierId,
+    );
+
+    if (modifier === undefined) {
+        return baseValue;
+    }
+
+    const range = getWeaponModifierRange(
+        modifierId,
+        instance.rarity,
+    );
+
+    assert.ok(
+        range,
+        "Expected a rarity-specific modifier range",
+    );
+
     const value = readModifier(
         instance,
         modifierId,
     );
 
-    const definition =
-        getWeaponModifierRangeDefinition(
-            modifierId,
-        );
-
-    if (definition.unit === "percent") {
+    if (range.unit === "percent") {
         return baseValue * (1 + value / 100);
     }
 
-    return baseValue + value;
+    if (range.unit === "flat") {
+        return baseValue + value;
+    }
+
+    throw new Error(
+        `Unexpected adjustment unit: ${range.unit}`,
+    );
 }
+
 
 test("positive percentage modifiers increase statistics", () => {
     assertApproximatelyEqual(
@@ -615,9 +637,10 @@ test("ranged reload and fire rate modifiers affect timing correctly", () => {
                 );
 
             const reloadUnit =
-                getWeaponModifierRangeDefinition(
+                getWeaponModifierRange(
                     "reload",
-                ).unit;
+                    instance.rarity,
+                )?.unit ?? "percent";
 
             const expectedReload =
                 reloadUnit === "percent"
@@ -1003,3 +1026,175 @@ test("invalid weapon modifier counts are rejected", () => {
         /Invalid weapon modifier count/,
     );
 });
+
+
+test("Rare Uzi instances apply historical flat modifiers correctly", () => {
+    const original = createWeaponInstance(
+        101,
+        "uzi",
+        41,
+    );
+
+    // Construct a controlled calculation fixture.
+    // This is not a claim that seed 41 generates
+    // these exact historical modifier values.
+    const instance = {
+        ...original,
+
+        rarity: "rare",
+
+        modifiers: Object.freeze([
+            Object.freeze({
+                modifierId: "reload",
+                scaledValue: -149,
+            }),
+
+            Object.freeze({
+                modifierId: "range",
+                scaledValue: 495,
+            }),
+
+            Object.freeze({
+                modifierId: "magazine",
+                scaledValue: 3,
+            }),
+        ]),
+    };
+
+    const base =
+        getNormalWeaponStatistics("uzi");
+
+    const effective =
+        calculateEffectiveWeaponStatistics(
+            instance,
+        );
+
+    assert.equal(
+        effective.magazineCapacity,
+        base.magazineCapacity + 3,
+    );
+
+    assertApproximatelyEqual(
+        effective.range,
+        base.range + 495,
+    );
+
+    assertApproximatelyEqual(
+        effective.reloadSeconds,
+        base.reloadSeconds - 0.149,
+    );
+
+    assert.equal(
+        effective.startingReserveAmmo,
+        base.startingReserveAmmo,
+    );
+});
+
+
+test("Legendary negative ammunition modifiers reduce effective reserve ammo", () => {
+    let selectedInstance;
+
+    // Locate a genuinely generated Legendary
+    // weapon with a negative ammunition modifier.
+    for (let seed = 0; seed < 10000; seed++) {
+        const instance =
+            createWeaponInstance(
+                seed + 1,
+                "uzi",
+                seed,
+            );
+
+        if (instance.rarity !== "legendary") {
+            continue;
+        }
+
+        const modifier =
+            instance.modifiers.find(
+                entry =>
+                    entry.modifierId === "ammoTotal" &&
+                    entry.scaledValue < 0,
+            );
+
+        if (modifier !== undefined) {
+            selectedInstance = instance;
+            break;
+        }
+    }
+
+    assert.ok(
+        selectedInstance,
+        "Expected a Legendary Uzi with negative ammo",
+    );
+
+    const base =
+        getNormalWeaponStatistics("uzi");
+
+    const effective =
+        calculateEffectiveWeaponStatistics(
+            selectedInstance,
+        );
+
+    const modifierValue = readModifier(
+        selectedInstance,
+        "ammoTotal",
+    );
+
+    assert.ok(modifierValue < 0);
+
+    assert.equal(
+        effective.startingReserveAmmo,
+        Math.round(
+            base.startingReserveAmmo *
+            (1 + modifierValue / 100),
+        ),
+    );
+
+    assert.ok(
+        effective.startingReserveAmmo <=
+        base.startingReserveAmmo,
+    );
+});
+
+
+test("Rare and Legendary range modifiers use different calculation units", () => {
+    const rareRange = getWeaponModifierRange(
+        "range",
+        "rare",
+    );
+
+    const legendaryRange = getWeaponModifierRange(
+        "range",
+        "legendary",
+    );
+
+    assert.equal(rareRange.unit, "flat");
+
+    assert.equal(
+        legendaryRange.unit,
+        "percent",
+    );
+
+    const baseRange = 500;
+
+    const rareEffective =
+        applyWeaponStatAdjustment(
+            baseRange,
+            495,
+            rareRange.unit,
+        );
+
+    const legendaryEffective =
+        applyWeaponStatAdjustment(
+            baseRange,
+            20,
+            legendaryRange.unit,
+        );
+
+    assert.equal(rareEffective, 995);
+
+    assertApproximatelyEqual(
+        legendaryEffective,
+        600,
+    );
+});
+

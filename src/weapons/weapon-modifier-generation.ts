@@ -25,7 +25,7 @@ import {
  * Changing the algorithm, draw order, or generation
  * policy may change the results produced by old seeds.
  */
-export const WEAPON_GENERATION_VERSION = 3;
+export const WEAPON_GENERATION_VERSION = 4;
 
 /**
  * Number of modifiers assigned to each rarity.

@@ -575,3 +575,109 @@ Effective statistics are immutable.
 - Rarity probabilities remain unchanged.
 - Existing modifier generation ranges remain unchanged.
 - Actual combat, physics, inventory, and networking integration remain unchanged.
+## 7.14.8A — Historical Modifier Configuration Corrections
+
+### Historical evidence
+
+Recovered footage shows a Rare Uzi with four modifier entries, including:
+
+- Reload time: -149
+- Range: +495
+- Magazine size: +3
+- Slow chance: possibly zero
+
+Additional footage shows a Legendary weapon with six modifier entries, including:
+
+- Knock-back force: +7%
+- Reload time: -7%
+- Magazine size: +7%
+- Ammo total: approximately -36%
+- Stun chance: 3%
+- Stamina bonus: +23
+
+These observations support mixed modifier measurement units and the existence of unfavorable modifiers.
+
+### Rarity-specific modifier configuration
+
+Each modifier rarity now defines its own:
+
+- Measurement unit.
+- Numerical scale.
+- Inclusive minimum.
+- Inclusive maximum.
+
+Rare range, magazine, and reload modifiers provisionally use flat numerical adjustments.
+
+Legendary range, magazine, reload, ammunition, and knock-back force modifiers retain percentage-based adjustments.
+
+Speed and stamina bonuses remain flat adjustments. Effect chances remain direct percentages.
+
+The exact historical rules determining modifier measurement units remain unverified.
+
+### Revised modifier ranges
+
+| Modifier | Special | Rare | Legendary |
+|---|---|---|---|
+| Height | 5–10% | 8–20% | 12–30% |
+| Bullet force | 3–8% | 6–15% | 7–25% |
+| Magazine | 5–10% | 1–6 rounds | 7–35% |
+| Ammo total | 3–8% | 6–15% | -36 to +30% |
+| Reload | -8 to -3% | -250 to -50 ms | -25 to -7% |
+| Fire rate | 3–8% | 6–15% | 10–25% |
+| Range | 3–8% | 100–500 units | 10–25% |
+| Recoil | -8 to -3% | -10 to -6% | -10 to -8% |
+| Stun chance | 1–3% | 2–6% | 3–10% |
+| Slow chance | 1–3% | 0–6% | 4–10% |
+| Speed | 1–7 | 4–12 | 6–15 |
+| Stamina | 3–8 | 6–16 | 10–30 |
+
+All ranges are provisional reconstruction values.
+
+### Unfavorable modifiers
+
+Legendary ammunition modifiers can reduce or increase the effective ammunition capacity.
+
+The current implementation uses uniform sampling across the inclusive integer range. Zero-valued modifiers are provisionally permitted.
+
+The historical probability of unfavorable modifiers remains unknown.
+
+### Numerical limits
+
+The generated speed bonus remains limited to 15.
+
+Recoil modifier magnitude is provisionally limited to 10, pending confirmation of its historical measurement unit.
+
+### Deterministic compatibility
+
+Weapon generation version has increased from 3 to 4.
+
+Modifier decoding now requires the weapon rarity.
+
+The effective statistics calculator retrieves its measurement units from the rarity-specific modifier configuration.
+
+Version-3 generated weapon configurations are not automatically reinterpreted using version-4 modifier definitions.
+
+### Preserved behavior
+
+- Rarity probabilities remain unchanged.
+- Normal weapons receive zero modifiers.
+- Special weapons receive one or two modifiers.
+- Rare weapons receive three or four modifiers.
+- Legendary weapons receive five or six modifiers, subject to weapon-specific eligibility.
+- Weapon-specific eligibility remains unchanged.
+- Individual weapon identities remain unchanged.
+- Combat and physics integration remain unchanged.
+
+### Unresolved historical behavior
+
+- Exact historical modifier minimums and maximums.
+- Whether a single rarity can receive both flat and percentage variants of the same modifier.
+- Negative modifier selection probabilities.
+- Whether zero-valued modifiers were intentionally generated.
+- Exact interpretation of the historical recoil limit.
+- The ranged stun modifier observed in footage, which conflicts with the earlier melee-only stun rule.
+- Exact historical ammunition rounding and reserve ammunition semantics.
+
+Weapon generation version: 4.
+
+Simulation version: v35.

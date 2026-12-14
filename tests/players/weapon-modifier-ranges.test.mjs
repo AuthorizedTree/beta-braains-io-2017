@@ -20,14 +20,7 @@ const modifiedRarities = [
     "legendary",
 ];
 
-test("registers ranges for all twelve modifiers", () => {
-    assert.equal(
-        Object.keys(
-            WEAPON_MODIFIER_RANGE_DEFINITIONS,
-        ).length,
-        12,
-    );
-
+test("registers ranges for every known modifier", () => {
     assert.deepEqual(
         Object.keys(
             WEAPON_MODIFIER_RANGE_DEFINITIONS,
@@ -36,7 +29,7 @@ test("registers ranges for all twelve modifiers", () => {
     );
 });
 
-test("normal weapons have no modifier ranges", () => {
+test("Normal weapons have no modifier ranges", () => {
     for (const modifierId of WEAPON_MODIFIER_IDS) {
         assert.equal(
             getWeaponModifierRange(
@@ -45,10 +38,19 @@ test("normal weapons have no modifier ranges", () => {
             ),
             null,
         );
+
+        assert.equal(
+            isWeaponModifierValueInRange(
+                modifierId,
+                "normal",
+                0,
+            ),
+            false,
+        );
     }
 });
 
-test("every modifier defines all three modified rarities", () => {
+test("every modifier defines all modified rarities", () => {
     for (const modifierId of WEAPON_MODIFIER_IDS) {
         const definition =
             getWeaponModifierRangeDefinition(
@@ -61,17 +63,24 @@ test("every modifier defines all three modified rarities", () => {
         );
 
         for (const rarity of modifiedRarities) {
-            assert.ok(
+            assert.strictEqual(
                 getWeaponModifierRange(
                     modifierId,
                     rarity,
                 ),
+                definition.ranges[rarity],
             );
         }
     }
 });
 
-test("every range contains valid inclusive integer bounds", () => {
+test("every rarity-specific range has valid bounds, scale and unit", () => {
+    const validUnits = [
+        "percent",
+        "flat",
+        "chancePercent",
+    ];
+
     for (const modifierId of WEAPON_MODIFIER_IDS) {
         for (const rarity of modifiedRarities) {
             const range = getWeaponModifierRange(
@@ -88,56 +97,21 @@ test("every range contains valid inclusive integer bounds", () => {
             );
 
             assert.ok(range.min <= range.max);
-        }
-    }
-});
 
-test("every modifier has a positive integer scale", () => {
-    for (const modifierId of WEAPON_MODIFIER_IDS) {
-        const definition =
-            getWeaponModifierRangeDefinition(
-                modifierId,
+            assert.ok(
+                Number.isSafeInteger(range.scale),
             );
 
-        assert.ok(
-            Number.isSafeInteger(definition.scale),
-        );
+            assert.ok(range.scale > 0);
 
-        assert.ok(definition.scale > 0);
-    }
-});
-
-test("every modifier has the expected measurement unit", () => {
-    for (const modifierId of WEAPON_MODIFIER_IDS) {
-        const definition =
-            getWeaponModifierRangeDefinition(
-                modifierId,
+            assert.ok(
+                validUnits.includes(range.unit),
             );
-
-        let expectedUnit = "percent";
-
-        if (
-            modifierId === "stunChance" ||
-            modifierId === "slowChance"
-        ) {
-            expectedUnit = "chancePercent";
         }
-
-        if (
-            modifierId === "speed" ||
-            modifierId === "stamina"
-        ) {
-            expectedUnit = "flat";
-        }
-
-        assert.equal(
-            definition.unit,
-            expectedUnit,
-        );
     }
 });
 
-test("range boundary values are accepted", () => {
+test("modifier range boundaries are inclusive", () => {
     for (const modifierId of WEAPON_MODIFIER_IDS) {
         for (const rarity of modifiedRarities) {
             const range = getWeaponModifierRange(
@@ -145,187 +119,82 @@ test("range boundary values are accepted", () => {
                 rarity,
             );
 
-            assert.equal(
-                isWeaponModifierValueInRange(
-                    modifierId,
-                    rarity,
-                    range.min,
-                ),
-                true,
-            );
+            for (const boundary of [
+                range.min,
+                range.max,
+            ]) {
+                assert.equal(
+                    isWeaponModifierValueInRange(
+                        modifierId,
+                        rarity,
+                        boundary,
+                    ),
+                    true,
+                );
+            }
 
-            assert.equal(
-                isWeaponModifierValueInRange(
-                    modifierId,
-                    rarity,
-                    range.max,
-                ),
-                true,
-            );
+            for (const invalidValue of [
+                range.min - 1,
+                range.max + 1,
+            ]) {
+                assert.equal(
+                    isWeaponModifierValueInRange(
+                        modifierId,
+                        rarity,
+                        invalidValue,
+                    ),
+                    false,
+                );
+            }
         }
     }
 });
 
-test("values outside modifier ranges are rejected", () => {
-    for (const modifierId of WEAPON_MODIFIER_IDS) {
-        for (const rarity of modifiedRarities) {
-            const range = getWeaponModifierRange(
-                modifierId,
-                rarity,
-            );
-
-            assert.equal(
-                isWeaponModifierValueInRange(
-                    modifierId,
-                    rarity,
-                    range.min - 1,
-                ),
-                false,
-            );
-
-            assert.equal(
-                isWeaponModifierValueInRange(
-                    modifierId,
-                    rarity,
-                    range.max + 1,
-                ),
-                false,
-            );
-        }
-    }
-});
-
-test("normal rarity rejects every modifier value", () => {
-    for (const modifierId of WEAPON_MODIFIER_IDS) {
-        for (const value of [-10, 0, 10]) {
-            assert.equal(
-                isWeaponModifierValueInRange(
-                    modifierId,
-                    "normal",
-                    value,
-                ),
-                false,
-            );
-        }
-    }
-});
-
-test("noninteger and nonfinite modifier values are rejected", () => {
-    const invalidValues = [
-        10.5,
+test("invalid stored modifier values are rejected", () => {
+    for (const value of [
         NaN,
         Infinity,
         -Infinity,
+        1.5,
         Number.MAX_SAFE_INTEGER + 1,
-    ];
-
-    for (const value of invalidValues) {
+    ]) {
         assert.equal(
             isWeaponModifierValueInRange(
-                "magazine",
-                "legendary",
+                "range",
+                "rare",
                 value,
             ),
             false,
         );
-    }
-});
 
-test("speed supports one decimal place using integer storage", () => {
-    const definition =
-        getWeaponModifierRangeDefinition("speed");
-
-    assert.equal(definition.scale, 10);
-
-    assert.equal(
-        decodeWeaponModifierValue("speed", 66),
-        6.6,
-    );
-
-    assert.equal(
-        decodeWeaponModifierValue("speed", 105),
-        10.5,
-    );
-});
-
-test("percentage and stamina modifiers use scale one", () => {
-    for (const modifierId of WEAPON_MODIFIER_IDS) {
-        if (modifierId === "speed") {
-            continue;
-        }
-
-        assert.equal(
-            getWeaponModifierRangeDefinition(
-                modifierId,
-            ).scale,
-            1,
-        );
-    }
-
-    assert.equal(
-        decodeWeaponModifierValue("stamina", 23),
-        23,
-    );
-
-    assert.equal(
-        decodeWeaponModifierValue("reload", -14),
-        -14,
-    );
-});
-
-test("decoding rejects invalid stored values", () => {
-    for (const value of [1.5, NaN, Infinity]) {
         assert.throws(
             () => decodeWeaponModifierValue(
-                "speed",
+                "range",
                 value,
+                "rare",
             ),
             /safe integer/,
         );
     }
 });
 
-test("reload and recoil ranges are negative", () => {
-    for (const modifierId of ["reload", "recoil"]) {
-        for (const rarity of modifiedRarities) {
-            const range = getWeaponModifierRange(
-                modifierId,
-                rarity,
-            );
-
-            assert.ok(range.min < 0);
-            assert.ok(range.max < 0);
-            assert.ok(range.min > -100);
-        }
-    }
+test("Normal weapons cannot decode modifiers", () => {
+    assert.throws(
+        () => decodeWeaponModifierValue(
+            "speed",
+            50,
+            "normal",
+        ),
+        /Normal weapons cannot decode modifiers/,
+    );
 });
 
-test("chance modifiers remain valid percentages", () => {
-    for (
-        const modifierId of [
-            "stunChance",
-            "slowChance",
-        ]
-    ) {
-        for (const rarity of modifiedRarities) {
-            const range = getWeaponModifierRange(
-                modifierId,
-                rarity,
-            );
-
-            assert.ok(range.min >= 0);
-            assert.ok(range.max <= 100);
-        }
-    }
-});
-
-test("higher rarities support stronger modifier bounds", () => {
-    for (const modifierId of WEAPON_MODIFIER_IDS) {
-        const special = getWeaponModifierRange(
-            modifierId,
-            "special",
-        );
-
+test("Rare range magazine and reload use flat adjustments", () => {
+    for (const modifierId of [
+        "range",
+        "magazine",
+        "reload",
+    ]) {
         const rare = getWeaponModifierRange(
             modifierId,
             "rare",
@@ -336,27 +205,72 @@ test("higher rarities support stronger modifier bounds", () => {
             "legendary",
         );
 
-        const isReduction =
-            modifierId === "reload" ||
-            modifierId === "recoil";
+        assert.equal(rare.unit, "flat");
 
-        if (isReduction) {
-            assert.ok(special.min >= rare.min);
-            assert.ok(rare.min >= legendary.min);
-
-            assert.ok(special.max >= rare.max);
-            assert.ok(rare.max >= legendary.max);
-        } else {
-            assert.ok(special.min <= rare.min);
-            assert.ok(rare.min <= legendary.min);
-
-            assert.ok(special.max <= rare.max);
-            assert.ok(rare.max <= legendary.max);
-        }
+        assert.equal(
+            legendary.unit,
+            "percent",
+        );
     }
 });
 
-test("all observed Legendary Sniper values are supported", () => {
+test("historical Rare Uzi modifier values are supported", () => {
+    const historicalModifiers = [
+        ["reload", -149],
+        ["range", 495],
+        ["magazine", 3],
+    ];
+
+    for (
+        const [modifierId, scaledValue]
+        of historicalModifiers
+    ) {
+        assert.equal(
+            isWeaponModifierValueInRange(
+                modifierId,
+                "rare",
+                scaledValue,
+            ),
+            true,
+        );
+
+        assert.equal(
+            decodeWeaponModifierValue(
+                modifierId,
+                scaledValue,
+                "rare",
+            ),
+            scaledValue,
+        );
+    }
+});
+
+test("historical Legendary six-modifier values are representable", () => {
+    const historicalModifiers = [
+        ["bulletForce", 7],
+        ["reload", -7],
+        ["magazine", 7],
+        ["ammoTotal", -36],
+        ["stunChance", 3],
+        ["stamina", 23],
+    ];
+
+    for (
+        const [modifierId, scaledValue]
+        of historicalModifiers
+    ) {
+        assert.equal(
+            isWeaponModifierValueInRange(
+                modifierId,
+                "legendary",
+                scaledValue,
+            ),
+            true,
+        );
+    }
+});
+
+test("historical Legendary Sniper values remain supported", () => {
     const historicalModifiers = [
         ["bulletForce", 13],
         ["reload", -14],
@@ -365,10 +279,35 @@ test("all observed Legendary Sniper values are supported", () => {
         ["slowChance", 6],
     ];
 
-    for (const [modifierId, value] of historicalModifiers) {
+    for (
+        const [modifierId, scaledValue]
+        of historicalModifiers
+    ) {
         assert.equal(
             isWeaponModifierValueInRange(
                 modifierId,
+                "legendary",
+                scaledValue,
+            ),
+            true,
+        );
+    }
+});
+
+test("Legendary ammunition can receive negative or positive modifiers", () => {
+    const range = getWeaponModifierRange(
+        "ammoTotal",
+        "legendary",
+    );
+
+    assert.equal(range.min, -36);
+    assert.equal(range.max, 30);
+    assert.equal(range.unit, "percent");
+
+    for (const value of [-36, -1, 0, 1, 30]) {
+        assert.equal(
+            isWeaponModifierValueInRange(
+                "ammoTotal",
                 "legendary",
                 value,
             ),
@@ -377,39 +316,121 @@ test("all observed Legendary Sniper values are supported", () => {
     }
 });
 
-test("observed Legendary AK stamina is supported", () => {
+test("speed modifiers retain decimal precision and maximum bonus", () => {
+    for (const rarity of modifiedRarities) {
+        const range = getWeaponModifierRange(
+            "speed",
+            rarity,
+        );
+
+        assert.equal(range.unit, "flat");
+        assert.equal(range.scale, 10);
+
+        assert.ok(
+            range.max / range.scale <= 15,
+        );
+    }
+
+    assert.equal(
+        decodeWeaponModifierValue(
+            "speed",
+            66,
+            "special",
+        ),
+        6.6,
+    );
+
+    assert.equal(
+        decodeWeaponModifierValue(
+            "speed",
+            105,
+            "rare",
+        ),
+        10.5,
+    );
+
+    assert.equal(
+        decodeWeaponModifierValue(
+            "speed",
+            150,
+            "legendary",
+        ),
+        15,
+    );
+});
+
+test("recoil modifier magnitude does not exceed ten", () => {
+    for (const rarity of modifiedRarities) {
+        const range = getWeaponModifierRange(
+            "recoil",
+            rarity,
+        );
+
+        assert.ok(
+            Math.abs(range.min / range.scale) <= 10,
+        );
+
+        assert.ok(
+            Math.abs(range.max / range.scale) <= 10,
+        );
+    }
+});
+
+test("effect chance modifiers remain valid percentages", () => {
+    for (const modifierId of [
+        "stunChance",
+        "slowChance",
+    ]) {
+        for (const rarity of modifiedRarities) {
+            const range = getWeaponModifierRange(
+                modifierId,
+                rarity,
+            );
+
+            assert.equal(
+                range.unit,
+                "chancePercent",
+            );
+
+            assert.ok(
+                range.min / range.scale >= 0,
+            );
+
+            assert.ok(
+                range.max / range.scale <= 100,
+            );
+        }
+    }
+});
+
+test("Rare slow chance can provisionally receive zero", () => {
     assert.equal(
         isWeaponModifierValueInRange(
-            "stamina",
-            "legendary",
-            23,
+            "slowChance",
+            "rare",
+            0,
         ),
         true,
     );
 });
 
-test("observed Potato Gun and Drumstick values are representable", () => {
-    const observedModifiers = [
-        ["speed", 105],
-        ["ammoTotal", 13],
-        ["speed", 66],
-    ];
-
-    for (const [modifierId, value] of observedModifiers) {
-        assert.ok(
-            modifiedRarities.some(
-                (rarity) =>
-                    isWeaponModifierValueInRange(
-                        modifierId,
-                        rarity,
-                        value,
-                    ),
-            ),
+test("all rarity-specific reload adjustments reduce duration", () => {
+    for (const rarity of modifiedRarities) {
+        const range = getWeaponModifierRange(
+            "reload",
+            rarity,
         );
+
+        assert.ok(range.min < 0);
+        assert.ok(range.max < 0);
+
+        if (range.unit === "percent") {
+            assert.ok(range.min > -100);
+        }
     }
 });
 
-test("modifier range registry is deeply immutable", () => {
+test("modifier range configuration is deeply immutable", () => {
     assert.ok(
         Object.isFrozen(
             WEAPON_MODIFIER_RANGE_DEFINITIONS,
@@ -423,10 +444,16 @@ test("modifier range registry is deeply immutable", () => {
             );
 
         assert.ok(Object.isFrozen(definition));
-        assert.ok(Object.isFrozen(definition.ranges));
+
+        assert.ok(
+            Object.isFrozen(definition.ranges),
+        );
 
         for (const rarity of modifiedRarities) {
-            const range = definition.ranges[rarity];
+            const range = getWeaponModifierRange(
+                modifierId,
+                rarity,
+            );
 
             assert.ok(Object.isFrozen(range));
 

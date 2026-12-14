@@ -80,11 +80,10 @@ test("normal weapons never receive randomized modifiers", () => {
     }
 });
 
-
 test("fixed seed produces the expected reference weapon", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
-        3,
+        4,
     );
 
     const result = generateWeaponRoll(
@@ -93,13 +92,14 @@ test("fixed seed produces the expected reference weapon", () => {
     );
 
     assert.deepEqual(result, {
-        generationVersion: 3,
+        generationVersion: 4,
         weaponId: "katana",
         rarity: "normal",
         seed: 0,
         modifiers: [],
     });
 });
+
 
 
 test("all weapons and rarities produce valid unique modifiers", () => {
@@ -763,4 +763,58 @@ test("Legendary weapons with sufficient eligibility can receive five or six modi
             [5, 6],
         );
     }
+});
+
+
+test("Legendary generation supports favorable and unfavorable ammunition modifiers", () => {
+    let positiveOccurrences = 0;
+    let negativeOccurrences = 0;
+    let zeroOccurrences = 0;
+
+    for (let seed = 0; seed < 4096; seed++) {
+        const modifiers =
+            generateWeaponModifiers(
+                "uzi",
+                "legendary",
+                seed,
+            );
+
+        const ammoModifier =
+            modifiers.find(
+                modifier =>
+                    modifier.modifierId === "ammoTotal",
+            );
+
+        if (ammoModifier === undefined) {
+            continue;
+        }
+
+        const value = ammoModifier.scaledValue;
+
+        assert.ok(value >= -36);
+        assert.ok(value <= 30);
+
+        if (value > 0) {
+            positiveOccurrences++;
+        } else if (value < 0) {
+            negativeOccurrences++;
+        } else {
+            zeroOccurrences++;
+        }
+    }
+
+    assert.ok(
+        positiveOccurrences > 0,
+        "Expected positive ammunition modifiers",
+    );
+
+    assert.ok(
+        negativeOccurrences > 0,
+        "Expected negative ammunition modifiers",
+    );
+
+    assert.ok(
+        zeroOccurrences > 0,
+        "Expected zero-valued ammunition modifiers",
+    );
 });

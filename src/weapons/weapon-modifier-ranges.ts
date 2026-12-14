@@ -1,14 +1,14 @@
 
 import type {
     WeaponRarityId,
-} from "./weapon-rarity.js";
+} from "./weapon-rarity.ts";
 
 import type {
     WeaponModifierId,
-} from "./weapon-modifier-eligibility.js";
+} from "./weapon-modifier-eligibility.ts";
 
 /**
- * Rarities that can receive randomized modifiers.
+ * Rarities supporting randomized modifiers.
  */
 export type ModifiedWeaponRarityId = Exclude<
     WeaponRarityId,
@@ -16,7 +16,7 @@ export type ModifiedWeaponRarityId = Exclude<
 >;
 
 /**
- * Measurement units used by weapon modifiers.
+ * Supported modifier measurement units.
  */
 export type WeaponModifierUnit =
     | "percent"
@@ -24,24 +24,25 @@ export type WeaponModifierUnit =
     | "flat";
 
 /**
- * Inclusive integer modifier range.
+ * Inclusive rarity-specific modifier range.
  *
- * Values are stored in scaled integer units.
+ * Bounds are stored as scaled integers.
  */
 export interface WeaponModifierRange {
-    readonly min: number;
-    readonly max: number;
-}
-
-/**
- * Defines the measurement unit, numerical scale,
- * and rarity-dependent ranges of a modifier.
- */
-export interface WeaponModifierRangeDefinition {
     readonly unit: WeaponModifierUnit;
 
     readonly scale: number;
 
+    readonly min: number;
+
+    readonly max: number;
+}
+
+/**
+ * Each rarity owns its measurement unit,
+ * numerical scale, and inclusive bounds.
+ */
+export interface WeaponModifierRangeDefinition {
     readonly ranges: Readonly<
         Record<
             ModifiedWeaponRarityId,
@@ -51,71 +52,77 @@ export interface WeaponModifierRangeDefinition {
 }
 
 /**
- * Creates and validates an immutable modifier range.
+ * Creates an immutable rarity-specific range.
  */
 function createRange(
+    unit: WeaponModifierUnit,
+    scale: number,
     min: number,
     max: number,
 ): WeaponModifierRange {
     if (
+        !Number.isSafeInteger(scale) ||
+        scale <= 0
+    ) {
+        throw new RangeError(
+            "Modifier scale must be a positive safe integer",
+        );
+    }
+
+    if (
         !Number.isSafeInteger(min) ||
         !Number.isSafeInteger(max)
     ) {
-        throw new Error(
-            "Modifier range values must be safe integers",
+        throw new RangeError(
+            "Modifier bounds must be safe integers",
         );
     }
 
     if (min > max) {
-        throw new Error(
-            "Modifier range minimum exceeds maximum",
+        throw new RangeError(
+            "Modifier minimum exceeds maximum",
         );
     }
 
-    return Object.freeze({
-        min,
-        max,
-    });
-}
-
-/**
- * Creates an immutable modifier range definition.
- */
-function createDefinition(
-    unit: WeaponModifierUnit,
-    scale: number,
-    special: readonly [number, number],
-    rare: readonly [number, number],
-    legendary: readonly [number, number],
-): WeaponModifierRangeDefinition {
     if (
-        !Number.isSafeInteger(scale) ||
-        scale <= 0
+        unit === "chancePercent" &&
+        (min < 0 || max > 100 * scale)
     ) {
-        throw new Error(
-            "Modifier scale must be a positive safe integer",
+        throw new RangeError(
+            "Modifier chance must be between 0 and 100 percent",
         );
     }
 
     return Object.freeze({
         unit,
         scale,
+        min,
+        max,
+    });
+}
 
+/**
+ * Creates an immutable modifier definition.
+ */
+function createDefinition(
+    special: WeaponModifierRange,
+    rare: WeaponModifierRange,
+    legendary: WeaponModifierRange,
+): WeaponModifierRangeDefinition {
+    return Object.freeze({
         ranges: Object.freeze({
-            special: createRange(...special),
-            rare: createRange(...rare),
-            legendary: createRange(...legendary),
+            special,
+            rare,
+            legendary,
         }),
     });
 }
 
 /**
- * Provisional rarity-dependent modifier ranges.
+ * Provisional historical reconstruction ranges.
  *
- * These are reconstruction values, not confirmed
- * historical minimum and maximum values.
- *
- * Normal weapons do not receive modifier ranges.
+ * Units and scales are defined independently
+ * for each rarity.
  */
 export const WEAPON_MODIFIER_RANGE_DEFINITIONS:
     Readonly<
@@ -125,104 +132,81 @@ export const WEAPON_MODIFIER_RANGE_DEFINITIONS:
         >
     > = Object.freeze({
         height: createDefinition(
-            "percent",
-            1,
-            [5, 10],
-            [8, 20],
-            [12, 30],
+            createRange("percent", 1, 5, 10),
+            createRange("percent", 1, 8, 20),
+            createRange("percent", 1, 12, 30),
         ),
 
         bulletForce: createDefinition(
-            "percent",
-            1,
-            [3, 8],
-            [6, 15],
-            [10, 25],
+            createRange("percent", 1, 3, 8),
+            createRange("percent", 1, 6, 15),
+            createRange("percent", 1, 7, 25),
         ),
 
         magazine: createDefinition(
-            "percent",
-            1,
-            [5, 10],
-            [8, 20],
-            [10, 35],
+            createRange("percent", 1, 5, 10),
+            createRange("flat", 1, 1, 6),
+            createRange("percent", 1, 7, 35),
         ),
 
         ammoTotal: createDefinition(
-            "percent",
-            1,
-            [3, 8],
-            [6, 15],
-            [10, 30],
+            createRange("percent", 1, 3, 8),
+            createRange("percent", 1, 6, 15),
+            createRange("percent", 1, -36, 30),
         ),
 
         reload: createDefinition(
-            "percent",
-            1,
-            [-8, -3],
-            [-15, -6],
-            [-25, -10],
+            createRange("percent", 1, -8, -3),
+            createRange("flat", 1, -250, -50),
+            createRange("percent", 1, -25, -7),
         ),
 
         fireRate: createDefinition(
-            "percent",
-            1,
-            [3, 8],
-            [6, 15],
-            [10, 25],
+            createRange("percent", 1, 3, 8),
+            createRange("percent", 1, 6, 15),
+            createRange("percent", 1, 10, 25),
         ),
 
         range: createDefinition(
-            "percent",
-            1,
-            [3, 8],
-            [6, 15],
-            [10, 25],
+            createRange("percent", 1, 3, 8),
+            createRange("flat", 1, 100, 500),
+            createRange("percent", 1, 10, 25),
         ),
 
         recoil: createDefinition(
-            "percent",
-            1,
-            [-8, -3],
-            [-15, -6],
-            [-25, -10],
+            createRange("percent", 1, -8, -3),
+            createRange("percent", 1, -10, -6),
+            createRange("percent", 1, -10, -8),
         ),
 
         stunChance: createDefinition(
-            "chancePercent",
-            1,
-            [1, 3],
-            [2, 6],
-            [4, 10],
+            createRange("chancePercent", 1, 1, 3),
+            createRange("chancePercent", 1, 2, 6),
+            createRange("chancePercent", 1, 3, 10),
         ),
 
         slowChance: createDefinition(
-            "chancePercent",
-            1,
-            [1, 3],
-            [2, 6],
-            [4, 10],
+            createRange("chancePercent", 1, 1, 3),
+            createRange("chancePercent", 1, 0, 6),
+            createRange("chancePercent", 1, 4, 10),
         ),
 
         speed: createDefinition(
-            "flat",
-            10,
-            [10, 70],
-            [40, 120],
-            [60, 150],
+            createRange("flat", 10, 10, 70),
+            createRange("flat", 10, 40, 120),
+            createRange("flat", 10, 60, 150),
         ),
 
         stamina: createDefinition(
-            "flat",
-            1,
-            [3, 8],
-            [6, 16],
-            [10, 30],
+            createRange("flat", 1, 3, 8),
+            createRange("flat", 1, 6, 16),
+            createRange("flat", 1, 10, 30),
         ),
     });
 
 /**
- * Returns the complete definition of a modifier.
+ * Returns every rarity-specific configuration
+ * belonging to a modifier.
  */
 export function getWeaponModifierRangeDefinition(
     modifierId: WeaponModifierId,
@@ -233,10 +217,10 @@ export function getWeaponModifierRangeDefinition(
 }
 
 /**
- * Returns the inclusive scaled integer range for
- * a modifier at a given rarity.
+ * Returns the rarity-specific unit, scale,
+ * and inclusive integer bounds.
  *
- * Normal weapons return null.
+ * Normal weapons have no modifier ranges.
  */
 export function getWeaponModifierRange(
     modifierId: WeaponModifierId,
@@ -252,8 +236,8 @@ export function getWeaponModifierRange(
 }
 
 /**
- * Determines whether a scaled integer value is
- * within the inclusive range of a modifier.
+ * Determines whether a stored value is valid
+ * for the given modifier and rarity.
  */
 export function isWeaponModifierValueInRange(
     modifierId: WeaponModifierId,
@@ -280,23 +264,33 @@ export function isWeaponModifierValueInRange(
 }
 
 /**
- * Converts a stored scaled integer into its
- * human-readable numerical value.
+ * Converts a scaled integer into its
+ * human-readable modifier value.
+ *
+ * Rarity is required because numerical scales
+ * can now differ between rarities.
  */
 export function decodeWeaponModifierValue(
     modifierId: WeaponModifierId,
     scaledValue: number,
+    rarity: WeaponRarityId,
 ): number {
     if (!Number.isSafeInteger(scaledValue)) {
-        throw new Error(
+        throw new RangeError(
             "Stored modifier value must be a safe integer",
         );
     }
 
-    const definition =
-        getWeaponModifierRangeDefinition(
-            modifierId,
-        );
+    const range = getWeaponModifierRange(
+        modifierId,
+        rarity,
+    );
 
-    return scaledValue / definition.scale;
+    if (range === null) {
+        throw new Error(
+            "Normal weapons cannot decode modifiers",
+        );
+    }
+
+    return scaledValue / range.scale;
 }
