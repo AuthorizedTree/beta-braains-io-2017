@@ -897,3 +897,78 @@ Simulation version: 38.
 Tick rate: 20 Hz.
 
 Input packet size: 8 bytes.
+## 7.14.9.14 — Deterministic Melee Stun Effects
+
+### Stun eligibility
+
+Melee stun effects are triggered by actual physical contact between an equipped living human's melee weapon fixture and a living zombie body.
+
+Ordinary human-body contact, sensor overlaps, debris contact, wall contact, and visual sprite overlap do not trigger melee stun effects.
+
+Stun chance is retrieved from the individual equipped weapon's effective statistics.
+
+### Stun configuration
+
+- Stun duration: 0.5 seconds.
+- Stun duration at 20 Hz: 10 ticks.
+- Recovery immunity: 0.5 seconds.
+- Recovery immunity at 20 Hz: 10 ticks.
+- Damage: none.
+- Trigger: newly established physical contact.
+
+Duration and immunity settings are provisional historical reconstruction values.
+
+### Deterministic probability
+
+Stun probability is calculated using a deterministic integer hash incorporating the weapon generation seed, weapon instance identifier, attacker identifier, target identifier, and simulation tick.
+
+Math.random(), wall-clock time, and browser rendering do not determine stun outcomes.
+
+### Contact protection
+
+Active attacker-target contact pairs are stored in authoritative simulation state.
+
+Continuous physical contact does not produce repeated probability rolls.
+
+A new roll requires separation followed by another eligible contact.
+
+Active stun and recovery immunity prevent immediate repeated stun applications.
+
+### Movement restrictions
+
+Stunned zombies temporarily lose voluntary movement control.
+
+Their physical bodies, collision fixtures, external knockback effects, and susceptibility to physical debris interactions remain active.
+
+Stun does not directly modify health, stamina, character type, or infection eligibility.
+
+### Rendering
+
+The simulation exports synchronized stun status and remaining duration.
+
+A temporary star indicator appears above stunned characters.
+
+The historical appearance of the original stun effect remains unverified.
+
+### Determinism
+
+Active contacts and stun windows are stored in authoritative state and included in the prediction fingerprint.
+
+Expired effects and invalid player references are removed.
+
+The browser does not generate stun outcomes.
+
+### Implementation boundaries
+
+- Melee stun effects are integrated.
+- Ranged stun integration remains pending.
+- Slow effects remain pending.
+- Historical stun duration and visual effects remain subject to refinement.
+
+Weapon generation version: 4.
+
+Simulation version: 39.
+
+Tick rate: 20 Hz.
+
+Input packet size: 8 bytes.

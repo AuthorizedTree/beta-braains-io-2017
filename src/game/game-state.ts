@@ -1,4 +1,10 @@
 import {
+    createMeleeStunState,
+
+    type MeleeStunState,
+} from "../combat/melee-stun-state.ts";
+
+import {
     createMeleeEquipmentState,
     type MeleeEquipmentState,
 } from "../weapons/melee-equipment-state.ts";
@@ -63,6 +69,7 @@ export interface GameState {
     rangedAmmunition: RangedAmmunitionState;
     rangedReloadPresses: RangedReloadPressState;
     meleeEquipment: MeleeEquipmentState;
+    meleeStun: MeleeStunState;
 }
 
 export function createGameState(
@@ -82,5 +89,6 @@ export function createGameState(
         rangedAmmunition: createRangedAmmunitionState(),
         rangedReloadPresses: {},
         meleeEquipment: createMeleeEquipmentState(),
+        meleeStun: createMeleeStunState(),
     };
 }

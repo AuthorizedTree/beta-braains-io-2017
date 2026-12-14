@@ -1,4 +1,8 @@
 import {
+    drawPlayerStunIndicator,
+} from "./rendering/player-stun-renderer.ts";
+
+import {
     getRangedAmmunitionHudText,
 
     drawRangedAmmunitionHud
@@ -756,6 +760,21 @@ game.onFrame(({ state, self }) => {
 
                 }, characterSpriteImages);
 
+                // Draw the synchronized temporary stun indicator.
+                if (
+                    renderState.playerStun?.[id]?.stunned
+                ) {
+                    drawPlayerStunIndicator(
+                        ctx,
+
+                        visualX,
+
+                        visualY,
+
+                        PLAYER_RADIUS
+                    );
+                }
+
             }
         });
     }
@@ -1293,6 +1312,16 @@ game.onFrame(({ state, self }) => {
             );
     } else {
         delete canvas.dataset.staminaDebug;
+    }
+
+    // Deterministic player stun diagnostics.
+    if (SHOW_MELEE_DEBUG) {
+        canvas.dataset.stunDebug =
+            JSON.stringify(
+                renderState.playerStun ?? {}
+            );
+    } else {
+        delete canvas.dataset.stunDebug;
     }
 
     if (SHOW_CONTACT_DEBUG) {

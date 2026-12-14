@@ -9,6 +9,28 @@
  */
 
 import {
+    maintainMeleeStunState,
+
+    processMeleeStunContacts,
+
+    isPlayerStunned,
+
+    isPlayerStunProtected,
+
+    getRemainingStunTicks,
+
+    getMeleeStunWindow,
+
+    clearMeleeStunPlayer,
+
+    createMeleeStunSnapshot,
+} from "./src/combat/melee-stun-state.ts";
+
+import {
+    collectMeleeStunContacts,
+} from "./src/combat/melee-stun-contacts.ts";
+
+import {
     synchronizePlayerStamina,
 
     createPlayerStaminaSnapshot,
@@ -200,6 +222,8 @@ const ENABLE_MELEE_TEST = true;
 
 const ENABLE_RANDOMIZED_MELEE_TEST = true;
 
+const ENABLE_MELEE_STUN_TEST = true;
+
 // Development-only ranged weapon testing.
 const ENABLE_RANGED_TEST = false;
 
@@ -281,7 +305,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "38",
+    version: "39",
 
     tickRate: TICK_RATE,
 
@@ -618,6 +642,12 @@ export default defineSim({
             id
         );
 
+        clearMeleeStunPlayer(
+            state.meleeStun,
+
+            id
+        );
+
         delete state.players[id];
             },
 
@@ -747,6 +777,26 @@ export default defineSim({
                 ENABLE_RANDOMIZED_MELEE_TEST,
 
             DEVELOPMENT_MELEE_WEAPON_ID
+        );
+
+        // Resolve deterministic melee stun permissions.
+        const meleeStunEnabled =
+            ENABLE_MELEE_STUN_TEST &&
+
+            ENABLE_RANDOMIZED_MELEE_TEST &&
+
+            meleeEquipmentEnabled;
+
+        // Remove expired, invalid, or prohibited effects
+        // before applying this tick's movement.
+        maintainMeleeStunState(
+            state.meleeStun,
+
+            state.players,
+
+            state.tick,
+
+            meleeStunEnabled
         );
 
         const weaponPermissions =
@@ -986,11 +1036,38 @@ export default defineSim({
                 player.faction === "human"
                     ? meleeStatistics?.speedBonus ?? 0
                     : 0;
+        
+            // Determine whether voluntary movement
+            // is currently restricted by stun.
+            const stunned =
+                meleeStunEnabled &&
 
-            // Apply voluntary movement and existing knockback.
+                isPlayerStunned(
+                    state.meleeStun,
+
+                    id,
+
+                    state.tick
+                );
+
+            // Use a temporary movement view.
+            //
+            // Do not overwrite the player's synchronized
+            // movement input while stunned.
+            const movementPlayer =
+                stunned
+                    ? {
+                        ...player,
+
+                        move: [0, 0] as typeof player.move
+                    }
+                    : player;
+
+            // Preserve external knockback independently
+            // of voluntary movement restrictions.
             const velocity =
                 calculatePlayerVelocityWithKnockback(
-                    player,
+                    movementPlayer,
 
                     SCALE,
 
@@ -1114,7 +1191,38 @@ export default defineSim({
                 }
             }
         }
+        
+        // Collect actual physical melee contacts
+        // after physics and infection resolution.
+        const meleeStunContacts =
+            collectMeleeStunContacts(
+                state.players,
 
+                world,
+
+                state.meleeEquipment,
+
+                meleeStunEnabled
+            );
+
+        // Process newly established weapon contacts.
+        //
+        // Successful stuns begin on the next
+        // simulation tick.
+        processMeleeStunContacts(
+            state.meleeStun,
+
+            meleeStunContacts,
+
+            state.players,
+
+            state.tick,
+
+            TICK_RATE,
+
+            meleeStunEnabled
+        );
+        
         // NEW: Recalculate hidden item coverage
         // using the latest authoritative transforms.
         if (Object.keys(state.hiddenItemSlots).length > 0) {
@@ -1265,6 +1373,12 @@ export default defineSim({
                 ) ?? []
             ]),
 
+            JSON.stringify(
+                createMeleeStunSnapshot(
+                    state.meleeStun
+                )
+            ),
+
             ].join(",");
 
     },
@@ -1412,8 +1526,70 @@ export default defineSim({
                         ];
                     })
                 );
+            
+            // Serializable stun information for rendering.
+            const playerStun =
+                Object.fromEntries(
+                    playerIds.map(id => {
+                        const window =
+                            getMeleeStunWindow(
+                                state.meleeStun,
 
+                                id
+                            );
 
+                        const remainingTicks =
+                            getRemainingStunTicks(
+                                state.meleeStun,
+
+                                id,
+
+                                state.tick
+                            );
+
+                        const stunned =
+                            isPlayerStunned(
+                                state.meleeStun,
+
+                                id,
+
+                                state.tick
+                            );
+
+                        const protectedFromStun =
+                            isPlayerStunProtected(
+                                state.meleeStun,
+
+                                id,
+
+                                state.tick
+                            );
+
+                        return [
+                            id,
+
+                            {
+                                stunned,
+
+                                remainingTicks,
+
+                                remainingSeconds:
+                                    remainingTicks /
+                                    TICK_RATE,
+
+                                immune:
+                                    protectedFromStun &&
+                                    !stunned,
+
+                                untilTick:
+                                    window?.untilTick ?? null,
+
+                                immuneUntilTick:
+                                    window?.immuneUntilTick ?? null,
+                            }
+                        ];
+                    })
+                );
 
         const collisionFilterDiagnostics = ENABLE_MELEE_TEST
             ? [
@@ -1560,6 +1736,8 @@ export default defineSim({
             heldMeleePoses,
 
             playerStamina,
+
+            playerStun,
 
             meleeMovementDebug:
                 Object.fromEntries(
