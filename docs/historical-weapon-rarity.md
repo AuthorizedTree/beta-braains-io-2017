@@ -497,3 +497,81 @@ Different individual weapons may possess identical randomized attributes while r
 - Combat, physics, networking, and rendering remain unchanged.
 - Weapon generation version: 2.
 - Simulation version: v35.
+## 7.14.8 — Effective Weapon Statistics
+
+Effective weapon statistics are calculated in `src/weapons/weapon-effective-statistics.ts`.
+
+The calculator combines immutable Normal weapon base statistics with the persistent modifiers belonging to an individual weapon instance.
+
+### Calculation rules
+
+- Percentage adjustments multiply the base statistic by `1 + modifier / 100`.
+- Flat adjustments add directly to the base statistic.
+- Magazine capacity and starting reserve ammunition use nearest-integer rounding.
+- Magazine capacity has a minimum of one.
+- Starting reserve ammunition has a minimum of zero.
+- Flat reload adjustments represent milliseconds and are converted to seconds.
+- Fire rate modifiers adjust rounds per second rather than directly adjusting the firing interval.
+- Flat fire rate modifiers provisionally represent rounds per second.
+- Stun and slow chances are represented as direct percentages.
+- Speed and stamina bonuses use decoded flat modifier values.
+
+### Melee statistics
+
+The height modifier increases effective weapon length by a percentage.
+
+The original weapon length is preserved separately from the calculated effective length.
+
+Weapon width and pushing speed remain unchanged.
+
+The future physics integration must avoid applying the height bonus twice.
+
+### Ranged statistics
+
+The calculator supports modifiers affecting:
+
+- Magazine capacity.
+- Starting reserve ammunition.
+- Reload duration.
+- Fire rate.
+- Projectile range.
+- Projectile knockback speed.
+- Recoil speed.
+
+Accuracy spread and projectile debris impulse remain unchanged.
+
+### Historical numerical evidence
+
+A historical Rare Uzi displayed a magazine size of 35, range of 995, and reload duration of 2.35 seconds.
+
+These values are consistent with provisional Normal statistics of 32 magazine capacity, 500 range, and 2.50 seconds reload duration, adjusted by flat modifiers of +3, +495, and -149 milliseconds.
+
+A historical Legendary weapon displayed percentage-based modifiers including approximately -36% ammunition capacity and +7% magazine capacity.
+
+The calculation layer supports both adjustment formats, but historical mixed-unit generation rules have not yet been implemented.
+
+### Determinism and validation
+
+Effective statistic calculation does not consume random numbers, reroll modifiers, or mutate weapon instances.
+
+The calculator validates instance identifiers, generation versions, modifier counts, eligibility, duplicate modifier identifiers, and modifier value ranges.
+
+Effective statistics are immutable.
+
+### Unresolved historical behavior
+
+- Exact rules determining whether generated modifiers are flat or percentage-based.
+- Historical negative modifier probabilities and ranges.
+- Exact historical ammunition rounding rules.
+- Whether Ammo total represents reserve ammunition or combined ammunition.
+- Exact relationship between bullet force and debris impulse.
+- Apparent ranged stun modifiers conflicting with earlier eligibility assumptions.
+- Exact interpretation and limits of recoil bonuses.
+
+### Implementation boundaries
+
+- Weapon generation version remains v3.
+- Simulation version remains v35.
+- Rarity probabilities remain unchanged.
+- Existing modifier generation ranges remain unchanged.
+- Actual combat, physics, inventory, and networking integration remain unchanged.
