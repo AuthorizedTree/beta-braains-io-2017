@@ -114,3 +114,62 @@ https://www.youtube.com/watch?v=I0hEmwXnjUY
 See also:
 - docs/historical-weapon-statistics.md
 - docs/weapon-integration.md
+
+## Normal Weapon Base Statistics
+
+The Normal weapon statistics registry is located at:
+
+`src/weapons/weapon-base-statistics.ts`
+
+### Normal ranged profiles
+
+| Weapon | Magazine | Reserve | Reload (s) | Fire interval (ms) | Range |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Glock | 20 | 60 | 2.00 | 140 | 700 |
+| Shotgun | 8 | 24 | 2.50 | 1200 | 300 |
+| AK-47 | 30 | 90 | 2.80 | 70 | 1300 |
+| Uzi | 32 | 96 | 2.50 | 45 | 500 |
+| Minigun | 100 | 300 | 4.50 | 100 | 1300 |
+| Sniper Rifle | 12 | 36 | 3.70 | 1900 | 1800 |
+| Potato Gun | 8 | 30 | 3.00 | 1400 | 3000 |
+
+The AK-47 profile is supported by previously recorded
+Normal rarity observations.
+
+Several other values were reconstructed by reversing
+observed rarity modifiers. Unconfirmed values are
+provisional and subject to historical correction.
+
+The Glock, Shotgun and Minigun firing intervals are
+particularly dependent on unconfirmed modifier units.
+
+The historical Ammo total field has not been
+conclusively identified as reserve ammunition.
+
+### Normal melee profiles
+
+All six melee weapons inherit their calibrated
+physical dimensions from the existing definitions.
+
+Normal weapons have zero height bonus.
+
+### Physics preservation
+
+Existing projectile knockback, debris impulse,
+recoil and weapon accuracy configurations are retained
+as provisional recreation baselines.
+
+Sniper Rifle and Potato Gun projectiles retain zero
+initial angular deviation.
+
+### Architecture
+
+Normal statistics are immutable shared configurations.
+
+Randomized modifiers belong to individual weapon
+instances and must not modify shared base statistics.
+
+The Normal statistics registry is not yet connected
+to the authoritative combat simulation.
+
+Gameplay integration will occur in later steps.
