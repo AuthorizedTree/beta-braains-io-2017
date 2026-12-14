@@ -38,15 +38,21 @@ export const MELEE_SPRITE_LAYOUT = {
                 "sourceHeight":  58,
                 "rotationDegrees":  90
             },
-    "katana":  {
-                   "imageWidth":  66,
-                   "imageHeight":  379,
-                   "sourceX":  0,
-                   "sourceY":  3,
-                   "sourceWidth":  66,
-                   "sourceHeight":  375,
-                   "rotationDegrees":  90
-               },
+    "katana": {
+                imageWidth: 18,
+
+                imageHeight: 128,
+
+                sourceX: 0,
+
+                sourceY: 0,
+
+                sourceWidth: 18,
+
+                sourceHeight: 128,
+
+                rotationDegrees: 90
+            },
     "swordfish":  {
                       "imageWidth":  46,
                       "imageHeight":  126,

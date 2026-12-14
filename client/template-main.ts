@@ -280,6 +280,20 @@ const meleeSpriteImages =
         loadImageAsset
     );
 
+// Inspect successfully loaded melee sprites.
+console.table(
+    Array.from(
+        meleeSpriteImages.entries(),
+        ([key, image]) => ({
+            key,
+            src: image.src,
+            loaded: image.complete,
+            width: image.naturalWidth,
+            height: image.naturalHeight
+        })
+    )
+);
+
 hud.textContent =
     "Loading ranged weapon sprites...";
 

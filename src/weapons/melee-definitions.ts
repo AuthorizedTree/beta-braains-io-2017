@@ -130,7 +130,7 @@ export const MELEE_WEAPON_DEFINITIONS:
 
         katana:
             defineWeapon(
-                "katana", "Katana", 82, 8, 110
+                "katana", "Katana", 72, 8, 110
             ),
 
         swordfish:

@@ -150,7 +150,8 @@ export function attachMeleeFixture(
                 COLLISION_BITS.MELEE_WEAPON,
 
             filterMaskBits:
-                COLLISION_BITS.ENVIRONMENT_OBJECT
+                COLLISION_BITS.ENVIRONMENT_OBJECT |
+                COLLISION_BITS.ZOMBIE
         }
     );
 
