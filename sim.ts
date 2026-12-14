@@ -70,8 +70,8 @@ import {
 } from "./src/physics/collision-filters.ts";
 
 import {
-    createHeldMeleePoses
-} from "./src/weapons/held-melee.ts";
+    createEquippedMeleePoses
+} from "./src/weapons/melee-equipment-render-state.ts";
 
 import {
     synchronizeMeleePhysics,
@@ -180,11 +180,11 @@ import {
 
 // Development-only multiplayer physics fixture.
 // Keep disabled during normal Fortress gameplay.
-const ENABLE_ENVIRONMENT_SYNC_TEST = false;
+const ENABLE_ENVIRONMENT_SYNC_TEST = true;
 
 // Development-only human and zombie testing.
 // Keep disabled during ordinary Fortress gameplay.
-const ENABLE_FACTION_TEST = false;
+const ENABLE_FACTION_TEST = true;
 
 // Temporary development-only knockback control.
 const ENABLE_KNOCKBACK_TEST = false;
@@ -201,9 +201,9 @@ const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
-    MeleeWeaponId = "crowbar";
+    MeleeWeaponId = "katana";
 
-const DEVELOPMENT_MELEE_HEIGHT_BONUS = 0;
+const DEVELOPMENT_MELEE_HEIGHT_BONUS = 50;
 
 /**
  * Resolve weapon permissions using
@@ -1311,19 +1311,28 @@ export default defineSim({
                 gameplayRules.allowInfectionContactDetection
             );
 
-        const heldMeleePoses =
-            createHeldMeleePoses(
-                state.players,
+            const meleeRenderEnabled =
+                ENABLE_MELEE_TEST &&
+                gameplayRules.mode === "development-test" &&
+                gameplayRules.allowWeaponKnockback;
 
-                world,
+            const heldMeleePoses =
+                createEquippedMeleePoses(
+                    state.players,
 
-                {
-                    ...MELEE_TEST_SETTINGS,
+                    world,
 
-                    enabled:
-                        weaponPermissions.meleeEnabled
-                }
-            );
+                    state.meleeEquipment,
+
+                    {
+                        ...MELEE_TEST_SETTINGS,
+
+                        enabled: meleeRenderEnabled,
+                    },
+
+                    ENABLE_RANDOMIZED_MELEE_TEST
+                );
+
 
         const collisionFilterDiagnostics = ENABLE_MELEE_TEST
             ? [

@@ -731,3 +731,54 @@ Simulation version: 36.
 Tick rate: 20 Hz.
 
 Synchronized input size: 8 bytes.
+
+## 7.14.9.11 — Individual Melee Weapon Rendering
+
+### Equipment-aware rendering
+
+Individual melee rendering poses are generated through `src/weapons/melee-equipment-render-state.ts`.
+
+The rendering system retrieves the effective statistics of each player's authoritative equipped weapon.
+
+The existing held melee pose generator is reused to preserve weapon positioning, orientation, and geometry conventions.
+
+### Height synchronization
+
+Both physical melee fixture synchronization and melee rendering consume the same individual weapon height modifier.
+
+The rendered weapon dimensions reflect the calculated effective weapon length.
+
+The height modifier must not be applied again by the browser renderer.
+
+Weapon thickness and the established sprite orientation remain unchanged.
+
+### Rendering permissions
+
+Randomized melee rendering requires an eligible living human with an equipped weapon instance.
+
+Unarmed players, zombies, inactive players, and players without physical bodies do not receive randomized melee poses.
+
+The original fixed-height development fixture remains supported.
+
+### Determinism
+
+Rendering does not allocate weapon instances, advance the instance allocator, regenerate modifiers, or mutate authoritative player state.
+
+Player iteration occurs in stable identifier order.
+
+### Implementation boundaries
+
+- Individual melee rendering is synchronized with equipped weapon statistics.
+- Physical melee collision behavior remains unchanged.
+- Movement speed bonuses remain pending.
+- Stamina bonuses remain pending.
+- Stun effects remain pending.
+- Slow effects remain pending.
+
+Weapon generation version: 4.
+
+Simulation version: 36.
+
+Tick rate: 20 Hz.
+
+Input packet size: 8 bytes.
