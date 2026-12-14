@@ -1,3 +1,8 @@
+import {
+    createMeleeEquipmentState,
+    type MeleeEquipmentState,
+} from "../weapons/melee-equipment-state.ts";
+
 import type {
     RangedReloadPressState
 } from "../weapons/ranged-reload.ts";
@@ -57,6 +62,7 @@ export interface GameState {
     rangedProjectiles: RangedProjectileState;
     rangedAmmunition: RangedAmmunitionState;
     rangedReloadPresses: RangedReloadPressState;
+    meleeEquipment: MeleeEquipmentState;
 }
 
 export function createGameState(
@@ -75,5 +81,6 @@ export function createGameState(
         rangedProjectiles: createRangedProjectileState(),
         rangedAmmunition: createRangedAmmunitionState(),
         rangedReloadPresses: {},
+        meleeEquipment: createMeleeEquipmentState(),
     };
 }

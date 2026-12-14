@@ -681,3 +681,53 @@ Version-3 generated weapon configurations are not automatically reinterpreted us
 Weapon generation version: 4.
 
 Simulation version: v35.
+
+## 7.14.9 — Melee Modifier Integration: Equipment and Physical Height
+
+### Authoritative equipment state
+
+Individual melee equipment is managed in `src/weapons/melee-equipment-state.ts`.
+
+The authoritative game state contains an equipped weapon collection and a deterministic instance ID allocator.
+
+Weapons are allocated in stable player identifier order. Existing equipped weapons retain their identity and generated modifiers across simulation ticks.
+
+The development seed is derived deterministically from the allocated instance ID. This is a temporary development policy rather than the final world loot generation policy.
+
+### Physical melee height
+
+The effective height modifier is supplied to the existing physical melee fixture synchronization system.
+
+The existing melee geometry calculation applies the percentage-based height bonus exactly once.
+
+Modified weapon length affects physical collision reach. Weapon width, holding gap, player collision radius, and existing collision permissions remain unchanged.
+
+Existing sideways pushing, rotational pushing, debris collision, and infection restrictions are preserved.
+
+### Equipment lifecycle
+
+Inactive players, zombies, disconnected players, and players outside the permitted development mode cannot retain equipped development melee weapons.
+
+Removed development weapon identifiers are not reused.
+
+Actual inventory transfer, item dropping, and pickup operations remain unimplemented.
+
+### Implementation boundaries
+
+- Individual melee equipment state is integrated.
+- Deterministic instance allocation is integrated.
+- Generated melee height modifiers are connected to physics.
+- Modified melee sprite rendering remains pending.
+- Movement speed bonuses remain pending.
+- Stamina bonuses remain pending.
+- Stun effects remain pending.
+- Slow effects remain pending.
+- Final world loot allocation remains pending.
+
+Weapon generation version: 4.
+
+Simulation version: 36.
+
+Tick rate: 20 Hz.
+
+Synchronized input size: 8 bytes.

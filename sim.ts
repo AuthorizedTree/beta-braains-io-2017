@@ -9,6 +9,13 @@
  */
 
 import {
+    synchronizeAllDevelopmentMeleeEquipment,
+    getEquippedMeleeWeapon,
+    getEquippedMeleeStatistics,
+    clearEquippedMeleeWeapon,
+} from "./src/weapons/melee-equipment-state.ts";
+
+import {
     getDevelopmentWeaponPermissions
 } from "./src/weapons/weapon-permissions.ts";
 
@@ -183,7 +190,9 @@ const ENABLE_FACTION_TEST = false;
 const ENABLE_KNOCKBACK_TEST = false;
 
 // Development-only held melee fixture.
-const ENABLE_MELEE_TEST = false;
+const ENABLE_MELEE_TEST = true;
+
+const ENABLE_RANDOMIZED_MELEE_TEST = true;
 
 // Development-only ranged weapon testing.
 const ENABLE_RANGED_TEST = false;
@@ -192,7 +201,7 @@ const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
-    MeleeWeaponId = "katana";
+    MeleeWeaponId = "crowbar";
 
 const DEVELOPMENT_MELEE_HEIGHT_BONUS = 0;
 
@@ -266,7 +275,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "35",
+    version: "36",
 
     tickRate: TICK_RATE,
 
@@ -598,6 +607,11 @@ export default defineSim({
             world.destroyBody(body);
         }
 
+        clearEquippedMeleeWeapon(
+            state.meleeEquipment,
+            id
+        );
+
         delete state.players[id];
             },
 
@@ -711,6 +725,22 @@ export default defineSim({
         const gameplayRules = getGameplayRules(
             state.mapId,
             ENABLE_FACTION_TEST
+        );
+
+        const meleeEquipmentEnabled =
+            ENABLE_MELEE_TEST &&
+            gameplayRules.mode === "development-test" &&
+            gameplayRules.allowWeaponKnockback;
+
+        synchronizeAllDevelopmentMeleeEquipment(
+            state.meleeEquipment,
+
+            state.players,
+
+            meleeEquipmentEnabled &&
+                ENABLE_RANDOMIZED_MELEE_TEST,
+
+            DEVELOPMENT_MELEE_WEAPON_ID
         );
 
         const weaponPermissions =
@@ -878,6 +908,26 @@ export default defineSim({
                     player.alive
             );
 
+            const meleeStatistics =
+                ENABLE_RANDOMIZED_MELEE_TEST
+                    ? getEquippedMeleeStatistics(
+                        state.meleeEquipment,
+                        id
+                    )
+                    : undefined;
+
+            const meleePhysicsEnabled =
+                meleeEquipmentEnabled &&
+                (
+                    !ENABLE_RANDOMIZED_MELEE_TEST ||
+                    meleeStatistics !== undefined
+                );
+
+            const meleeHeightBonus =
+                ENABLE_RANDOMIZED_MELEE_TEST
+                    ? meleeStatistics?.heightBonus ?? 0
+                    : DEVELOPMENT_MELEE_HEIGHT_BONUS;
+
             synchronizeMeleePhysics(
                 body,
 
@@ -885,11 +935,11 @@ export default defineSim({
 
                 player,
 
-                weaponPermissions.meleeEnabled,
+                meleePhysicsEnabled,
 
                 DEVELOPMENT_MELEE_WEAPON_ID,
 
-                DEVELOPMENT_MELEE_HEIGHT_BONUS,
+                meleeHeightBonus,
 
                 SCALE,
 
@@ -975,6 +1025,11 @@ export default defineSim({
                     continue;
                 }
 
+                clearEquippedMeleeWeapon(
+                    state.meleeEquipment,
+                    result.humanId
+                );
+
                 // Remove ranged weapon firing cooldown.
                 delete state.rangedFireCooldowns[
                     infectedPlayer.body
@@ -1044,6 +1099,12 @@ export default defineSim({
         if (!body) {
             return "none";
         }
+
+        const equippedMelee =
+            getEquippedMeleeWeapon(
+                state.meleeEquipment,
+                id
+            );
 
         const position = body.getPosition();
         const velocity = body.getLinearVelocity();
@@ -1133,8 +1194,32 @@ export default defineSim({
 
                         projectile.bounceUntilTick ?? null
                     ])
-            )
+            ),
+
+            // Individual melee equipment fingerprint.
+            JSON.stringify([
+                state.meleeEquipment.nextInstanceId,
+
+                equippedMelee?.instanceId ?? null,
+
+                equippedMelee?.generationVersion ?? null,
+
+                equippedMelee?.weaponId ?? null,
+
+                equippedMelee?.rarity ?? null,
+
+                equippedMelee?.seed ?? null,
+
+                equippedMelee?.modifiers.map(
+                    modifier => [
+                        modifier.modifierId,
+                        modifier.scaledValue
+                    ]
+                ) ?? []
+            ]),
+
             ].join(",");
+
     },
 
     /**
