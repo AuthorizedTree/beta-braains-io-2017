@@ -173,20 +173,20 @@ import {
 
 // Development-only multiplayer physics fixture.
 // Keep disabled during normal Fortress gameplay.
-const ENABLE_ENVIRONMENT_SYNC_TEST = true;
+const ENABLE_ENVIRONMENT_SYNC_TEST = false;
 
 // Development-only human and zombie testing.
 // Keep disabled during ordinary Fortress gameplay.
-const ENABLE_FACTION_TEST = true;
+const ENABLE_FACTION_TEST = false;
 
 // Temporary development-only knockback control.
 const ENABLE_KNOCKBACK_TEST = false;
 
 // Development-only held melee fixture.
-const ENABLE_MELEE_TEST = true;
+const ENABLE_MELEE_TEST = false;
 
 // Development-only ranged weapon testing.
-const ENABLE_RANGED_TEST = true;
+const ENABLE_RANGED_TEST = false;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
