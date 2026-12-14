@@ -454,20 +454,46 @@ test("weapon bonuses do not amplify existing zombie knockback", () => {
     );
 });
 
+
 test("removing equipped melee weapons removes their movement bonus", () => {
     const player = createHuman();
 
     const equipment =
         createMeleeEquipmentState();
 
-    // Legendary melee weapons currently receive
-    // every eligible melee modifier.
+    // Find a deterministic weapon instance
+    // containing an actual positive speed modifier.
+    let weapon;
+
+    for (let seed = 0; seed < 10000; seed++) {
+        const candidate =
+            createWeaponInstance(
+                1,
+                "katana",
+                seed,
+            );
+
+        const hasSpeedBonus =
+            candidate.modifiers.some(
+                modifier =>
+                    modifier.modifierId === "speed" &&
+                    modifier.scaledValue > 0,
+            );
+
+        if (hasSpeedBonus) {
+            weapon = candidate;
+
+            break;
+        }
+    }
+
+    assert.ok(
+        weapon,
+        "Expected to find a weapon with a speed bonus",
+    );
+
     equipment.equipped["player:alice"] =
-        createWeaponInstance(
-            1,
-            "katana",
-            12345,
-        );
+        weapon;
 
     equipment.nextInstanceId = 2;
 
@@ -492,9 +518,7 @@ test("removing equipped melee weapons removes their movement bonus", () => {
     const equipped =
         calculatePlayerMovementVelocity(
             player,
-
             SCALE,
-
             statistics.speedBonus,
         );
 
@@ -513,6 +537,11 @@ test("removing equipped melee weapons removes their movement bonus", () => {
             "alice",
         )?.speedBonus ?? 0;
 
+    assert.equal(
+        remainingBonus,
+        0,
+    );
+
     const unequipped =
         calculatePlayerMovementVelocity(
             player,
@@ -525,6 +554,7 @@ test("removing equipped melee weapons removes their movement bonus", () => {
         original,
     );
 });
+
 
 test("repeated movement calculations do not accumulate speed bonuses", () => {
     const player = createHuman();

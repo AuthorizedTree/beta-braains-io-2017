@@ -1,3 +1,6 @@
+import {
+    WEAPON_EFFECT_DURATIONS,
+} from "./weapon-effect-durations.ts";
 
 import {
     getNormalWeaponStatistics,
@@ -53,6 +56,10 @@ export interface EffectiveWeaponCommonStatistics {
     readonly stunChancePercent: number;
 
     readonly slowChancePercent: number;
+
+    readonly stunDurationSeconds: number;
+
+    readonly slowDurationSeconds: number;
 }
 
 /**
@@ -517,6 +524,76 @@ function calculateCommonStatistics(
     instance: WeaponInstance,
     modifiers: ModifierLookup,
 ): EffectiveWeaponCommonStatistics {
+
+    const stunChanceModifier =
+        instance.modifiers.find(
+            modifier =>
+                modifier.modifierId === "stunChance",
+        );
+
+    const slowChanceModifier =
+        instance.modifiers.find(
+            modifier =>
+                modifier.modifierId === "slowChance",
+        );
+
+    const stunDurationModifier =
+        instance.modifiers.find(
+            modifier =>
+                modifier.modifierId === "stunDuration",
+        );
+
+    const slowDurationModifier =
+        instance.modifiers.find(
+            modifier =>
+                modifier.modifierId === "slowDuration",
+        );
+
+    const hasPositiveStunChance =
+        stunChanceModifier !== undefined &&
+
+        stunChanceModifier.scaledValue > 0;
+
+    const hasPositiveSlowChance =
+        slowChanceModifier !== undefined &&
+
+        slowChanceModifier.scaledValue > 0;
+
+    const stunDurationSeconds =
+        stunDurationModifier
+            ? decodeWeaponModifierValue(
+                stunDurationModifier.modifierId,
+
+                stunDurationModifier.scaledValue,
+
+                instance.rarity,
+            ) / 1000
+
+            : hasPositiveStunChance
+                ? WEAPON_EFFECT_DURATIONS
+                    .stun.fallbackSeconds
+
+                : WEAPON_EFFECT_DURATIONS
+                    .stun.defaultSeconds;
+
+    const slowDurationSeconds =
+        slowDurationModifier
+            ? decodeWeaponModifierValue(
+                slowDurationModifier.modifierId,
+
+                slowDurationModifier.scaledValue,
+
+                instance.rarity,
+            ) / 1000
+
+            : hasPositiveSlowChance
+                ? WEAPON_EFFECT_DURATIONS
+                    .slow.fallbackSeconds
+
+                : WEAPON_EFFECT_DURATIONS
+                    .slow.defaultSeconds;
+
+
     return {
         instanceId: instance.instanceId,
 
@@ -543,6 +620,10 @@ function calculateCommonStatistics(
             modifiers,
             "slowChance",
         ),
+
+        stunDurationSeconds,
+
+        slowDurationSeconds,
     };
 }
 

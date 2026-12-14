@@ -215,15 +215,44 @@ export function calculatePlayerVelocityWithKnockback(
 
     allowKnockback: boolean,
 
-    weaponSpeedBonus: number = 0
+    weaponSpeedBonus: number = 0,
+    
+    voluntaryMovementMultiplier: number = 1,
 
 ): PlayerMovementVelocity {
-    const movement =
+    if (
+        !Number.isFinite(
+            voluntaryMovementMultiplier,
+        ) ||
+
+        voluntaryMovementMultiplier < 0 ||
+
+        voluntaryMovementMultiplier > 1
+    ) {
+        throw new RangeError(
+            "Voluntary movement multiplier must be between zero and one",
+        );
+    }
+
+    const requestedMovement =
         calculatePlayerMovementVelocity(
             player,
+
             scale,
+
             weaponSpeedBonus,
         );
+
+    const movement = {
+        x:
+            requestedMovement.x *
+            voluntaryMovementMultiplier,
+
+        y:
+            requestedMovement.y *
+            voluntaryMovementMultiplier,
+    };
+
 
     if (
         !allowKnockback ||

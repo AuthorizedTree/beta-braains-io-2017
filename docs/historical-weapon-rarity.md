@@ -972,3 +972,77 @@ Simulation version: 39.
 Tick rate: 20 Hz.
 
 Input packet size: 8 bytes.
+
+## 7.14.9.15 — Individual Effect Durations and Deterministic Slow Effects
+
+### Weapon generation version 5
+
+The weapon modifier registry now contains fourteen modifier identifiers.
+
+Melee weapons have seven eligible modifiers. Ranged weapons have thirteen eligible modifiers.
+
+The new modifier identifiers are stunDuration and slowDuration.
+
+Existing rarity probabilities and modifier count ranges remain unchanged.
+
+Individual Legendary melee weapons may receive five or six modifiers from seven eligible modifiers.
+
+### Individual effect duration statistics
+
+Stun chance and stun duration are separate weapon statistics.
+
+Slow chance and slow duration are separate weapon statistics.
+
+Duration modifiers are stored in integer milliseconds and converted into seconds for effective weapon statistics.
+
+Weapons without a duration modifier use the configured default duration.
+
+Weapons without an effect chance cannot activate that effect, even if they contain a duration modifier.
+
+Default stun duration: 0.5 seconds.
+
+Maximum generated stun duration: 1.5 seconds.
+
+Default slow duration: 1 second.
+
+Maximum generated slow duration: 3 seconds.
+
+### Deterministic slow effects
+
+Slow effects use authoritative weapon-to-zombie physical contacts.
+
+Continuous physical contact does not repeatedly activate effect probability rolls.
+
+Stun and slow use separate deterministic probability streams and independent serialized state.
+
+Successful slow effects reduce voluntary movement speed by 50%.
+
+External knockback and physical collisions remain unaffected.
+
+Recovery immunity lasts 0.5 seconds.
+
+### Interaction between effects
+
+Stun takes priority over slow while both are active.
+
+Both effect timers continue independently.
+
+Slow can remain active after stun expires.
+
+### Rendering and future inventory integration
+
+The browser exposes individual weapon effect chances and durations.
+
+Temporary visual indicators represent active stun and slow effects.
+
+The future inventory system must display stun chance, stun duration, slow chance, and slow duration as separate statistics.
+
+The current ranges, slow strength, recovery immunity, and visual indicators are provisional reconstruction decisions.
+
+Weapon generation version: 5.
+
+Simulation version: 40.
+
+Tick rate: 20 Hz.
+
+Input packet size: 8 bytes.

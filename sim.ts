@@ -27,6 +27,26 @@ import {
 } from "./src/combat/melee-stun-state.ts";
 
 import {
+    maintainMeleeSlowState,
+
+    processMeleeSlowContacts,
+
+    getSlowMovementMultiplier,
+
+    isPlayerSlowed,
+
+    isPlayerSlowProtected,
+
+    getRemainingSlowTicks,
+
+    getMeleeSlowWindow,
+
+    clearMeleeSlowPlayer,
+
+    createMeleeSlowSnapshot,
+} from "./src/combat/melee-slow-state.ts";
+
+import {
     collectMeleeStunContacts,
 } from "./src/combat/melee-stun-contacts.ts";
 
@@ -224,6 +244,8 @@ const ENABLE_RANDOMIZED_MELEE_TEST = true;
 
 const ENABLE_MELEE_STUN_TEST = true;
 
+const ENABLE_MELEE_SLOW_TEST = true;
+
 // Development-only ranged weapon testing.
 const ENABLE_RANGED_TEST = false;
 
@@ -305,7 +327,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "39",
+    version: "40",
 
     tickRate: TICK_RATE,
 
@@ -648,6 +670,12 @@ export default defineSim({
             id
         );
 
+        clearMeleeSlowPlayer(
+            state.meleeSlow,
+
+            id
+        );
+
         delete state.players[id];
             },
 
@@ -797,6 +825,23 @@ export default defineSim({
             state.tick,
 
             meleeStunEnabled
+        );
+
+        const meleeSlowEnabled =
+            ENABLE_MELEE_SLOW_TEST &&
+
+            ENABLE_RANDOMIZED_MELEE_TEST &&
+
+            meleeEquipmentEnabled;
+
+        maintainMeleeSlowState(
+            state.meleeSlow,
+
+            state.players,
+
+            state.tick,
+
+            meleeSlowEnabled
         );
 
         const weaponPermissions =
@@ -1037,8 +1082,7 @@ export default defineSim({
                     ? meleeStatistics?.speedBonus ?? 0
                     : 0;
         
-            // Determine whether voluntary movement
-            // is currently restricted by stun.
+            // Resolve active deterministic stun effects.
             const stunned =
                 meleeStunEnabled &&
 
@@ -1050,24 +1094,29 @@ export default defineSim({
                     state.tick
                 );
 
-            // Use a temporary movement view.
-            //
-            // Do not overwrite the player's synchronized
-            // movement input while stunned.
-            const movementPlayer =
+            // Slow restricts voluntary movement only.
+            const slowMultiplier =
+                meleeSlowEnabled
+                    ? getSlowMovementMultiplier(
+                        state.meleeSlow,
+
+                        id,
+
+                        state.tick
+                    )
+                    : 1;
+
+            // Stun takes priority over slow.
+            const voluntaryMovementMultiplier =
                 stunned
-                    ? {
-                        ...player,
+                    ? 0
+                    : slowMultiplier;
 
-                        move: [0, 0] as typeof player.move
-                    }
-                    : player;
-
-            // Preserve external knockback independently
-            // of voluntary movement restrictions.
+            // Preserve synchronized input and
+            // external knockback independently.
             const velocity =
                 calculatePlayerVelocityWithKnockback(
-                    movementPlayer,
+                    player,
 
                     SCALE,
 
@@ -1075,7 +1124,9 @@ export default defineSim({
 
                     gameplayRules.allowWeaponKnockback,
 
-                    meleeSpeedBonus
+                    meleeSpeedBonus,
+
+                    voluntaryMovementMultiplier
                 );
 
             body.setLinearVelocity(
@@ -1084,6 +1135,7 @@ export default defineSim({
                     velocity.y
                 )
             );
+
         }
         
 
@@ -1192,9 +1244,9 @@ export default defineSim({
             }
         }
         
-        // Collect actual physical melee contacts
-        // after physics and infection resolution.
-        const meleeStunContacts =
+        // Collect actual physical weapon contacts
+        // once for both temporary combat effects.
+        const meleeEffectContacts =
             collectMeleeStunContacts(
                 state.players,
 
@@ -1202,17 +1254,15 @@ export default defineSim({
 
                 state.meleeEquipment,
 
-                meleeStunEnabled
+                meleeStunEnabled ||
+                meleeSlowEnabled
             );
 
-        // Process newly established weapon contacts.
-        //
-        // Successful stuns begin on the next
-        // simulation tick.
+        // Process individual stun effects.
         processMeleeStunContacts(
             state.meleeStun,
 
-            meleeStunContacts,
+            meleeEffectContacts,
 
             state.players,
 
@@ -1221,6 +1271,21 @@ export default defineSim({
             TICK_RATE,
 
             meleeStunEnabled
+        );
+
+        // Independently process individual slow effects.
+        processMeleeSlowContacts(
+            state.meleeSlow,
+
+            meleeEffectContacts,
+
+            state.players,
+
+            state.tick,
+
+            TICK_RATE,
+
+            meleeSlowEnabled
         );
         
         // NEW: Recalculate hidden item coverage
@@ -1376,6 +1441,12 @@ export default defineSim({
             JSON.stringify(
                 createMeleeStunSnapshot(
                     state.meleeStun
+                )
+            ),
+
+            JSON.stringify(
+                createMeleeSlowSnapshot(
+                    state.meleeSlow
                 )
             ),
 
@@ -1591,54 +1662,126 @@ export default defineSim({
                     })
                 );
 
-        const collisionFilterDiagnostics = ENABLE_MELEE_TEST
-            ? [
-                ...Object.entries(state.players).map(
-                    ([id, player]) => ({
-                        id,
-                        bodyId: player.body
+            const playerSlow =
+                Object.fromEntries(
+                    playerIds.map(id => {
+                        const window =
+                            getMeleeSlowWindow(
+                                state.meleeSlow,
+
+                                id
+                            );
+
+                        const slowed =
+                            isPlayerSlowed(
+                                state.meleeSlow,
+
+                                id,
+
+                                state.tick
+                            );
+
+                        const remainingTicks =
+                            getRemainingSlowTicks(
+                                state.meleeSlow,
+
+                                id,
+
+                                state.tick
+                            );
+
+                        const protectedFromSlow =
+                            isPlayerSlowProtected(
+                                state.meleeSlow,
+
+                                id,
+
+                                state.tick
+                            );
+
+                        return [
+                            id,
+
+                            {
+                                slowed,
+
+                                movementMultiplier:
+                                    getSlowMovementMultiplier(
+                                        state.meleeSlow,
+
+                                        id,
+
+                                        state.tick
+                                    ),
+
+                                remainingTicks,
+
+                                remainingSeconds:
+                                    remainingTicks /
+                                    TICK_RATE,
+
+                                immune:
+                                    protectedFromSlow &&
+                                    !slowed,
+
+                                untilTick:
+                                    window?.untilTick ?? null,
+
+                                immuneUntilTick:
+                                    window?.immuneUntilTick ?? null,
+                            }
+                        ];
                     })
-                ),
+                );
 
-                ...environmentObjects.map(object => ({
-                    id: object.id,
-                    bodyId: object.bodyId
-                }))
-            ].map(entry => {
-                const body = world.bodyOf(entry.bodyId);
+            const collisionFilterDiagnostics = ENABLE_MELEE_TEST
+                ? [
+                    ...Object.entries(state.players).map(
+                        ([id, player]) => ({
+                            id,
+                            bodyId: player.body
+                        })
+                    ),
 
-                const fixtures = [];
+                    ...environmentObjects.map(object => ({
+                        id: object.id,
+                        bodyId: object.bodyId
+                    }))
+                ].map(entry => {
+                    const body = world.bodyOf(entry.bodyId);
 
-                if (body) {
-                    let fixture = body.getFixtureList();
+                    const fixtures = [];
 
-                    while (fixture) {
-                        fixtures.push({
-                            shape:
-                                fixture.getShape().getType(),
+                    if (body) {
+                        let fixture = body.getFixtureList();
 
-                            category:
-                                fixture.getFilterCategoryBits(),
+                        while (fixture) {
+                            fixtures.push({
+                                shape:
+                                    fixture.getShape().getType(),
 
-                            mask:
-                                fixture.getFilterMaskBits(),
+                                category:
+                                    fixture.getFilterCategoryBits(),
 
-                            sensor:
-                                fixture.isSensor(),
+                                mask:
+                                    fixture.getFilterMaskBits(),
 
-                            density:
-                                fixture.getDensity()
-                        });
+                                sensor:
+                                    fixture.isSensor(),
 
-                        fixture = fixture.getNext();
+                                density:
+                                    fixture.getDensity()
+                            });
+
+                            fixture = fixture.getNext();
+                        }
                     }
-                }
 
-                return {
-                    ...entry,
-                    fixtures
-                };
-            })
+                    return {
+                        ...entry,
+                        fixtures
+                    };
+                })
             : [];
 
         return {
@@ -1739,6 +1882,8 @@ export default defineSim({
 
             playerStun,
 
+            playerSlow,
+
             meleeMovementDebug:
                 Object.fromEntries(
                     playerIds.map(id => {
@@ -1794,6 +1939,18 @@ export default defineSim({
 
                                 heightBonus:
                                     statistics?.heightBonus ?? 0,
+
+                                stunChancePercent:
+                                    statistics?.stunChancePercent ?? 0,
+
+                                stunDurationSeconds:
+                                    statistics?.stunDurationSeconds ?? 0,
+
+                                slowChancePercent:
+                                    statistics?.slowChancePercent ?? 0,
+
+                                slowDurationSeconds:
+                                    statistics?.slowDurationSeconds ?? 0,
                             }
                         ];
                     })

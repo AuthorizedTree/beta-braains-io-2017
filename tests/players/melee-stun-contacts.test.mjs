@@ -270,6 +270,24 @@ test("physical contact retrieves individual weapon stun chance", () => {
 
         statistics.stunChancePercent,
     );
+
+    assert.equal(
+        contacts[0].durationSeconds,
+
+        statistics.stunDurationSeconds,
+    );
+
+    assert.equal(
+        contacts[0].slowChancePercent,
+
+        statistics.slowChancePercent,
+    );
+
+    assert.equal(
+        contacts[0].slowDurationSeconds,
+
+        statistics.slowDurationSeconds,
+    );
 });
 
 test("separated physical bodies produce no stun contact", () => {

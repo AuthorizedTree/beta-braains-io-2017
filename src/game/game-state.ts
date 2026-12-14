@@ -1,4 +1,10 @@
 import {
+    createMeleeSlowState,
+
+    type MeleeSlowState,
+} from "../combat/melee-slow-state.ts";
+
+import {
     createMeleeStunState,
 
     type MeleeStunState,
@@ -70,6 +76,7 @@ export interface GameState {
     rangedReloadPresses: RangedReloadPressState;
     meleeEquipment: MeleeEquipmentState;
     meleeStun: MeleeStunState;
+    meleeSlow: MeleeSlowState;
 }
 
 export function createGameState(
@@ -90,5 +97,6 @@ export function createGameState(
         rangedReloadPresses: {},
         meleeEquipment: createMeleeEquipmentState(),
         meleeStun: createMeleeStunState(),
+        meleeSlow: createMeleeSlowState(),
     };
 }

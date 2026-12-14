@@ -20,6 +20,10 @@ export const WEAPON_MODIFIER_IDS = Object.freeze([
     "slowChance",
     "speed",
     "stamina",
+    
+    // NEW: Individual effect durations.
+    "stunDuration",
+    "slowDuration",
 ] as const);
 
 export type WeaponModifierId =
@@ -35,6 +39,8 @@ const DEFAULT_MELEE_MODIFIERS: readonly WeaponModifierId[] =
         "slowChance",
         "speed",
         "stamina",
+        "stunDuration",
+        "slowDuration",
     ]);
 
 /**
@@ -53,6 +59,8 @@ const DEFAULT_RANGED_MODIFIERS: readonly WeaponModifierId[] =
         "slowChance",
         "speed",
         "stamina",
+        "stunDuration",
+        "slowDuration",
     ]);
 
 /**

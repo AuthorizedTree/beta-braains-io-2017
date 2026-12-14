@@ -39,17 +39,19 @@ const rangedOnlyModifiers = [
 
 const sharedModifiers = [
     "stunChance",
+    "stunDuration",
     "slowChance",
+    "slowDuration",
     "speed",
     "stamina",
 ];
 
-test("registers all twelve weapon modifier identifiers", () => {
-    assert.equal(WEAPON_MODIFIER_IDS.length, 12);
+test("registers all fourteen weapon modifier identifiers", () => {
+    assert.equal(WEAPON_MODIFIER_IDS.length, 14);
 
     assert.equal(
         new Set(WEAPON_MODIFIER_IDS).size,
-        12,
+        14,
     );
 });
 
@@ -134,20 +136,20 @@ test("all weapons support provisional shared modifiers", () => {
     }
 });
 
-test("every melee weapon has five eligible modifiers", () => {
+test("every melee weapon has seven eligible modifiers", () => {
     for (const weaponId of meleeWeaponIds) {
         assert.equal(
             getEligibleWeaponModifiers(weaponId).length,
-            5,
+            7,
         );
     }
 });
 
-test("every ranged weapon has eleven eligible modifiers", () => {
+test("every ranged weapon has thirteen eligible modifiers", () => {
     for (const weaponId of rangedWeaponIds) {
         assert.equal(
             getEligibleWeaponModifiers(weaponId).length,
-            11,
+            13,
         );
     }
 });

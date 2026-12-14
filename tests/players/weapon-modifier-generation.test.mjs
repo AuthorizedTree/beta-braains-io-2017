@@ -83,7 +83,7 @@ test("normal weapons never receive randomized modifiers", () => {
 test("fixed seed produces the expected reference weapon", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
-        4,
+        5,
     );
 
     const result = generateWeaponRoll(
@@ -92,7 +92,7 @@ test("fixed seed produces the expected reference weapon", () => {
     );
 
     assert.deepEqual(result, {
-        generationVersion: 4,
+        generationVersion: 5,
         weaponId: "katana",
         rarity: "normal",
         seed: 0,

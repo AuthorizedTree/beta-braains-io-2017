@@ -202,6 +202,54 @@ export const WEAPON_MODIFIER_RANGE_DEFINITIONS:
             createRange("flat", 1, 6, 16),
             createRange("flat", 1, 10, 30),
         ),
+        // Individual stun duration in milliseconds.
+        stunDuration: createDefinition(
+            createRange(
+                "flat",
+                1,
+                500,
+                750,
+            ),
+
+            createRange(
+                "flat",
+                1,
+                750,
+                1000,
+            ),
+
+            createRange(
+                "flat",
+                1,
+                1000,
+                1500,
+            ),
+        ),
+
+        // Individual slow duration in milliseconds.
+        slowDuration: createDefinition(
+            createRange(
+                "flat",
+                1,
+                1000,
+                1500,
+            ),
+
+            createRange(
+                "flat",
+                1,
+                1500,
+                2000,
+            ),
+
+            createRange(
+                "flat",
+                1,
+                2000,
+                3000,
+            ),
+        ),
+
     });
 
 /**

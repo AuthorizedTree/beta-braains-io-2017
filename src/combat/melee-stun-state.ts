@@ -1,3 +1,6 @@
+import {
+    WEAPON_EFFECT_DURATIONS,
+} from "../weapons/weapon-effect-durations.ts";
 
 import type {
     PlayerState,
@@ -6,11 +9,33 @@ import type {
 /**
  * Provisional historical stun configuration.
  */
+
 export const MELEE_STUN_CONFIG = Object.freeze({
-    durationSeconds: 0.5,
+    durationSeconds:
+        WEAPON_EFFECT_DURATIONS.stun.fallbackSeconds,
+
+    maximumSeconds:
+        WEAPON_EFFECT_DURATIONS.stun.maximumSeconds,
 
     immunitySeconds: 0.5,
 });
+
+export const MELEE_SLOW_CONFIG = Object.freeze({
+    durationSeconds:
+        WEAPON_EFFECT_DURATIONS.slow.fallbackSeconds,
+
+    maximumSeconds:
+        WEAPON_EFFECT_DURATIONS.slow.maximumSeconds,
+
+    immunitySeconds: 0.5,
+
+    movementMultiplier: 0.5,
+});
+
+export type MeleeEffectKind =
+    | "stun"
+    | "slow";
+
 
 /**
  * Minimal player information required for
@@ -34,6 +59,7 @@ export interface MeleeStunContactPair {
  * Contact information containing an individual
  * weapon's deterministic generation attributes.
  */
+
 export interface MeleeStunContact
     extends MeleeStunContactPair {
 
@@ -42,7 +68,16 @@ export interface MeleeStunContact
     readonly seed: number;
 
     readonly chancePercent: number;
+
+    // Individual stun duration.
+    readonly durationSeconds?: number;
+
+    // Individual slow statistics.
+    readonly slowChancePercent?: number;
+
+    readonly slowDurationSeconds?: number;
 }
+
 
 /**
  * An authoritative stun and recovery window.
@@ -186,11 +221,15 @@ export function calculateDeterministicStunRoll(
     contact: MeleeStunContact,
 
     tick: number,
+
+    effect: MeleeEffectKind = "stun",
 ): number {
     validateTick(tick);
 
     const input = JSON.stringify([
-        "melee-stun-v1",
+        effect === "stun"
+            ? "melee-stun-v1"
+            : "melee-slow-v1",
 
         contact.seed,
 
@@ -526,6 +565,8 @@ export function processMeleeStunContacts(
     tickRate: number,
 
     enabled: boolean,
+
+    effect: MeleeEffectKind = "stun",
 ): readonly MeleeStunWindow[] {
     validateTick(completedTick);
 
@@ -546,16 +587,14 @@ export function processMeleeStunContacts(
         return [];
     }
 
-    const durationTicks =
-        calculateStunDurationTicks(
-            MELEE_STUN_CONFIG.durationSeconds,
-
-            tickRate,
-        );
+    const effectConfig =
+        effect === "stun"
+            ? MELEE_STUN_CONFIG
+            : MELEE_SLOW_CONFIG;
 
     const immunityTicks =
         calculateStunDurationTicks(
-            MELEE_STUN_CONFIG.immunitySeconds,
+            effectConfig.immunitySeconds,
 
             tickRate,
         );
@@ -640,6 +679,8 @@ export function processMeleeStunContacts(
                 contact,
 
                 completedTick,
+
+                effect,
             );
 
         if (
@@ -651,6 +692,35 @@ export function processMeleeStunContacts(
         ) {
             continue;
         }
+
+        // Use the individual weapon's effect duration.
+        //
+        // Older controlled tests may omit this property,
+        // in which case the default duration is used.
+        const durationSeconds =
+            contact.durationSeconds ??
+            effectConfig.durationSeconds;
+
+        if (
+            !Number.isFinite(durationSeconds) ||
+
+            durationSeconds <= 0 ||
+
+            durationSeconds >
+                effectConfig.maximumSeconds
+        ) {
+            throw new RangeError(
+                "Invalid individual weapon effect duration",
+            );
+        }
+
+        const durationTicks =
+            calculateStunDurationTicks(
+                durationSeconds,
+
+                tickRate,
+            );
+
 
         const untilTick =
             startTick + durationTicks;

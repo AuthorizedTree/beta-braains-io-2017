@@ -456,3 +456,4 @@ test("Normal weapon statistics preserve their values through serialization", () 
         );
     }
 });
+

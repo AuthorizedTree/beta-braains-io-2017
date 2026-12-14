@@ -289,7 +289,6 @@ export function collectMeleeStunContacts(
             if (contacts.has(key)) {
                 continue;
             }
-
             contacts.set(key, {
                 attackerId,
 
@@ -303,7 +302,17 @@ export function collectMeleeStunContacts(
 
                 chancePercent:
                     statistics.stunChancePercent,
+
+                durationSeconds:
+                    statistics.stunDurationSeconds,
+
+                slowChancePercent:
+                    statistics.slowChancePercent,
+
+                slowDurationSeconds:
+                    statistics.slowDurationSeconds,
             });
+
         }
     }
 

@@ -1,4 +1,8 @@
 import {
+    drawPlayerSlowIndicator,
+} from "./rendering/player-slow-renderer.ts";
+
+import {
     drawPlayerStunIndicator,
 } from "./rendering/player-stun-renderer.ts";
 
@@ -775,9 +779,25 @@ game.onFrame(({ state, self }) => {
                     );
                 }
 
+                // Draw the synchronized temporary slow indicator.
+                if (
+                    renderState.playerSlow?.[id]?.slowed
+                ) {
+                    drawPlayerSlowIndicator(
+                        ctx,
+
+                        visualX,
+
+                        visualY,
+
+                        PLAYER_RADIUS
+                    );
+                }
+
             }
         });
     }
+
 
     // Execute shared player/object rendering.
     drawDepthSorted(renderQueue);
@@ -1322,6 +1342,16 @@ game.onFrame(({ state, self }) => {
             );
     } else {
         delete canvas.dataset.stunDebug;
+    }
+
+    // Deterministic player slow diagnostics.
+    if (SHOW_MELEE_DEBUG) {
+        canvas.dataset.slowDebug =
+            JSON.stringify(
+                renderState.playerSlow ?? {}
+            );
+    } else {
+        delete canvas.dataset.slowDebug;
     }
 
     if (SHOW_CONTACT_DEBUG) {
