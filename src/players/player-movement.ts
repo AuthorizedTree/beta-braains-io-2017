@@ -11,6 +11,67 @@ import type {
     PlayerState
 } from "./player-state.ts";
 
+
+/**
+ * Maximum supported flat weapon movement speed bonus.
+ */
+export const MAX_WEAPON_SPEED_BONUS = 15;
+
+/**
+ * Validates and bounds a weapon movement speed bonus.
+ *
+ * Weapon bonuses currently represent additional
+ * world pixels per second.
+ */
+export function clampWeaponSpeedBonus(
+    bonus: number
+): number {
+    if (!Number.isFinite(bonus)) {
+        throw new RangeError(
+            "Weapon speed bonus must be finite"
+        );
+    }
+
+    return Math.max(
+        0,
+
+        Math.min(
+            MAX_WEAPON_SPEED_BONUS,
+            bonus
+        )
+    );
+}
+
+
+/**
+ * Calculates the effective character movement speed.
+ *
+ * Both input and output are expressed in
+ * world pixels per second.
+ */
+export function calculateEffectiveMovementSpeed(
+    baseMovementSpeed: number,
+
+    weaponSpeedBonus: number = 0
+): number {
+    if (
+        !Number.isFinite(baseMovementSpeed) ||
+        baseMovementSpeed < 0
+    ) {
+        throw new RangeError(
+            "Base movement speed must be nonnegative and finite"
+        );
+    }
+
+    return (
+        baseMovementSpeed +
+        clampWeaponSpeedBonus(
+            weaponSpeedBonus
+        )
+    );
+}
+
+
 /**
  * Provisional movement speed for the
  * special faster purple zombie.
@@ -62,7 +123,8 @@ export function calculatePlayerMovementVelocity(
         "alive"
     >,
 
-    scale: number
+    scale: number,
+    weaponSpeedBonus: number = 0
 
 ): PlayerMovementVelocity {
     if (
@@ -104,10 +166,28 @@ export function calculatePlayerMovementVelocity(
         );
     }
 
-    const speed =
+    const baseMovementSpeed =
         getCharacterMovementSpeed(
             player.characterType
-        ) / scale;
+        );
+
+    // Only eligible living humans receive
+    // equipped weapon movement bonuses.
+    const applicableWeaponSpeedBonus =
+        player.alive &&
+        player.faction === "human"
+            ? weaponSpeedBonus
+            : 0;
+
+    const effectiveMovementSpeed =
+        calculateEffectiveMovementSpeed(
+            baseMovementSpeed,
+
+            applicableWeaponSpeedBonus
+        );
+
+    const speed =
+        effectiveMovementSpeed / scale;
 
     return {
         x: moveX * speed,

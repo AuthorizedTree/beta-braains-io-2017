@@ -213,13 +213,16 @@ export function calculatePlayerVelocityWithKnockback(
 
     effects: KnockbackState,
 
-    allowKnockback: boolean
+    allowKnockback: boolean,
+
+    weaponSpeedBonus: number = 0
 
 ): PlayerMovementVelocity {
     const movement =
         calculatePlayerMovementVelocity(
             player,
-            scale
+            scale,
+            weaponSpeedBonus,
         );
 
     if (

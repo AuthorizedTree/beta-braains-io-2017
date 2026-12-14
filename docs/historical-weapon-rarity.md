@@ -782,3 +782,66 @@ Simulation version: 36.
 Tick rate: 20 Hz.
 
 Input packet size: 8 bytes.
+
+## 7.14.9.12 — Melee Movement Speed Bonuses and Sprite Stretching
+
+### Movement speed bonuses
+
+Individual melee weapon speed modifiers are integrated into authoritative player movement.
+
+The current implementation interprets weapon speed bonuses as flat additions to character movement speed in world pixels per second.
+
+Effective movement speed is calculated as the character's base movement speed plus the equipped weapon speed bonus.
+
+The exact historical conversion between displayed speed modifiers and world movement units remains unverified.
+
+Weapon speed bonuses are restricted to a minimum of zero and a maximum of fifteen. Fractional values remain supported.
+
+### Movement integration
+
+The existing player movement calculation accepts an optional weapon speed bonus.
+
+The existing player knockback calculation forwards the weapon bonus to the voluntary movement calculation without modifying temporary knockback velocity.
+
+Only eligible living humans with equipped randomized melee weapons receive movement speed bonuses.
+
+Weapon removal, infection, and disabled development equipment remove the applicable bonus from subsequent movement calculations.
+
+Movement calculations do not accumulate speed bonuses or modify shared character definitions.
+
+### Visible melee weapon stretching
+
+The melee height modifier stretches the actual weapon sprite along its longitudinal axis.
+
+The original weapon thickness, source image, sprite crop, and established orientation remain unchanged.
+
+Physical collision length and visible weapon length use the same individual height modifier.
+
+The browser renderer consumes effective pose dimensions directly and does not apply the height bonus a second time.
+
+Uniform sprite scaling is not used for individual height modifiers.
+
+### Determinism
+
+Movement speed modifiers are derived from existing authoritative equipped weapon instances.
+
+No additional random numbers or synchronized inputs are required.
+
+### Implementation boundaries
+
+- Individual melee equipment is integrated.
+- Physical weapon height modifiers are integrated.
+- Individual melee rendering is synchronized.
+- Visible longitudinal sprite stretching is supported.
+- Individual melee movement speed bonuses are integrated.
+- Stamina bonuses remain pending.
+- Stun effects remain pending.
+- Slow effects remain pending.
+
+Weapon generation version: 4.
+
+Simulation version: 37.
+
+Tick rate: 20 Hz.
+
+Input packet size: 8 bytes.

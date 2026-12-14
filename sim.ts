@@ -203,7 +203,7 @@ const DEVELOPMENT_RANGED_WEAPON_ID:
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "katana";
 
-const DEVELOPMENT_MELEE_HEIGHT_BONUS = 50;
+const DEVELOPMENT_MELEE_HEIGHT_BONUS = 30;
 
 /**
  * Resolve weapon permissions using
@@ -275,7 +275,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "36",
+    version: "37",
 
     tickRate: TICK_RATE,
 
@@ -954,12 +954,27 @@ export default defineSim({
                 continue;
             }
 
+            // Resolve the currently equipped melee movement bonus.
+            const meleeSpeedBonus =
+                meleePhysicsEnabled &&
+                ENABLE_RANDOMIZED_MELEE_TEST &&
+                player.alive &&
+                player.faction === "human"
+                    ? meleeStatistics?.speedBonus ?? 0
+                    : 0;
+
+            // Apply voluntary movement and existing knockback.
             const velocity =
                 calculatePlayerVelocityWithKnockback(
                     player,
+
                     SCALE,
+
                     state.knockbackEffects,
-                    gameplayRules.allowWeaponKnockback
+
+                    gameplayRules.allowWeaponKnockback,
+
+                    meleeSpeedBonus
                 );
 
             body.setLinearVelocity(
@@ -1477,6 +1492,67 @@ export default defineSim({
                 ),
             
             heldMeleePoses,
+
+            meleeMovementDebug:
+                Object.fromEntries(
+                    playerIds.map(id => {
+                        const player =
+                            state.players[id];
+
+                        const statistics =
+                            getEquippedMeleeStatistics(
+                                state.meleeEquipment,
+                                id
+                            );
+
+                        const speedBonus =
+                            ENABLE_RANDOMIZED_MELEE_TEST &&
+                            ENABLE_MELEE_TEST &&
+                            gameplayRules.mode ===
+                                "development-test" &&
+                            gameplayRules.allowWeaponKnockback &&
+                            player.alive &&
+                            player.faction === "human"
+                                ? statistics?.speedBonus ?? 0
+                                : 0;
+
+                        const requestedVelocity =
+                            calculatePlayerMovementVelocity(
+                                player,
+
+                                SCALE,
+
+                                speedBonus
+                            );
+
+                        return [
+                            id,
+
+                            {
+                                instanceId:
+                                    statistics?.instanceId ?? null,
+
+                                rarity:
+                                    statistics?.rarity ?? null,
+
+                                speedBonus,
+
+                                requestedVelocity,
+
+                                requestedSpeed:
+                                    Math.hypot(
+                                        requestedVelocity.x,
+
+                                        requestedVelocity.y
+                                    ) * SCALE,
+
+                                heightBonus:
+                                    statistics?.heightBonus ?? 0,
+                            }
+                        ];
+                    })
+                ),
+
             collisionFilterDiagnostics,
 
             developmentRangedWeaponId:
