@@ -288,3 +288,83 @@ Observed Potato Gun and Drumstick values are representable without losing their 
 - Effective statistics are not yet calculated.
 - Combat, physics, networking, and rendering remain unchanged.
 - Simulation version remains v35.
+## 7.14.6 — Deterministic Weapon Modifier Generation
+
+Deterministic weapon modifier generation is implemented in `src/weapons/weapon-modifier-generation.ts`.
+
+### Generation algorithm
+
+- Generation algorithm version: 1.
+- Pseudorandom number generator: Mulberry32.
+- Seeds are unsigned 32-bit integers.
+- Supported seed range: 0 through 4,294,967,295.
+- Every generation operation owns an independent random state.
+- Generation does not depend on system time, global randomness, or external mutable state.
+- Integer values are generated using inclusive ranges and rejection sampling.
+
+### Modifier counts
+
+| Rarity | Probability | Modifier count |
+|---|---|---|
+| Normal | 50% | 0 |
+| Special | 25% | 1 |
+| Rare | 15% | 3 |
+| Legendary | 10% | 5 |
+
+Modifier counts are provisional reconstruction values. The historically observed Legendary Sniper contained five modifiers, but this does not establish that every historical Legendary weapon received exactly five modifiers.
+
+### Modifier selection
+
+Eligible modifiers are sampled uniformly without replacement.
+
+The selected modifier is removed from the temporary candidate pool before another modifier is selected. Duplicate modifier identifiers are therefore prevented.
+
+Modifier magnitudes are generated within their configured rarity-dependent inclusive integer ranges.
+
+All five currently eligible melee modifiers are assigned to Legendary melee weapons. Legendary ranged weapons receive five modifiers from their larger eligibility pools.
+
+If a future eligibility configuration contains fewer modifiers than required by the rarity, generation rejects the incompatible configuration.
+
+### Generation order
+
+1. Initialize the local random generator using the supplied seed.
+2. Consume the first random draw for rarity selection.
+3. Select an eligible modifier.
+4. Generate the selected modifier's magnitude.
+5. Remove the modifier from the candidate pool.
+6. Repeat until the required modifier count is reached.
+
+The explicit-rarity generation API reserves the first random draw so that it produces the same modifier sequence as complete weapon generation when their rarities match.
+
+### Deterministic output
+
+Generated weapon rolls contain:
+
+- Generation algorithm version.
+- Weapon identifier.
+- Weapon rarity.
+- Original generation seed.
+- Immutable array of generated modifiers.
+
+Every generated modifier contains its modifier identifier and scaled integer value.
+
+Identical generation inputs and configuration versions produce identical outputs. Changes to the generation algorithm, candidate ordering, modifier counts, or range configuration may change results produced by existing seeds.
+
+### Unresolved historical behavior
+
+The original random number generator, seed assignment method, exact modifier counts, and modifier selection weights remain unverified.
+
+The current implementation is a deterministic reconstruction rather than a confirmed reproduction of the original game's random generation algorithm.
+
+### Implementation boundaries
+
+- Normal weapon base statistics remain unchanged.
+- Weapon rarity probabilities remain unchanged.
+- Weapon-specific modifier eligibility remains unchanged.
+- Modifier range definitions remain unchanged.
+- Generated weapon configurations are immutable.
+- Weapon instance identities are not yet implemented.
+- Gameplay weapon creation is not yet integrated.
+- Effective weapon statistics are not yet calculated.
+- Combat, physics, networking, rendering, and rollback state remain unchanged.
+- Simulation version remains v35.
