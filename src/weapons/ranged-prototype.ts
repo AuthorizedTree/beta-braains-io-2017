@@ -1,4 +1,8 @@
 import {
+    calculateRangedSpreadOffset
+} from "./ranged-accuracy-definitions.ts";
+
+import {
     getRangedRecoilSpeed
 } from "./ranged-recoil-definitions.ts";
 
@@ -754,6 +758,8 @@ export interface RangedFireContext {
     automaticReload?: boolean;
 
     recoilEnabled?: boolean;
+
+    accuracySpreadEnabled?: boolean;
 
     tickRate?: number;
 
@@ -1516,13 +1522,29 @@ function spawnRangedProjectiles(
         const offsetDegrees of
         projectileProfile.spreadDegrees
     ) {
+        const projectileId =
+            state.nextId++;
+
+        const accuracyOffset =
+            context.accuracySpreadEnabled === true
+                ? calculateRangedSpreadOffset(
+                    weaponId,
+                    context.tick,
+                    projectileId
+                )
+                : 0;
+
+        const finalOffsetDegrees =
+            offsetDegrees +
+            accuracyOffset;
+
         const projectileAngle =
             angle +
-            offsetDegrees *
+            finalOffsetDegrees *
             Math.PI / 180;
 
         state.active.push({
-            id: state.nextId++,
+            id: projectileId,
 
             ownerId,
 
@@ -1543,8 +1565,8 @@ function spawnRangedProjectiles(
                 ...projectileImpact
             }
         });
-    }
-}
+    } // Closes the projectile generation loop.
+} // Closes spawnRangedProjectiles().
 
 /**
  * Apply backward recoil to the shooter

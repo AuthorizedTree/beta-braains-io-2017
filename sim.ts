@@ -1,3 +1,17 @@
+/**
+ * Beta Braains.io 2017
+ *
+ * Deterministic multiplayer simulation.
+ * Players initially spawn in the Fortress lobby.
+ *
+ * Physics: Planck.js
+ * Scale: 30 world pixels per physics metre.
+ */
+
+import {
+    getDevelopmentWeaponPermissions
+} from "./src/weapons/weapon-permissions.ts";
+
 import {
     processManualRangedReloadPress,
 
@@ -40,7 +54,12 @@ import {
 } from "./src/weapons/ranged-prototype.ts";
 
 import {
-    COLLISION_BITS
+    COLLISION_BITS,
+
+    getPlayerCollisionFilter,
+
+    synchronizePlayerCollisionFilter
+
 } from "./src/physics/collision-filters.ts";
 
 import {
@@ -118,16 +137,6 @@ import {
     updateHiddenItemCoverage
 } from "./src/loot/hidden-item-slots.ts";
 
-/**
- * Beta Braains.io 2017
- *
- * Deterministic multiplayer simulation.
- * Players initially spawn in the Fortress lobby.
- *
- * Physics: Planck.js
- * Scale: 30 world pixels per physics metre.
- */
-
 import { defineSim } from "@moddio/sim";
 import { planck, pl } from "@moddio/sim/planck";
 
@@ -174,7 +183,7 @@ const ENABLE_FACTION_TEST = true;
 const ENABLE_KNOCKBACK_TEST = false;
 
 // Development-only held melee fixture.
-const ENABLE_MELEE_TEST = false;
+const ENABLE_MELEE_TEST = true;
 
 // Development-only ranged weapon testing.
 const ENABLE_RANGED_TEST = true;
@@ -183,9 +192,30 @@ const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
-    MeleeWeaponId = "stick";
+    MeleeWeaponId = "katana";
 
 const DEVELOPMENT_MELEE_HEIGHT_BONUS = 0;
+
+/**
+ * Resolve weapon permissions using
+ * the current development settings.
+ */
+function resolveWeaponPermissions(
+    gameplayRules:
+        ReturnType<typeof getGameplayRules>
+) {
+    return getDevelopmentWeaponPermissions(
+        gameplayRules,
+
+        {
+            meleeEnabled:
+                ENABLE_MELEE_TEST,
+
+            rangedEnabled:
+                ENABLE_RANGED_TEST
+        }
+    );
+}
 
 
 
@@ -236,7 +266,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "32",
+    version: "35",
 
     tickRate: TICK_RATE,
 
@@ -494,13 +524,13 @@ export default defineSim({
 
                 restitution: 0,
 
-                filterCategoryBits:
-                    COLLISION_BITS.PLAYER,
+                ...getPlayerCollisionFilter(
+                    faction,
 
-                filterMaskBits:
-                    COLLISION_BITS.WALL |
-                    COLLISION_BITS.PLAYER |
-                    COLLISION_BITS.ENVIRONMENT_OBJECT
+                    resolveWeaponPermissions(
+                        gameplayRules
+                    ).meleeEnabled
+                )
             }
         );
 
@@ -512,17 +542,21 @@ export default defineSim({
             characterType
         );
 
-        // Initialize ammunition for armed humans
-        // in the ranged development fixture.
+        // Resolve weapon permissions for
+        // the newly joined player.
+        const weaponPermissions =
+            resolveWeaponPermissions(
+                gameplayRules
+            );
+
+        // Initialize ammunition for eligible
+        // human ranged weapon owners.
         synchronizeRangedAmmunition(
             state.rangedAmmunition,
 
             state.players[id],
 
-            ENABLE_RANGED_TEST &&
-                !ENABLE_MELEE_TEST &&
-                gameplayRules.mode === "development-test" &&
-                gameplayRules.allowWeaponKnockback,
+            weaponPermissions.rangedEnabled,
 
             DEVELOPMENT_RANGED_WEAPON_ID
         );
@@ -587,12 +621,17 @@ export default defineSim({
             input
         );
 
-        // Resolve permissions for manual weapon reloading.
+        // Resolve permissions for manual reloading.
         const reloadGameplayRules =
             getGameplayRules(
                 state.mapId,
 
                 ENABLE_FACTION_TEST
+            );
+
+        const weaponPermissions =
+            resolveWeaponPermissions(
+                reloadGameplayRules
             );
 
         // Process synchronized R-key requests.
@@ -610,11 +649,7 @@ export default defineSim({
 
                 TICK_RATE,
 
-                ENABLE_RANGED_TEST &&
-                    !ENABLE_MELEE_TEST &&
-                    reloadGameplayRules.mode ===
-                        "development-test" &&
-                    reloadGameplayRules.allowWeaponKnockback
+                weaponPermissions.rangedEnabled
             );
         }
 
@@ -678,13 +713,15 @@ export default defineSim({
             ENABLE_FACTION_TEST
         );
 
+        const weaponPermissions =
+        resolveWeaponPermissions(
+            gameplayRules
+        );
+
         // Maintain authoritative ammunition
         // for eligible ranged weapon owners.
         const rangedAmmunitionEnabled =
-            ENABLE_RANGED_TEST &&
-            !ENABLE_MELEE_TEST &&
-            gameplayRules.mode === "development-test" &&
-            gameplayRules.allowWeaponKnockback;
+            weaponPermissions.rangedEnabled;
 
         for (
             const id of Object.keys(state.players).sort()
@@ -722,12 +759,7 @@ export default defineSim({
         }
 
         // Development ranged weapon processing.
-        if (
-            ENABLE_RANGED_TEST &&
-            !ENABLE_MELEE_TEST &&
-            gameplayRules.mode === "development-test" &&
-            gameplayRules.allowWeaponKnockback
-        ) {
+        if (weaponPermissions.rangedEnabled) {
             const rangedEnvironmentObjects =
                 createEnvironmentRenderObjects(
                     state.environment,
@@ -769,6 +801,8 @@ export default defineSim({
                 automaticReload: true,
 
                 recoilEnabled: true,
+
+                accuracySpreadEnabled: true,
 
                 tickRate:
                     TICK_RATE,
@@ -833,6 +867,17 @@ export default defineSim({
                 continue;
             }
 
+            // Synchronize the player's faction-based
+            // collision permissions.
+            synchronizePlayerCollisionFilter(
+                body,
+
+                player.faction,
+
+                weaponPermissions.meleeEnabled &&
+                    player.alive
+            );
+
             synchronizeMeleePhysics(
                 body,
 
@@ -840,8 +885,7 @@ export default defineSim({
 
                 player,
 
-                ENABLE_MELEE_TEST &&
-                    gameplayRules.mode === "development-test",
+                weaponPermissions.meleeEnabled,
 
                 DEVELOPMENT_MELEE_WEAPON_ID,
 
@@ -955,6 +999,15 @@ export default defineSim({
                 if (infectedBody) {
                     removeMeleeFixture(
                         infectedBody
+                    );
+
+                    synchronizePlayerCollisionFilter(
+                        infectedBody,
+
+                        infectedPlayer.faction,
+
+                        weaponPermissions.meleeEnabled &&
+                            infectedPlayer.alive
                     );
                 }
             }
@@ -1153,6 +1206,11 @@ export default defineSim({
             ENABLE_FACTION_TEST
         );
 
+        const weaponPermissions =
+            resolveWeaponPermissions(
+                gameplayRules
+            );
+
         const playerContacts =
             gameplayRules.allowInfectionContactDetection
                 ? collectPlayerContacts(
@@ -1169,20 +1227,18 @@ export default defineSim({
             );
 
         const heldMeleePoses =
-        createHeldMeleePoses(
-            state.players,
+            createHeldMeleePoses(
+                state.players,
 
-            world,
+                world,
 
-            {
-                ...MELEE_TEST_SETTINGS,
+                {
+                    ...MELEE_TEST_SETTINGS,
 
-                enabled:
-                    ENABLE_MELEE_TEST &&
-                    gameplayRules.mode ===
-                        "development-test"
-            }
-        );
+                    enabled:
+                        weaponPermissions.meleeEnabled
+                }
+            );
 
         const collisionFilterDiagnostics = ENABLE_MELEE_TEST
             ? [
@@ -1251,10 +1307,7 @@ export default defineSim({
                     gameplayRules.allowWeaponKnockback,
 
                 canProcessRangedFire:
-                    ENABLE_RANGED_TEST &&
-                    !ENABLE_MELEE_TEST &&
-                    gameplayRules.mode === "development-test" &&
-                    gameplayRules.allowWeaponKnockback,
+                    weaponPermissions.rangedEnabled,
 
                 cooldowns: {
                     ...state.rangedFireCooldowns
@@ -1333,10 +1386,7 @@ export default defineSim({
             collisionFilterDiagnostics,
 
             developmentRangedWeaponId:
-                ENABLE_RANGED_TEST &&
-                !ENABLE_MELEE_TEST &&
-                gameplayRules.mode === "development-test" &&
-                gameplayRules.allowWeaponKnockback
+                weaponPermissions.rangedEnabled
                     ? DEVELOPMENT_RANGED_WEAPON_ID
                     : null,
 
@@ -1376,10 +1426,7 @@ export default defineSim({
 
             // Identify players displaying a muzzle flash.
             rangedMuzzleFlashBodyIds:
-                ENABLE_RANGED_TEST &&
-                !ENABLE_MELEE_TEST &&
-                gameplayRules.mode === "development-test" &&
-                gameplayRules.allowWeaponKnockback
+                weaponPermissions.rangedEnabled
 
                     ? playerIds
                         .filter(id => {

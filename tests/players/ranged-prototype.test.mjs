@@ -1,4 +1,11 @@
 import {
+    calculateRangedSpreadOffset,
+
+    getRangedSpreadDegrees
+
+} from "../../src/weapons/ranged-accuracy-definitions.ts";
+
+import {
     tryStartRangedReload,
 
     completeRangedReload,
@@ -5279,5 +5286,268 @@ test("ranged weapons preserve deterministic aiming and shotgun pellet spread whe
         }
 
         assert.equal(human.aim, 0);
+    }
+});
+// 74
+test("all seven ranged weapons respect their configured accuracy spread", () => {
+    const expected = {
+        glock: 2,
+        shotgun: 2,
+        ak47: 3,
+        uzi: 5,
+        minigun: 4,
+        sniper: 0,
+        "potato-gun": 0
+    };
+
+    for (
+        const [weaponId, maximumSpread]
+        of Object.entries(expected)
+    ) {
+        assert.equal(
+            getRangedSpreadDegrees(weaponId),
+            maximumSpread
+        );
+
+        for (
+            let tick = 0;
+            tick < 100;
+            tick++
+        ) {
+            const offset =
+                calculateRangedSpreadOffset(
+                    weaponId,
+
+                    tick,
+
+                    tick + 1
+                );
+
+            assert.ok(
+                Math.abs(offset) <= maximumSpread
+            );
+
+            if (maximumSpread === 0) {
+                assert.equal(offset, 0);
+            } else {
+                assert.notEqual(offset, 0);
+            }
+        }
+    }
+});
+// 75
+test("weapon spread varies in both directions and remains deterministic", () => {
+    const weapons = [
+        "glock",
+        "shotgun",
+        "ak47",
+        "uzi",
+        "minigun"
+    ];
+
+    function generateOffsets(weaponId) {
+        const offsets = [];
+
+        for (
+            let tick = 0;
+            tick < 100;
+            tick++
+        ) {
+            offsets.push(
+                calculateRangedSpreadOffset(
+                    weaponId,
+
+                    tick,
+
+                    tick + 1
+                )
+            );
+        }
+
+        return offsets;
+    }
+
+    for (const weaponId of weapons) {
+        const first =
+            generateOffsets(weaponId);
+
+        const second =
+            generateOffsets(weaponId);
+
+        // Identical inputs must generate
+        // identical projectile deviations.
+        assert.deepEqual(first, second);
+
+        // Verify spread in both directions.
+        assert.ok(
+            first.some(offset => offset > 0)
+        );
+
+        assert.ok(
+            first.some(offset => offset < 0)
+        );
+
+        // Reject a constant spread pattern.
+        assert.ok(
+            new Set(first).size > 1
+        );
+    }
+});
+// 76
+test("projectile accuracy preserves ammunition muzzle position and precision weapon trajectories", () => {
+    const weapons = [
+        "glock",
+        "shotgun",
+        "ak47",
+        "uzi",
+        "minigun",
+        "sniper",
+        "potato-gun"
+    ];
+
+    for (const weaponId of weapons) {
+        function fireWeapon(spreadEnabled) {
+            const context =
+                createAmmunitionWeaponContext(
+                    weaponId
+                );
+
+            context.accuracySpreadEnabled =
+                spreadEnabled;
+
+            context.players.zombie.alive =
+                false;
+
+            context.blockers = [];
+
+            const human =
+                context.players.human;
+
+            human.aim = 0;
+
+            const ammunition =
+                context.ammunition[human.body];
+
+            const startingAmmo =
+                ammunition.loadedAmmo;
+
+            assert.equal(
+                processDevelopmentRangedFire(
+                    context
+                ),
+                1
+            );
+
+            assert.equal(
+                ammunition.loadedAmmo,
+                startingAmmo - 1
+            );
+
+            // Accuracy must not change aim.
+            assert.equal(human.aim, 0);
+
+            return context.projectiles.active;
+        }
+
+        const straight =
+            fireWeapon(false);
+
+        const spread =
+            fireWeapon(true);
+
+        const repeated =
+            fireWeapon(true);
+
+        const expectedCount =
+            weaponId === "shotgun" ? 5 : 1;
+
+        assert.equal(
+            straight.length,
+            expectedCount
+        );
+
+        assert.equal(
+            spread.length,
+            expectedCount
+        );
+
+        // Verify deterministic projectile state.
+        assert.deepEqual(spread, repeated);
+
+        const maximumSpread =
+            getRangedSpreadDegrees(
+                weaponId
+            );
+
+        for (
+            let i = 0;
+            i < expectedCount;
+            i++
+        ) {
+            const original = straight[i];
+
+            const modified = spread[i];
+
+            // Preserve physical muzzle position.
+            assert.equal(
+                modified.x,
+                original.x
+            );
+
+            assert.equal(
+                modified.y,
+                original.y
+            );
+
+            // Preserve projectile properties.
+            assert.equal(
+                modified.speed,
+                original.speed
+            );
+
+            assert.equal(
+                modified.remainingRange,
+                original.remainingRange
+            );
+
+            assert.deepEqual(
+                modified.impact,
+                original.impact
+            );
+
+            const deviation =
+                (modified.angle -
+                    original.angle) *
+                180 / Math.PI;
+
+            assert.ok(
+                Math.abs(deviation) <=
+                    maximumSpread + 1e-9
+            );
+
+            if (
+                weaponId === "sniper" ||
+                weaponId === "potato-gun"
+            ) {
+                assert.equal(
+                    modified.angle,
+                    original.angle
+                );
+
+                assert.equal(
+                    modified.angle,
+                    0
+                );
+            } else {
+                assert.notEqual(
+                    modified.angle,
+
+                    original.angle,
+
+                    `${weaponId} projectile ${i + 1} ` +
+                    `did not receive its accuracy offset`
+                );
+            }
+        }
     }
 });

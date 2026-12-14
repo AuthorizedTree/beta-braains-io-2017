@@ -360,3 +360,29 @@ along the synchronized aiming direction.
 
 Additional recoil and accuracy modifiers
 require further historical evidence.
+## Deterministic ranged weapon accuracy
+
+The following provisional additional angular
+spread values are used:
+
+- Glock: +/- 2 degrees
+- Shotgun: +/- 2 degrees per pellet
+- AK-47: +/- 3 degrees
+- Uzi: +/- 5 degrees
+- Minigun: +/- 4 degrees
+- Sniper Rifle: 0 degrees
+- Potato Gun: 0 degrees
+
+The Shotgun retains its original five-pellet
+spread pattern with additional individual
+pellet deviation.
+
+Spread is calculated deterministically using
+the simulation tick and projectile ID.
+
+Accuracy does not modify player aim,
+weapon orientation, ammunition consumption,
+reload duration, projectile speed or range.
+
+The original historical accuracy values
+have not been confirmed.
