@@ -1231,3 +1231,40 @@ Weapon generation version: 6
 Simulation version: 42
 Simulation frequency: 20 Hz
 Input packet size: 8 bytes
+
+## Individual ranged weapon reload duration
+
+Each individual ranged ammunition record preserves
+the effective reload duration of its equipped weapon.
+
+The authoritative reload system converts this
+duration into simulation ticks when reloading begins.
+
+### Reload modifier ranges
+
+- Normal: Base reload duration.
+- Special: -8% to -3%.
+- Rare: -250 to -50 milliseconds.
+- Legendary: -25% to -7%.
+
+### Runtime behavior
+
+- Manual and automatic reloads use individual timing.
+- Normal weapons preserve their base reload duration.
+- Active reload deadlines remain unchanged during
+  ordinary equipment synchronization.
+- Repeated reload requests do not restart an active
+  reload.
+- Reload completion transfers existing reserve
+  ammunition into the individual magazine.
+- Reload duration and deadlines participate in
+  synchronized simulation state.
+- Existing reload progress rendering derives its
+  timing from synchronized reload deadlines.
+
+### Versions
+
+Weapon generation version: 6
+Simulation version: 43
+Simulation frequency: 20 Hz
+Input packet size: 8 bytes

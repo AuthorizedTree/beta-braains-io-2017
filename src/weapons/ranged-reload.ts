@@ -1,4 +1,8 @@
 import {
+    calculateIndividualReloadTicks,
+} from "./individual-reload-timing.ts";
+
+import {
     getRangedAmmunitionProfile
 } from "./ranged-ammunition-definitions.ts";
 
@@ -112,12 +116,19 @@ export function tryStartRangedReload(
     ) {
         return false;
     }
-
+    
     const duration =
-        getRangedReloadTicks(
-            ammunition.weaponId,
-            tickRate
-        );
+        ammunition.instanceReloadSeconds !== undefined
+            ? calculateIndividualReloadTicks(
+                ammunition.instanceReloadSeconds,
+
+                tickRate,
+            )
+            : getRangedReloadTicks(
+                ammunition.weaponId,
+
+                tickRate,
+            );
 
     ammunition.reloadStartedTick =
         currentTick;
