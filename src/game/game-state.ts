@@ -1,4 +1,10 @@
 import {
+    createRangedEquipmentState,
+
+    type RangedEquipmentState,
+} from "../weapons/ranged-equipment-state.ts";
+
+import {
     createMeleeSlowState,
 
     type MeleeSlowState,
@@ -75,6 +81,7 @@ export interface GameState {
     rangedAmmunition: RangedAmmunitionState;
     rangedReloadPresses: RangedReloadPressState;
     meleeEquipment: MeleeEquipmentState;
+    rangedEquipment: RangedEquipmentState;
     meleeStun: MeleeStunState;
     meleeSlow: MeleeSlowState;
 }
@@ -96,6 +103,7 @@ export function createGameState(
         rangedAmmunition: createRangedAmmunitionState(),
         rangedReloadPresses: {},
         meleeEquipment: createMeleeEquipmentState(),
+        rangedEquipment: createRangedEquipmentState(),
         meleeStun: createMeleeStunState(),
         meleeSlow: createMeleeSlowState(),
     };

@@ -9,6 +9,16 @@
  */
 
 import {
+    synchronizeAllDevelopmentRangedEquipment,
+
+    getEquippedRangedWeapon,
+
+    clearEquippedRangedWeapon,
+
+    createRangedEquipmentSnapshot,
+} from "./src/weapons/ranged-equipment-state.ts";
+
+import {
     maintainMeleeStunState,
 
     processMeleeStunContacts,
@@ -249,11 +259,13 @@ const ENABLE_MELEE_SLOW_TEST = true;
 // Development-only ranged weapon testing.
 const ENABLE_RANGED_TEST = false;
 
+const ENABLE_RANDOMIZED_RANGED_TEST = false;
+
 const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
-    MeleeWeaponId = "stick";
+    MeleeWeaponId = "katana";
 
 const DEVELOPMENT_MELEE_HEIGHT_BONUS = 30;
 
@@ -327,7 +339,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "40",
+    version: "41",
 
     tickRate: TICK_RATE,
 
@@ -664,6 +676,12 @@ export default defineSim({
             id
         );
 
+        clearEquippedRangedWeapon(
+            state.rangedEquipment,
+
+            id
+        );
+
         clearMeleeStunPlayer(
             state.meleeStun,
 
@@ -843,10 +861,30 @@ export default defineSim({
 
             meleeSlowEnabled
         );
-
+        
         const weaponPermissions =
-        resolveWeaponPermissions(
-            gameplayRules
+            resolveWeaponPermissions(
+                gameplayRules
+            );
+
+        // NEW: Resolve individual ranged equipment permissions.
+        const rangedEquipmentEnabled =
+            weaponPermissions.rangedEnabled &&
+
+            ENABLE_RANDOMIZED_RANGED_TEST;
+
+        // NEW: Synchronize individual ranged equipment before
+        // initializing or updating weapon ammunition.
+        synchronizeAllDevelopmentRangedEquipment(
+            state.rangedEquipment,
+
+            state.meleeEquipment,
+
+            state.players,
+
+            rangedEquipmentEnabled,
+
+            DEVELOPMENT_RANGED_WEAPON_ID
         );
 
         // Maintain authoritative ammunition
@@ -1198,6 +1236,12 @@ export default defineSim({
                     result.humanId
                 );
 
+                clearEquippedRangedWeapon(
+                    state.rangedEquipment,
+
+                    result.humanId
+                );
+
                 // Remove the previous human weapon stamina bonus
                 // and apply the newly infected character's capacity.
                 synchronizePlayerStamina(
@@ -1326,6 +1370,13 @@ export default defineSim({
                 id
             );
 
+        const equippedRanged =
+            getEquippedRangedWeapon(
+                state.rangedEquipment,
+
+                id
+            );
+
         const position = body.getPosition();
         const velocity = body.getLinearVelocity();
 
@@ -1433,6 +1484,27 @@ export default defineSim({
                 equippedMelee?.modifiers.map(
                     modifier => [
                         modifier.modifierId,
+                        modifier.scaledValue
+                    ]
+                ) ?? []
+            ]),
+
+            // Individual ranged equipment fingerprint.
+            JSON.stringify([
+                equippedRanged?.instanceId ?? null,
+
+                equippedRanged?.generationVersion ?? null,
+
+                equippedRanged?.weaponId ?? null,
+
+                equippedRanged?.rarity ?? null,
+
+                equippedRanged?.seed ?? null,
+
+                equippedRanged?.modifiers.map(
+                    modifier => [
+                        modifier.modifierId,
+
                         modifier.scaledValue
                     ]
                 ) ?? []
@@ -1788,6 +1860,11 @@ export default defineSim({
             rangedAmmunition:
                 createRangedAmmunitionSnapshot(
                     state.rangedAmmunition
+                ),
+
+            rangedEquipment:
+                createRangedEquipmentSnapshot(
+                    state.rangedEquipment
                 ),
 
             rangedDebug: {
