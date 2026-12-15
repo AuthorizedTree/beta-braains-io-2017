@@ -87,6 +87,8 @@ import {
 import {
     synchronizeRangedAmmunition,
 
+    synchronizeIndividualRangedAmmunition,
+
     clearPlayerRangedAmmunition,
 
     getPlayerRangedAmmunition,
@@ -248,18 +250,18 @@ const ENABLE_FACTION_TEST = true;
 const ENABLE_KNOCKBACK_TEST = false;
 
 // Development-only held melee fixture.
-const ENABLE_MELEE_TEST = true;
+const ENABLE_MELEE_TEST = false;
 
-const ENABLE_RANDOMIZED_MELEE_TEST = true;
+const ENABLE_RANDOMIZED_MELEE_TEST = false;
 
-const ENABLE_MELEE_STUN_TEST = true;
+const ENABLE_MELEE_STUN_TEST = false;
 
-const ENABLE_MELEE_SLOW_TEST = true;
+const ENABLE_MELEE_SLOW_TEST = false;
 
 // Development-only ranged weapon testing.
-const ENABLE_RANGED_TEST = false;
+const ENABLE_RANGED_TEST = true;
 
-const ENABLE_RANDOMIZED_RANGED_TEST = false;
+const ENABLE_RANDOMIZED_RANGED_TEST = true;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
@@ -339,7 +341,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "41",
+    version: "42",
 
     tickRate: TICK_RATE,
 
@@ -622,17 +624,21 @@ export default defineSim({
                 gameplayRules
             );
 
-        // Initialize ammunition for eligible
-        // human ranged weapon owners.
-        synchronizeRangedAmmunition(
-            state.rangedAmmunition,
+        // Legacy ranged ammunition initialization.
+        //
+        // Randomized ammunition is initialized during
+        // the simulation step after equipment allocation.
+        if (!ENABLE_RANDOMIZED_RANGED_TEST) {
+            synchronizeRangedAmmunition(
+                state.rangedAmmunition,
 
-            state.players[id],
+                state.players[id],
 
-            weaponPermissions.rangedEnabled,
+                weaponPermissions.rangedEnabled,
 
-            DEVELOPMENT_RANGED_WEAPON_ID
-        );
+                DEVELOPMENT_RANGED_WEAPON_ID
+            );
+        }
     },
 
     /**
@@ -893,36 +899,81 @@ export default defineSim({
             weaponPermissions.rangedEnabled;
 
         for (
-            const id of Object.keys(state.players).sort()
+            const id of Object.keys(
+                state.players,
+            ).sort()
         ) {
-            const player = state.players[id];
+            const player =
+                state.players[id];
 
-            synchronizeRangedAmmunition(
-                state.rangedAmmunition,
+            if (ENABLE_RANDOMIZED_RANGED_TEST) {
+                // Retrieve the individual weapon.
+                const equippedWeapon =
+                    getEquippedRangedWeapon(
+                        state.rangedEquipment,
 
-                player,
+                        id,
+                    );
 
-                rangedAmmunitionEnabled,
+                // Initialize only when the individual
+                // equipped weapon changes.
+                synchronizeIndividualRangedAmmunition(
+                    state.rangedAmmunition,
 
-                DEVELOPMENT_RANGED_WEAPON_ID
-            );
+                    player,
 
-            // Retrieve ammunition after eligibility
-            // has been synchronized.
+                    rangedAmmunitionEnabled,
+
+                    equippedWeapon,
+                );
+            } else {
+                // Preserve compatibility with the
+                // original base weapon fixture.
+                const previousAmmunition =
+                    getPlayerRangedAmmunition(
+                        state.rangedAmmunition,
+
+                        player.body,
+                    );
+
+                // Do not retain randomized ammunition
+                // when returning to legacy testing.
+                if (
+                    previousAmmunition?.weaponInstanceId
+                        !== undefined
+                ) {
+                    clearPlayerRangedAmmunition(
+                        state.rangedAmmunition,
+
+                        player.body,
+                    );
+                }
+
+                synchronizeRangedAmmunition(
+                    state.rangedAmmunition,
+
+                    player,
+
+                    rangedAmmunitionEnabled,
+
+                    DEVELOPMENT_RANGED_WEAPON_ID,
+                );
+            }
+
+            // Retrieve ammunition after synchronization.
             const ammunition =
                 getPlayerRangedAmmunition(
                     state.rangedAmmunition,
 
-                    player.body
+                    player.body,
                 );
 
-            // Complete any reload whose
-            // authoritative deadline has arrived.
+            // Preserve the existing reload lifecycle.
             if (ammunition) {
                 completeRangedReload(
                     ammunition,
 
-                    state.tick
+                    state.tick,
                 );
             }
         }
@@ -1434,6 +1485,10 @@ export default defineSim({
             // Authoritative ammunition fingerprint.
             ammunition?.weaponId ?? "none",
 
+            ammunition?.weaponInstanceId ?? 0,
+
+            ammunition?.instanceStartingReserveAmmo ?? 0,
+
             ammunition?.magazineCapacity ?? 0,
 
             ammunition?.loadedAmmo ?? 0,
@@ -1923,6 +1978,58 @@ export default defineSim({
                         ]
                     )
                 ),
+
+                individualAmmunition:
+                    Object.fromEntries(
+                        playerIds.map(id => {
+                            const player =
+                                state.players[id];
+
+                            const weapon =
+                                getEquippedRangedWeapon(
+                                    state.rangedEquipment,
+
+                                    id,
+                                );
+
+                            const ammunition =
+                                getPlayerRangedAmmunition(
+                                    state.rangedAmmunition,
+
+                                    player.body,
+                                );
+
+                            return [
+                                id,
+
+                                {
+                                    weaponInstanceId:
+                                        weapon?.instanceId ?? null,
+
+                                    ammunitionInstanceId:
+                                        ammunition?.weaponInstanceId ?? null,
+
+                                    rarity:
+                                        weapon?.rarity ?? null,
+
+                                    seed:
+                                        weapon?.seed ?? null,
+
+                                    magazineCapacity:
+                                        ammunition?.magazineCapacity ?? 0,
+
+                                    loadedAmmo:
+                                        ammunition?.loadedAmmo ?? 0,
+
+                                    reserveAmmo:
+                                        ammunition?.reserveAmmo ?? 0,
+
+                                    startingReserveAmmo:
+                                        ammunition?.instanceStartingReserveAmmo ?? 0,
+                                }
+                            ];
+                        })
+                    ),
             },
 
             mapId: state.mapId,

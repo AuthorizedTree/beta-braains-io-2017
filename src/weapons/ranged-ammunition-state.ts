@@ -1,9 +1,19 @@
 import {
+    calculateEffectiveWeaponStatistics,
+} from "./weapon-effective-statistics.ts";
+
+import type {
+    WeaponInstance,
+} from "./weapon-instance.ts";
+
+import {
     getRangedAmmunitionProfile
 } from "./ranged-ammunition-definitions.ts";
 
-import type {
-    RangedWeaponId
+import {
+    isRangedWeaponId,
+
+    type RangedWeaponId,
 } from "./ranged-definitions.ts";
 
 import type {
@@ -26,6 +36,20 @@ export interface PlayerRangedAmmunition {
     reloadStartedTick: number | null;
 
     reloadUntilTick: number | null;
+
+    /**
+     * Identifies the individual weapon owning
+     * this ammunition record.
+     *
+     * Undefined for legacy base weapon testing.
+     */
+    readonly weaponInstanceId?: number;
+
+    /**
+     * Starting reserve ammunition belonging
+     * to the individual weapon instance.
+     */
+    readonly instanceStartingReserveAmmo?: number;
 }
 
 /**
@@ -260,8 +284,10 @@ export function replenishRangedAmmunitionForMatch(
     ammunition.loadedAmmo =
         ammunition.magazineCapacity;
 
-    // Restore the configured starting reserve.
+    // Restore the individual weapon's starting reserve.
+    // Fall back to the base profile for legacy weapons.
     ammunition.reserveAmmo =
+        ammunition.instanceStartingReserveAmmo ??
         profile.startingReserveAmmo;
 
     // Reloads from a previous match
@@ -269,4 +295,164 @@ export function replenishRangedAmmunitionForMatch(
     ammunition.reloadStartedTick = null;
 
     ammunition.reloadUntilTick = null;
+}
+
+
+/**
+ * Synchronizes ammunition belonging to an
+ * individual randomized ranged weapon.
+ *
+ * Existing ammunition is preserved when the
+ * equipped instance has not changed.
+ */
+export function synchronizeIndividualRangedAmmunition(
+    state: RangedAmmunitionState,
+
+    player: PlayerState,
+
+    enabled: boolean,
+
+    weapon: WeaponInstance | undefined,
+): void {
+    // Remove ammunition for ineligible players.
+    if (
+        !enabled ||
+
+        !player.alive ||
+
+        player.faction !== "human" ||
+
+        !weapon
+    ) {
+        clearPlayerRangedAmmunition(
+            state,
+
+            player.body,
+        );
+
+        return;
+    }
+
+    if (
+        !isRangedWeaponId(
+            weapon.weaponId,
+        )
+    ) {
+        throw new RangeError(
+            "Individual ammunition requires a ranged weapon",
+        );
+    }
+
+    const existing =
+        getPlayerRangedAmmunition(
+            state,
+
+            player.body,
+        );
+
+    // Most important requirement:
+    // never refill an existing weapon instance.
+    if (
+        existing &&
+
+        existing.weaponInstanceId ===
+            weapon.instanceId &&
+
+        existing.weaponId ===
+            weapon.weaponId
+    ) {
+        return;
+    }
+
+    const statistics =
+        calculateEffectiveWeaponStatistics(
+            weapon,
+        );
+
+    if (
+        statistics.category !== "ranged"
+    ) {
+        throw new Error(
+            "Expected ranged weapon statistics",
+        );
+    }
+
+    const magazineCapacity =
+        statistics.magazineCapacity;
+
+    const startingReserveAmmo =
+        statistics.startingReserveAmmo;
+
+    // Validate ammunition before changing state.
+    if (
+        !Number.isSafeInteger(
+            magazineCapacity,
+        ) ||
+
+        magazineCapacity <= 0
+    ) {
+        throw new RangeError(
+            "Invalid individual magazine capacity",
+        );
+    }
+
+    if (
+        !Number.isSafeInteger(
+            startingReserveAmmo,
+        ) ||
+
+        startingReserveAmmo < 0
+    ) {
+        throw new RangeError(
+            "Invalid individual reserve ammunition",
+        );
+    }
+
+    // Use the existing ammunition initializer
+    // to preserve the established reload fields.
+    const freshState:
+        RangedAmmunitionState = {};
+
+    synchronizeRangedAmmunition(
+        freshState,
+
+        player,
+
+        true,
+
+        weapon.weaponId,
+    );
+
+    const base =
+        getPlayerRangedAmmunition(
+            freshState,
+
+            player.body,
+        );
+
+    if (!base) {
+        throw new Error(
+            "Failed to initialize individual ammunition",
+        );
+    }
+
+    // Initialize the newly equipped development
+    // weapon with its individual ammunition values.
+    state[player.body] = {
+        ...base,
+
+        weaponInstanceId:
+            weapon.instanceId,
+
+        instanceStartingReserveAmmo:
+            startingReserveAmmo,
+
+        magazineCapacity,
+
+        loadedAmmo:
+            magazineCapacity,
+
+        reserveAmmo:
+            startingReserveAmmo,
+    };
 }

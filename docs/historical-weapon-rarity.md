@@ -1189,3 +1189,45 @@ Deterministic generation and contact probability calculations support synchroniz
 ### Remaining work
 
 Permanent inventory-based equipment, historically accurate weapon balancing, ranged modifier integration, item tooltips, and destination-specific physics refinements remain separate development milestones.
+
+## Individual ranged weapon ammunition
+
+Individual ranged weapons initialize ammunition using
+their effective weapon statistics.
+
+The magazine modifier changes magazine capacity.
+
+The ammoTotal modifier changes starting reserve
+ammunition under the current reconstruction rules.
+
+### Ammunition ownership
+
+Each randomized ammunition record preserves:
+
+- Weapon instance identifier.
+- Individual magazine capacity.
+- Current loaded ammunition.
+- Current reserve ammunition.
+- Individual starting reserve ammunition.
+- Reload timing state.
+
+Repeated equipment synchronization does not refill
+ammunition or reset reload timing.
+
+A new development weapon instance receives an
+independent starting ammunition allocation.
+
+Reload completion transfers reserve ammunition
+into the individual magazine without generating
+additional ammunition.
+
+Permanent inventory ammunition persistence will
+be implemented during the inventory and equipment
+development phases.
+
+### Versions
+
+Weapon generation version: 6
+Simulation version: 42
+Simulation frequency: 20 Hz
+Input packet size: 8 bytes
