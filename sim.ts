@@ -345,7 +345,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "46",
+    version: "47",
 
     tickRate: TICK_RATE,
 
@@ -1536,6 +1536,8 @@ export default defineSim({
 
             ammunition?.instanceKnockbackSpeed ?? 0,
 
+            ammunition?.instanceRecoilSpeed ?? 0,
+
             ammunition?.magazineCapacity ?? 0,
 
             ammunition?.loadedAmmo ?? 0,
@@ -2141,6 +2143,9 @@ export default defineSim({
 
                                     knockbackSpeed:
                                         ammunition?.instanceKnockbackSpeed ?? null,
+
+                                    recoilSpeed:
+                                        ammunition?.instanceRecoilSpeed ?? null,
                                 }
                             ];
                         })

@@ -1405,3 +1405,47 @@ Weapon generation version: 6
 Simulation version: 46
 Simulation frequency: 20 Hz
 Input packet size: 8 bytes
+## Individual ranged weapon recoil
+
+Individual ranged weapons preserve their effective
+shooter recoil speed in authoritative ammunition state.
+
+### Recoil modifier ranges
+
+- Normal: Base recoil speed.
+- Special: -8% to -3%.
+- Rare: -10% to -6%.
+- Legendary: -10% to -8%.
+
+### Runtime behavior
+
+Each accepted ranged shot resolves the equipped
+individual weapon's effective recoil speed.
+
+Recoil is applied opposite to the synchronized
+aiming direction through the existing knockback
+state system.
+
+Normal weapons preserve their base recoil speed.
+
+Weapons with zero effective recoil do not generate
+a shooter movement effect.
+
+Rejected firing attempts, empty magazines, and
+active magazine reloads do not apply recoil.
+
+Shotgun recoil is applied once per accepted shot,
+independently of the number of generated pellets.
+
+Projectile range, bullet force, speed, and accuracy
+remain independent of shooter recoil.
+
+Individual recoil statistics and resulting movement
+effects participate in synchronized simulation state.
+
+### Versions
+
+Weapon generation version: 6
+Simulation version: 47
+Simulation frequency: 20 Hz
+Input packet size: 8 bytes

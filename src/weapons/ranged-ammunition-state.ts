@@ -82,6 +82,14 @@ export interface PlayerRangedAmmunition {
      * Undefined for legacy base weapon testing.
      */
     readonly instanceKnockbackSpeed?: number;
+
+    /**
+     * Effective shooter recoil speed belonging
+     * to this individual ranged weapon.
+     *
+     * Undefined for legacy base weapon testing.
+     */
+    readonly instanceRecoilSpeed?: number;
 }
 
 /**
@@ -427,6 +435,19 @@ export function synchronizeIndividualRangedAmmunition(
     const knockbackSpeed =
         statistics.knockbackSpeed;
 
+    const recoilSpeed =
+        statistics.recoilSpeed;
+
+    if (
+        !Number.isFinite(recoilSpeed) ||
+
+        recoilSpeed < 0
+    ) {
+        throw new RangeError(
+            "Invalid individual recoil speed",
+        );
+    }
+
     if (
         !Number.isFinite(knockbackSpeed) ||
 
@@ -556,6 +577,9 @@ export function synchronizeIndividualRangedAmmunition(
 
         instanceKnockbackSpeed:
             knockbackSpeed,
+
+        instanceRecoilSpeed:
+            recoilSpeed,
 
         magazineCapacity,
 

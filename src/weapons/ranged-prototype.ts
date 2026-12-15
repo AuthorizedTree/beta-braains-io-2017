@@ -108,6 +108,37 @@ export function resolveIndividualRangedImpact(
 
 
 /**
+ * Resolves the effective recoil speed
+ * of an individual ranged weapon.
+ *
+ * Legacy development weapons continue
+ * to use their base recoil configuration.
+ */
+export function resolveIndividualRangedRecoil(
+    weaponId: RangedWeaponId,
+
+    individualRecoilSpeed?: number,
+): number {
+    const recoilSpeed =
+        individualRecoilSpeed ??
+        getRangedRecoilSpeed(
+            weaponId,
+        );
+
+    if (
+        !Number.isFinite(recoilSpeed) ||
+
+        recoilSpeed < 0
+    ) {
+        throw new RangeError(
+            "Invalid individual recoil speed",
+        );
+    }
+
+    return recoilSpeed;
+}
+
+/**
  * Calculate the shot interval using
  * thousandths of a simulation tick.
  *
@@ -1668,6 +1699,7 @@ function spawnRangedProjectiles(
     } // Closes the projectile generation loop.
 } // Closes spawnRangedProjectiles().
 
+
 /**
  * Apply backward recoil to the shooter
  * after an accepted ranged shot.
@@ -1692,11 +1724,27 @@ function applyRangedShooterRecoil(
         return;
     }
 
+    // Retrieve the individual configuration
+    // associated with the current weapon.
+    const ammunition =
+        context.ammunition?.[player.body];
+
+    const individualRecoilSpeed =
+        ammunition?.weaponId === context.weaponId
+            ? ammunition.instanceRecoilSpeed
+            : undefined;
+
+    // Resolve the individual recoil statistic
+    // while preserving legacy weapon support.
     const recoilSpeed =
-        getRangedRecoilSpeed(
-            context.weaponId
+        resolveIndividualRangedRecoil(
+            context.weaponId,
+
+            individualRecoilSpeed,
         );
 
+    // Weapons with zero recoil do not
+    // generate a shooter movement effect.
     if (recoilSpeed <= 0) {
         return;
     }
