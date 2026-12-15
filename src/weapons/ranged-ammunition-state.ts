@@ -58,6 +58,14 @@ export interface PlayerRangedAmmunition {
      * Undefined for legacy base weapon testing.
      */
     readonly instanceReloadSeconds?: number;
+
+    /**
+     * Effective interval between accepted shots
+     * for this individual ranged weapon.
+     *
+     * Undefined for legacy base weapon testing.
+     */
+    readonly instanceFireIntervalMs?: number;
 }
 
 /**
@@ -394,6 +402,9 @@ export function synchronizeIndividualRangedAmmunition(
     const reloadSeconds =
         statistics.reloadSeconds;
 
+    const fireIntervalMs =
+        statistics.fireIntervalMs;
+
     // Validate ammunition before changing state.
     if (
         !Number.isSafeInteger(
@@ -426,9 +437,28 @@ export function synchronizeIndividualRangedAmmunition(
         ) ||
 
         reloadSeconds <= 0
+    ) 
+    // Validate the individual reload duration.
+    if (
+        !Number.isFinite(
+            reloadSeconds,
+        ) ||
+
+        reloadSeconds <= 0
     ) {
         throw new RangeError(
             "Invalid individual reload duration",
+        );
+    }
+
+    // NEW: Validate the individual firing interval.
+    if (
+        !Number.isFinite(fireIntervalMs) ||
+
+        fireIntervalMs <= 0
+    ) {
+        throw new RangeError(
+            "Invalid individual firing interval",
         );
     }
 
@@ -436,6 +466,7 @@ export function synchronizeIndividualRangedAmmunition(
     // to preserve the established reload fields.
     const freshState:
         RangedAmmunitionState = {};
+
 
 
     synchronizeRangedAmmunition(
@@ -475,6 +506,9 @@ export function synchronizeIndividualRangedAmmunition(
         instanceReloadSeconds:
             reloadSeconds,
 
+        instanceFireIntervalMs:
+            fireIntervalMs,
+
         magazineCapacity,
 
         loadedAmmo:
@@ -483,5 +517,4 @@ export function synchronizeIndividualRangedAmmunition(
         reserveAmmo:
             startingReserveAmmo,
     };
-
 }

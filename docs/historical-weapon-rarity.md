@@ -1268,3 +1268,47 @@ Weapon generation version: 6
 Simulation version: 43
 Simulation frequency: 20 Hz
 Input packet size: 8 bytes
+
+## Individual ranged weapon firing intervals
+
+Individual ranged weapons preserve their effective
+firing interval in authoritative ammunition state.
+
+Fire rate modifiers increase rounds per second.
+The effective interval is calculated by dividing
+the base interval by the fire rate multiplier.
+
+### Fire rate modifier ranges
+
+- Normal: No bonus.
+- Special: +3% to +8%.
+- Rare: +6% to +15%.
+- Legendary: +10% to +25%.
+
+### Runtime behavior
+
+- Accepted shots establish individual firing cooldowns.
+- Premature firing attempts do not consume ammunition.
+- Automatic and semi-automatic input behavior is preserved.
+- Magazine reload duration remains independent.
+- Muzzle flash timing uses the individual cooldown.
+- Individual firing configuration participates in
+  synchronized state and prediction fingerprints.
+
+### Simulation timing limitation
+
+Firing intervals currently round upward to whole
+simulation ticks at 20 Hz.
+
+Different effective firing intervals may therefore
+produce identical simulated firing rates.
+
+Fractional firing cadence is deferred to a later
+gameplay balancing milestone.
+
+### Versions
+
+Weapon generation version: 6
+Simulation version: 44
+Simulation frequency: 20 Hz
+Input packet size: 8 bytes

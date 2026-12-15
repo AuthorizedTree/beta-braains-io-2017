@@ -67,3 +67,6 @@ These refinements must preserve the recovered historical map layouts and establi
 - Recover historically accurate stun and slow visuals.
 - Refine status effect balancing using historical evidence.
 - Verify status effects during destination survival matches.
+- Implement deterministic fractional firing cadence
+  to reproduce historical firing rates more accurately
+  without increasing the global simulation tick rate.

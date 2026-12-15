@@ -1,4 +1,8 @@
 import {
+    calculateIndividualFireIntervalTicks,
+} from "./individual-fire-timing.ts";
+
+import {
     calculateRangedSpreadOffset
 } from "./ranged-accuracy-definitions.ts";
 
@@ -75,11 +79,14 @@ export const RANGED_TEST_CONFIG = Object.freeze({
  * Integer arithmetic avoids cumulative
  * floating-point scheduling errors.
  */
+
+
 function getRangedShotIntervalUnits(
     weaponId?: RangedWeaponId,
 
-    tickRate: number = 20
+    tickRate: number = 20,
 
+    individualFireIntervalMs?: number,
 ): number {
     if (
         !Number.isFinite(tickRate) ||
@@ -90,21 +97,34 @@ function getRangedShotIntervalUnits(
         );
     }
 
-    const intervalMs = weaponId
-        ? getRangedFireIntervalMs(weaponId)
-        : RANGED_TEST_CONFIG.cooldownTicks *
-            1000 / 20;
+    const intervalMs =
+        individualFireIntervalMs ??
+        (
+            weaponId
+                ? getRangedFireIntervalMs(weaponId)
+                : RANGED_TEST_CONFIG.cooldownTicks *
+                    1000 / 20
+        );
 
-    // Enforce at most one accepted
-    // shot per simulation tick.
+    if (
+        !Number.isFinite(intervalMs) ||
+        intervalMs <= 0
+    ) {
+        throw new RangeError(
+            "Invalid ranged firing interval"
+        );
+    }
+
     return Math.max(
         1000,
 
         Math.round(
-            intervalMs * tickRate
-        )
+            intervalMs * tickRate,
+        ),
     );
 }
+
+
 
 /**
  * Retrieve the rounded cooldown for an
@@ -116,16 +136,31 @@ function getRangedShotIntervalUnits(
 export function getRangedCooldownTicks(
     weaponId?: RangedWeaponId,
 
-    tickRate: number = 20
+    tickRate: number = 20,
 
+    individualFireIntervalMs?: number,
 ): number {
+    // Individual weapon timing takes priority.
+    if (
+        individualFireIntervalMs !== undefined
+    ) {
+        return calculateIndividualFireIntervalTicks(
+            individualFireIntervalMs,
+
+            tickRate,
+        );
+    }
+
+    // Preserve legacy weapon timing.
     return Math.ceil(
         getRangedShotIntervalUnits(
             weaponId,
+
             tickRate
         ) / 1000
     );
 }
+
 
 /**
  * Schedule the next permitted shot.
@@ -137,6 +172,7 @@ export function getRangedCooldownTicks(
  * an interruption instead of accumulating
  * missed shots.
  */
+
 export function getNextRangedFireTick(
     currentTick: number,
 
@@ -146,13 +182,17 @@ export function getNextRangedFireTick(
 
     tickRate: number = 20,
 
-    continuousAutomaticFire: boolean = false
+    continuousAutomaticFire: boolean = false,
 
+    individualFireIntervalMs?: number,
 ): number {
     const intervalUnits =
         getRangedShotIntervalUnits(
             weaponId,
-            tickRate
+
+            tickRate,
+
+            individualFireIntervalMs,
         );
 
     const preserveCadence =
@@ -336,6 +376,7 @@ export function createRangedProjectileState():
  * Determine whether a recently accepted
  * shot should display a muzzle flash.
  */
+
 export function hasRecentRangedShot(
     cooldowns: Readonly<RangedFireState>,
 
@@ -345,11 +386,10 @@ export function hasRecentRangedShot(
 
     weaponId?: RangedWeaponId,
 
-    tickRate: number = 20
+    tickRate: number = 20,
 
+    individualFireIntervalMs?: number,
 ): boolean {
-    // Potato guns never display
-    // ordinary muzzle gunfire.
     if (weaponId === "potato-gun") {
         return false;
     }
@@ -364,11 +404,12 @@ export function hasRecentRangedShot(
     const intervalUnits =
         getRangedShotIntervalUnits(
             weaponId,
-            tickRate
+
+            tickRate,
+
+            individualFireIntervalMs,
         );
 
-    // Recover the actual accepted shot tick
-    // from the fractional firing deadline.
     const lastShotTick = Math.ceil(
         (
             Math.round(nextFireTick * 1000) -
@@ -384,6 +425,7 @@ export function hasRecentRangedShot(
         age <= RANGED_TEST_CONFIG.muzzleFlashTicks
     );
 }
+
 
 interface Vector {
     x: number;
@@ -1823,9 +1865,14 @@ export function processDevelopmentRangedFire(
 
         const angle =
             player.aim * Math.PI * 2 / 65536;
+        // Retrieve the individual weapon's
+        // authoritative ammunition configuration.
+        const individualFireIntervalMs =
+            context.ammunition?.[player.body]
+                ?.instanceFireIntervalMs;
 
-        // Calculate the existing weapon-specific
-        // firing interval before accepting the shot.
+        // Calculate the individual weapon's firing
+        // deadline while preserving fractional cadence.
         const scheduledNextFireTick =
             getNextRangedFireTick(
                 context.tick,
@@ -1837,8 +1884,11 @@ export function processDevelopmentRangedFire(
                 context.tickRate ?? 20,
 
                 context.fireMode === "automatic" &&
-                    player.fireHeld
+                    player.fireHeld,
+
+                individualFireIntervalMs,
             );
+
 
         // Enforce authoritative ammunition when
         // an ammunition collection is supplied.

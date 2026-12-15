@@ -107,6 +107,7 @@ import {
     applyDebrisKnockback
 } from "./src/combat/debris-knockback.ts";
 
+
 import {
     createRangedBlockers,
 
@@ -114,11 +115,14 @@ import {
 
     hasRecentRangedShot,
 
+    getRangedCooldownTicks,
+
     POTATO_PROJECTILE_CONFIG,
 
     getRangedProjectileProfile,
 
 } from "./src/weapons/ranged-prototype.ts";
+
 
 import {
     COLLISION_BITS,
@@ -341,7 +345,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "43",
+    version: "44",
 
     tickRate: TICK_RATE,
 
@@ -906,6 +910,21 @@ export default defineSim({
             const player =
                 state.players[id];
 
+            // Capture the previous ammunition configuration
+            // before synchronizing the equipped weapon.
+            const previousAmmunition =
+                getPlayerRangedAmmunition(
+                    state.rangedAmmunition,
+
+                    player.body,
+                );
+
+            const previousWeaponId =
+                previousAmmunition?.weaponId;
+
+            const previousWeaponInstanceId =
+                previousAmmunition?.weaponInstanceId;
+
             if (ENABLE_RANDOMIZED_RANGED_TEST) {
                 // Retrieve the individual weapon.
                 const equippedWeapon =
@@ -967,6 +986,26 @@ export default defineSim({
 
                     player.body,
                 );
+
+            const currentWeaponId =
+                ammunition?.weaponId;
+
+            const currentWeaponInstanceId =
+                ammunition?.weaponInstanceId;
+
+            const weaponChanged =
+                previousWeaponId !== currentWeaponId ||
+
+                previousWeaponInstanceId !==
+                    currentWeaponInstanceId;
+
+            // A newly equipped weapon must not inherit
+            // the previous weapon's firing deadline.
+            if (weaponChanged) {
+                delete state.rangedFireCooldowns[
+                    player.body
+                ];
+            }
 
             // Preserve the existing reload lifecycle.
             if (ammunition) {
@@ -1490,6 +1529,8 @@ export default defineSim({
             ammunition?.instanceStartingReserveAmmo ?? 0,
 
             ammunition?.instanceReloadSeconds ?? 0,
+
+            ammunition?.instanceFireIntervalMs ?? 0,
 
             ammunition?.magazineCapacity ?? 0,
 
@@ -2032,6 +2073,45 @@ export default defineSim({
                                     reloadSeconds:
                                         ammunition?.instanceReloadSeconds ?? null,
 
+                                    // NEW: Individual firing interval.
+                                    fireIntervalMs:
+                                        ammunition?.instanceFireIntervalMs ?? null,
+
+                                    // NEW: Individual theoretical firing rate.
+                                    fireRateRoundsPerSecond:
+                                        ammunition?.instanceFireIntervalMs
+                                            ? 1000 /
+                                                ammunition.instanceFireIntervalMs
+                                            : null,
+
+                                    // NEW: Rounded individual firing cooldown.
+                                    fireCooldownTicks:
+                                        ammunition
+                                            ? getRangedCooldownTicks(
+                                                ammunition.weaponId,
+
+                                                TICK_RATE,
+
+                                                ammunition.instanceFireIntervalMs,
+                                            )
+                                            : null,
+
+                                    // NEW: Authoritative next firing deadline.
+                                    nextFireTick:
+                                        state.rangedFireCooldowns[player.body] ??
+                                            null,
+
+                                    // NEW: Remaining firing cooldown.
+                                    fireCooldownRemainingTicks:
+                                        Math.max(
+                                            0,
+
+                                            (
+                                                state.rangedFireCooldowns[player.body] ??
+                                                state.tick
+                                            ) - state.tick,
+                                        ),
+
                                     reloadStartedTick:
                                         ammunition?.reloadStartedTick ?? null,
 
@@ -2250,7 +2330,10 @@ export default defineSim({
 
                                     DEVELOPMENT_RANGED_WEAPON_ID,
 
-                                    TICK_RATE
+                                    TICK_RATE,
+
+                                    state.rangedAmmunition[player.body]
+                                        ?.instanceFireIntervalMs
                                 )
                             );
                         })
