@@ -1091,3 +1091,49 @@ Duration modifiers require a corresponding chance modifier with a strictly posit
 ### Historical accuracy
 
 The exact duration ranges, slow movement penalty, recovery immunity periods, and temporary visual indicators are provisional reconstruction values. These may be refined when additional historical evidence becomes available.
+## Randomized melee multiplayer determinism
+
+Individual melee weapons are represented by
+authoritative, serializable weapon instances.
+
+Each weapon preserves:
+
+- Instance identifier.
+- Generation version.
+- Weapon identifier.
+- Generation seed.
+- Rarity.
+- Ordered modifier identifiers and scaled values.
+
+Equipment synchronization does not reroll existing
+weapons during ordinary simulation updates.
+
+### Rollback behavior
+
+Restoring equipment state also restores the weapon
+instance allocator.
+
+Stun and slow effects preserve independent contact
+histories, active effect windows, and immunity periods.
+
+Replaying identical contact events produces identical
+deterministic probability rolls and effect durations.
+
+### Verification
+
+- Equipment allocation ordering.
+- Persistent weapon identity.
+- Join and disconnect lifecycle replay.
+- Faction change cleanup.
+- Generated effect replay from serialized checkpoints.
+- Simultaneous contact ordering.
+- Protected gameplay cleanup.
+- Physical melee interaction regression tests.
+- Modd.io multiplayer simulation verification.
+
+### Version information
+
+Weapon generation version: 6
+Simulation version: 40
+Simulation frequency: 20 Hz
+Input packet size: 8 bytes

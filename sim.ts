@@ -253,7 +253,7 @@ const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
-    MeleeWeaponId = "katana";
+    MeleeWeaponId = "stick";
 
 const DEVELOPMENT_MELEE_HEIGHT_BONUS = 30;
 
@@ -1890,6 +1890,13 @@ export default defineSim({
                         const player =
                             state.players[id];
 
+                        const equippedWeapon =
+                            getEquippedMeleeWeapon(
+                                state.meleeEquipment,
+
+                                id
+                            );
+
                         const statistics =
                             getEquippedMeleeStatistics(
                                 state.meleeEquipment,
@@ -1922,6 +1929,26 @@ export default defineSim({
                             {
                                 instanceId:
                                     statistics?.instanceId ?? null,
+
+                                generationVersion:
+                                    equippedWeapon?.generationVersion ?? null,
+
+                                weaponId:
+                                    equippedWeapon?.weaponId ?? null,
+
+                                seed:
+                                    equippedWeapon?.seed ?? null,
+
+                                modifiers:
+                                    equippedWeapon?.modifiers.map(
+                                        modifier => ({
+                                            modifierId:
+                                                modifier.modifierId,
+
+                                            scaledValue:
+                                                modifier.scaledValue,
+                                        })
+                                    ) ?? [],
 
                                 rarity:
                                     statistics?.rarity ?? null,
