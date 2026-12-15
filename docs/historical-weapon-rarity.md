@@ -1137,3 +1137,55 @@ Weapon generation version: 6
 Simulation version: 40
 Simulation frequency: 20 Hz
 Input packet size: 8 bytes
+
+## Finalized Randomized Melee Weapon Integration
+
+### Supported weapons
+
+- Stick
+- Drumstick
+- Crowbar
+- Bat
+- Katana
+- Swordfish
+
+### Individual weapon modifiers
+
+Melee weapons support seven randomized modifier types:
+
+- Height bonus
+- Speed bonus
+- Stamina bonus
+- Stun chance
+- Stun duration
+- Slow chance
+- Slow duration
+
+Modifier eligibility, rarity-dependent ranges, and positive chance dependencies are enforced during generation and effective statistic calculation.
+
+### Physical behavior
+
+Held melee weapons use solid attached physical fixtures.
+
+Individual height bonuses modify weapon length while preserving the player's body dimensions.
+
+Weapons support forward, sideways, and rotational debris interactions. Normal weapons retain the same underlying physical capabilities without randomized bonus statistics.
+
+Weapon-only contact does not constitute direct player body contact for infection purposes.
+
+### Multiplayer behavior
+
+Individual equipment instances, allocation counters, modifier values, active contacts, stun windows, and slow windows are represented using authoritative serializable state.
+
+Deterministic generation and contact probability calculations support synchronized multiplayer prediction and rollback.
+
+### Development versions
+
+- Weapon generation version: 6
+- Simulation version: 40
+- Simulation frequency: 20 Hz
+- Input packet size: 8 bytes
+
+### Remaining work
+
+Permanent inventory-based equipment, historically accurate weapon balancing, ranged modifier integration, item tooltips, and destination-specific physics refinements remain separate development milestones.
