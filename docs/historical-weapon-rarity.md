@@ -1312,3 +1312,47 @@ Weapon generation version: 6
 Simulation version: 44
 Simulation frequency: 20 Hz
 Input packet size: 8 bytes
+
+## Individual ranged weapon projectile range
+
+Individual ranged weapons preserve their effective
+projectile range in authoritative ammunition state.
+
+### Range modifier ranges
+
+- Normal: Base weapon range.
+- Special: +3% to +8%.
+- Rare: +100 to +500 world pixels.
+- Legendary: +10% to +25%.
+
+### Runtime behavior
+
+The effective projectile range is captured when
+an accepted shot creates its projectiles.
+
+The initial remaining range subtracts the distance
+between the firing origin and the weapon muzzle.
+
+Every traveling projectile preserves its own
+remaining range independently of subsequent
+equipment changes.
+
+Projectile movement decreases the remaining range
+and removes projectiles when their range expires.
+
+Shotgun pellets each receive the complete
+individual weapon range budget.
+
+Potato Gun range modifiers affect initial travel
+before impact without changing the post-impact
+bounce lifetime or damping behavior.
+
+Projectile speed, recoil, accuracy, and impact
+force remain unchanged by range modifiers.
+
+### Versions
+
+Weapon generation version: 6
+Simulation version: 45
+Simulation frequency: 20 Hz
+Input packet size: 8 bytes

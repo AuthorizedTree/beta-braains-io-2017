@@ -1407,7 +1407,9 @@ function spawnRangedProjectiles(
 
     targets: readonly RangedTarget[],
 
-    impact: RangedImpactProfile
+    impact: RangedImpactProfile,
+
+    individualRange?: number
 
 ): void {
     const state = context.projectiles;
@@ -1427,6 +1429,24 @@ function spawnRangedProjectiles(
         getRangedProjectileProfile(
             weaponId
         );
+
+    // Prefer the originating weapon's
+    // individual effective projectile range.
+    const effectiveRange =
+        individualRange ??
+        getRangedWeaponRange(
+            weaponId
+        );
+
+    if (
+        !Number.isFinite(effectiveRange) ||
+
+        effectiveRange <= 0
+    ) {
+        throw new RangeError(
+            "Invalid effective projectile range",
+        );
+    }
 
     const radius =
         getCharacterDefinition(
@@ -1456,7 +1476,10 @@ function spawnRangedProjectiles(
 
         angle,
 
-        muzzleDistance,
+        Math.min(
+            muzzleDistance,
+            effectiveRange
+        ),
 
         eligibleTargets,
 
@@ -1522,10 +1545,10 @@ function spawnRangedProjectiles(
         return;
     }
 
+    // Subtract the distance between the
+    // firing origin and the weapon's muzzle.
     const remainingRange =
-        getRangedWeaponRange(
-            weaponId
-        ) -
+        effectiveRange -
         muzzleDistance;
 
     if (remainingRange <= 0) {
@@ -1936,6 +1959,10 @@ export function processDevelopmentRangedFire(
         // All registered ranged weapons use
         // synchronized traveling projectiles.
         if (context.weaponId !== undefined) {
+            const individualRange =
+                context.ammunition?.[player.body]
+                    ?.instanceRange;
+
             spawnRangedProjectiles(
                 context,
 
@@ -1949,7 +1976,9 @@ export function processDevelopmentRangedFire(
 
                 targets,
 
-                impact
+                impact,
+
+                individualRange
             );
 
             continue;

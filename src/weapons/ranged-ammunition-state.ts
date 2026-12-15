@@ -66,6 +66,14 @@ export interface PlayerRangedAmmunition {
      * Undefined for legacy base weapon testing.
      */
     readonly instanceFireIntervalMs?: number;
+
+    /**
+     * Effective projectile range belonging to
+     * this individual ranged weapon.
+     *
+     * Undefined for legacy base weapon testing.
+     */
+    readonly instanceRange?: number;
 }
 
 /**
@@ -405,6 +413,19 @@ export function synchronizeIndividualRangedAmmunition(
     const fireIntervalMs =
         statistics.fireIntervalMs;
 
+    const range =
+        statistics.range;
+
+    if (
+        !Number.isFinite(range) ||
+
+        range <= 0
+    ) {
+        throw new RangeError(
+            "Invalid individual projectile range",
+        );
+    }
+
     // Validate ammunition before changing state.
     if (
         !Number.isSafeInteger(
@@ -508,6 +529,9 @@ export function synchronizeIndividualRangedAmmunition(
 
         instanceFireIntervalMs:
             fireIntervalMs,
+
+        instanceRange:
+            range,
 
         magazineCapacity,
 

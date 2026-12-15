@@ -268,7 +268,7 @@ const ENABLE_RANGED_TEST = true;
 const ENABLE_RANDOMIZED_RANGED_TEST = true;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
-    RangedWeaponId = "minigun";
+    RangedWeaponId = "uzi";
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "katana";
@@ -345,7 +345,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "44",
+    version: "45",
 
     tickRate: TICK_RATE,
 
@@ -1532,6 +1532,8 @@ export default defineSim({
 
             ammunition?.instanceFireIntervalMs ?? 0,
 
+            ammunition?.instanceRange ?? 0,
+
             ammunition?.magazineCapacity ?? 0,
 
             ammunition?.loadedAmmo ?? 0,
@@ -2127,6 +2129,9 @@ export default defineSim({
                                                 state.tick
                                             ) - state.tick,
                                         ),
+
+                                    projectileRange:
+                                        ammunition?.instanceRange ?? null,
                                 }
                             ];
                         })
@@ -2305,7 +2310,10 @@ export default defineSim({
 
                                     projectile.bounceUntilTick -
                                     state.tick
-                                )
+                                ),
+                        
+                        remainingRange:
+                            projectile.remainingRange,
                     })
                 ),
 
