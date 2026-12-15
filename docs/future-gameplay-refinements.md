@@ -70,3 +70,5 @@ These refinements must preserve the recovered historical map layouts and establi
 - Implement deterministic fractional firing cadence
   to reproduce historical firing rates more accurately
   without increasing the global simulation tick rate.
+- Investigate the historical relationship between
+  randomized bullet force and physical debris impulse.

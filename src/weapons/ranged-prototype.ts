@@ -72,6 +72,41 @@ export const RANGED_TEST_CONFIG = Object.freeze({
     muzzleFlashTicks: 3
 });
 
+
+/**
+ * Resolves the impact profile belonging to
+ * an individual ranged weapon.
+ *
+ * Bullet force currently modifies player
+ * knockback without modifying debris impulse.
+ */
+export function resolveIndividualRangedImpact(
+    baseImpact: RangedImpactProfile,
+
+    individualKnockbackSpeed?: number,
+): RangedImpactProfile {
+    const knockbackSpeed =
+        individualKnockbackSpeed ??
+        baseImpact.knockbackSpeed;
+
+    if (
+        !Number.isFinite(knockbackSpeed) ||
+
+        knockbackSpeed < 0
+    ) {
+        throw new RangeError(
+            "Invalid individual projectile knockback speed",
+        );
+    }
+
+    return {
+        ...baseImpact,
+
+        knockbackSpeed,
+    };
+}
+
+
 /**
  * Calculate the shot interval using
  * thousandths of a simulation tick.
@@ -1959,9 +1994,18 @@ export function processDevelopmentRangedFire(
         // All registered ranged weapons use
         // synchronized traveling projectiles.
         if (context.weaponId !== undefined) {
+            const ammunition =
+                context.ammunition?.[player.body];
+
             const individualRange =
-                context.ammunition?.[player.body]
-                    ?.instanceRange;
+                ammunition?.instanceRange;
+
+            const individualImpact =
+                resolveIndividualRangedImpact(
+                    impact,
+
+                    ammunition?.instanceKnockbackSpeed,
+                );
 
             spawnRangedProjectiles(
                 context,
@@ -1976,7 +2020,7 @@ export function processDevelopmentRangedFire(
 
                 targets,
 
-                impact,
+                individualImpact,
 
                 individualRange
             );

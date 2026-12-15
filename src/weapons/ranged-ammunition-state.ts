@@ -74,6 +74,14 @@ export interface PlayerRangedAmmunition {
      * Undefined for legacy base weapon testing.
      */
     readonly instanceRange?: number;
+
+    /**
+     * Effective projectile knockback speed
+     * belonging to this individual weapon.
+     *
+     * Undefined for legacy base weapon testing.
+     */
+    readonly instanceKnockbackSpeed?: number;
 }
 
 /**
@@ -415,6 +423,19 @@ export function synchronizeIndividualRangedAmmunition(
 
     const range =
         statistics.range;
+    
+    const knockbackSpeed =
+        statistics.knockbackSpeed;
+
+    if (
+        !Number.isFinite(knockbackSpeed) ||
+
+        knockbackSpeed < 0
+    ) {
+        throw new RangeError(
+            "Invalid individual projectile knockback speed",
+        );
+    }
 
     if (
         !Number.isFinite(range) ||
@@ -532,6 +553,9 @@ export function synchronizeIndividualRangedAmmunition(
 
         instanceRange:
             range,
+
+        instanceKnockbackSpeed:
+            knockbackSpeed,
 
         magazineCapacity,
 

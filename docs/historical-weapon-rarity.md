@@ -1356,3 +1356,52 @@ Weapon generation version: 6
 Simulation version: 45
 Simulation frequency: 20 Hz
 Input packet size: 8 bytes
+## Individual ranged weapon bullet force
+
+Individual ranged weapons preserve their effective
+projectile knockback speed in authoritative
+ammunition state.
+
+### Bullet force modifier ranges
+
+- Normal: Base knockback speed.
+- Special: +3% to +8%.
+- Rare: +6% to +15%.
+- Legendary: +7% to +25%.
+
+### Runtime behavior
+
+Each accepted shot resolves an individual impact
+profile using the originating weapon's effective
+knockback statistic.
+
+Traveling projectiles preserve independent copies
+of their impact profiles.
+
+Subsequent equipment changes do not modify
+existing projectile impact statistics.
+
+Shotgun pellets distribute the total configured
+weapon impact among the generated projectiles.
+
+Potato Gun projectiles preserve their established
+target eligibility and first-impact behavior.
+
+Projectile range, speed, accuracy, and shooter
+recoil remain independent of bullet force.
+
+### Environmental behavior
+
+Debris impulse remains governed by the existing
+base weapon impact profile.
+
+The historical relationship between bullet force
+modifiers and debris impulses remains unresolved
+and is deferred to environmental balancing.
+
+### Versions
+
+Weapon generation version: 6
+Simulation version: 46
+Simulation frequency: 20 Hz
+Input packet size: 8 bytes
