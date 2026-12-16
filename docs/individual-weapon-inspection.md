@@ -80,3 +80,23 @@ Weapon generation version: 7
 Simulation version: 51
 Simulation frequency: 20 Hz
 Input packet size: 8 bytes
+## Individual melee HUD
+
+The equipped melee weapon's name and rarity
+are continuously displayed in the bottom-right
+corner of the screen.
+
+Examples:
+
+- Normal Katana
+- Special Katana
+- Rare Katana
+- Legendary Katana
+
+All six melee weapons are supported.
+
+The melee HUD uses the same rarity colors
+as the individual ranged weapon HUD.
+
+Detailed statistics are displayed separately
+through the existing inspection panel.
