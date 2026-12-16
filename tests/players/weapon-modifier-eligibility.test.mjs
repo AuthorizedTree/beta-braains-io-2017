@@ -150,6 +150,7 @@ test("every ranged weapon has thirteen eligible modifiers", () => {
         assert.equal(
             getEligibleWeaponModifiers(weaponId).length,
             13,
+            `${weaponId} should have thirteen eligible modifiers`,
         );
     }
 });
@@ -234,4 +235,60 @@ test("every weapon owns an independent eligibility list", () => {
         new Set(eligibilityLists).size,
         allWeaponIds.length,
     );
+});
+test("ranged weapons can receive stun modifiers", () => {
+    for (const weaponId of rangedWeaponIds) {
+        const modifiers =
+            getEligibleWeaponModifiers(weaponId);
+
+        assert.equal(
+            modifiers.includes("stunChance"),
+            true,
+        );
+
+        assert.equal(
+            modifiers.includes("stunDuration"),
+            true,
+        );
+    }
+});
+
+
+test("melee weapons retain stun eligibility", () => {
+    for (const weaponId of meleeWeaponIds) {
+        const modifiers =
+            getEligibleWeaponModifiers(weaponId);
+
+        assert.equal(
+            modifiers.includes("stunChance"),
+            true,
+            `${weaponId} should support stunChance`,
+        );
+
+        assert.equal(
+            modifiers.includes("stunDuration"),
+            true,
+            `${weaponId} should support stunDuration`,
+        );
+    }
+});
+
+
+test("ranged weapons retain slow modifier eligibility", () => {
+    for (const weaponId of rangedWeaponIds) {
+        const modifiers =
+            getEligibleWeaponModifiers(weaponId);
+
+        assert.equal(
+            modifiers.includes("slowChance"),
+            true,
+            `${weaponId} should support slowChance`,
+        );
+
+        assert.equal(
+            modifiers.includes("slowDuration"),
+            true,
+            `${weaponId} should support slowDuration`,
+        );
+    }
 });

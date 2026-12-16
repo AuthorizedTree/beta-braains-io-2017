@@ -72,3 +72,20 @@ These refinements must preserve the recovered historical map layouts and establi
   without increasing the global simulation tick rate.
 - Investigate the historical relationship between
   randomized bullet force and physical debris impulse.
+
+## Ranged status effect balancing
+
+Review ranged stun and slow recovery cooldowns
+during multiplayer gameplay balancing.
+
+Current provisional recovery durations:
+
+- Ranged stun: 2 seconds.
+- Ranged slow: 1 second.
+
+Evaluate automatic weapons, Shotgun pellet
+probabilities, multiple simultaneous attackers,
+and combined stun and slow effects.
+
+Preserve deterministic effect processing and
+prevent indefinite status effect locking.

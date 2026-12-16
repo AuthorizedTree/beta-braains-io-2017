@@ -1,3 +1,9 @@
+import type {
+    RangedStatusEffectProfile,
+
+    RangedStatusImpact,
+} from "../combat/ranged-status-effects.ts";
+
 import {
     calculateIndividualFireIntervalTicks,
 } from "./individual-fire-timing.ts";
@@ -421,6 +427,8 @@ export interface RangedProjectile {
     bounceUntilTick?: number;
 
     impact: RangedImpactProfile;
+
+    statusEffects?: RangedStatusEffectProfile;
 }
 
 export interface RangedProjectileState {
@@ -897,6 +905,23 @@ export interface RangedFireContext {
     enabled: boolean;
 
     allowKnockback: boolean;
+
+        /**
+     * Retrieve the originating individual
+     * weapon's status effect configuration.
+     */
+    getStatusEffects?: (
+        ownerId: string,
+    ) => RangedStatusEffectProfile | undefined;
+
+
+    /**
+     * Report eligible projectile impacts
+     * to the authoritative simulation.
+     */
+    onStatusImpact?: (
+        impact: RangedStatusImpact,
+    ) => void;
 }
 
 /**
@@ -920,6 +945,74 @@ function calculateRangedImpactPoint(
             Math.sin(angle) * distance
     };
 }
+
+
+/**
+ * Report a projectile's first eligible
+ * status effect impact.
+ */
+function reportRangedStatusImpact(
+    context: RangedFireContext,
+
+    hit: RangedHit,
+
+    ownerId: string,
+
+    projectileId: number,
+
+    effects:
+        RangedStatusEffectProfile |
+        undefined,
+): void {
+    if (
+        !context.enabled ||
+
+        !context.allowKnockback ||
+
+        !context.onStatusImpact ||
+
+        !effects ||
+
+        hit.kind !== "zombie"
+    ) {
+        return;
+    }
+
+    const target =
+        context.players[hit.targetId];
+
+    if (
+        !target?.alive ||
+
+        target.faction !== "zombie" ||
+
+        ownerId === hit.targetId
+    ) {
+        return;
+    }
+
+    if (
+        effects.stunChancePercent === 0 &&
+
+        effects.slowChancePercent === 0
+    ) {
+        return;
+    }
+
+    context.onStatusImpact({
+        projectileId,
+
+        ownerId,
+
+        targetId:
+            hit.targetId,
+
+        effects: {
+            ...effects,
+        },
+    });
+}
+
 
 function applyRangedHit(
     context: RangedFireContext,
@@ -1384,6 +1477,18 @@ function advanceRangedProjectiles(
             if (!bouncing) {
                 // Apply combat effects only
                 // on the first impact.
+
+                reportRangedStatusImpact(
+                    context,
+
+                    hit,
+
+                    projectile.ownerId,
+
+                    projectile.id,
+
+                    projectile.statusEffects,
+                );
                 applyRangedHit(
                     context,
 
@@ -1475,7 +1580,9 @@ function spawnRangedProjectiles(
 
     impact: RangedImpactProfile,
 
-    individualRange?: number
+    individualRange?: number,
+
+    statusEffects?: RangedStatusEffectProfile
 
 ): void {
     const state = context.projectiles;
@@ -1553,6 +1660,29 @@ function spawnRangedProjectiles(
     );
 
     if (muzzleHit.kind !== "miss") {
+
+        // Allocate an impact identity even when
+        // a projectile immediately contacts an
+        // obstruction at the muzzle.
+        const muzzleProjectileId =
+            weaponId === "potato-gun" ||
+            statusEffects !== undefined
+                ? state.nextId++
+                : undefined;
+
+        if (muzzleProjectileId !== undefined) {
+            reportRangedStatusImpact(
+                context,
+
+                muzzleHit,
+
+                ownerId,
+
+                muzzleProjectileId,
+
+                statusEffects,
+            );
+        }
         applyRangedHit(
             context,
 
@@ -1566,12 +1696,14 @@ function spawnRangedProjectiles(
 
             weaponId
         );
-
+ 
         if (weaponId === "potato-gun") {
             // Create the potato even when an
             // obstruction is close to the muzzle.
             const projectile: RangedProjectile = {
-                id: state.nextId++,
+                id:
+                    muzzleProjectileId ??
+                    state.nextId++,
 
                 ownerId,
 
@@ -1590,7 +1722,18 @@ function spawnRangedProjectiles(
 
                 impact: {
                     ...impact
-                }
+                },
+
+                // NEW: Preserve individual status effects.
+                ...(
+                    statusEffects !== undefined
+                        ? {
+                            statusEffects: {
+                                ...statusEffects,
+                            },
+                        }
+                        : {}
+                ),
             };
 
             reflectPotato(
@@ -1694,7 +1837,17 @@ function spawnRangedProjectiles(
 
             impact: {
                 ...projectileImpact
-            }
+            },
+
+            ...(
+                statusEffects !== undefined
+                    ? {
+                        statusEffects: {
+                            ...statusEffects,
+                        },
+                    }
+                    : {}
+            ),
         });
     } // Closes the projectile generation loop.
 } // Closes spawnRangedProjectiles().
@@ -2055,6 +2208,11 @@ export function processDevelopmentRangedFire(
                     ammunition?.instanceKnockbackSpeed,
                 );
 
+            // Capture the originating individual
+            // weapon's status effect statistics.
+            const statusEffects =
+                context.getStatusEffects?.(id);
+
             spawnRangedProjectiles(
                 context,
 
@@ -2070,11 +2228,14 @@ export function processDevelopmentRangedFire(
 
                 individualImpact,
 
-                individualRange
+                individualRange,
+
+                statusEffects,
             );
 
             continue;
         }
+
 
         const hit = traceRangedShot(
             origin,

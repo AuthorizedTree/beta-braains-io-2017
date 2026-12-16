@@ -7,6 +7,13 @@
  * Physics: Planck.js
  * Scale: 30 world pixels per physics metre.
  */
+import {
+    RANGED_STATUS_EFFECT_CONFIG,
+
+    processRangedStatusImpacts,
+
+    type RangedStatusImpact,
+} from "./src/combat/ranged-status-effects.ts";
 
 import {
     synchronizeAllDevelopmentRangedEquipment,
@@ -268,16 +275,19 @@ const ENABLE_MELEE_STUN_TEST = false;
 
 const ENABLE_MELEE_SLOW_TEST = false;
 
+const DEVELOPMENT_MELEE_WEAPON_ID:
+    MeleeWeaponId = "katana";
+
 // Development-only ranged weapon testing.
 const ENABLE_RANGED_TEST = true;
 
 const ENABLE_RANDOMIZED_RANGED_TEST = true;
 
-const DEVELOPMENT_RANGED_WEAPON_ID:
-    RangedWeaponId = "uzi";
+const ENABLE_RANGED_STATUS_EFFECT_TEST =
+    true;
 
-const DEVELOPMENT_MELEE_WEAPON_ID:
-    MeleeWeaponId = "katana";
+const DEVELOPMENT_RANGED_WEAPON_ID:
+    RangedWeaponId = "minigun";
 
 const DEVELOPMENT_MELEE_HEIGHT_BONUS = 30;
 
@@ -351,7 +361,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "48",
+    version: "49",
 
     tickRate: TICK_RATE,
 
@@ -868,6 +878,31 @@ export default defineSim({
 
             meleeEquipmentEnabled;
 
+        const weaponPermissions =
+            resolveWeaponPermissions(
+                gameplayRules
+            );
+
+        // Resolve individual ranged equipment permissions.
+        const rangedEquipmentEnabled =
+            weaponPermissions.rangedEnabled &&
+
+            ENABLE_RANDOMIZED_RANGED_TEST;
+
+        // NEW: Resolve ranged status effect permissions.
+        const rangedStatusEffectsEnabled =
+            ENABLE_RANGED_STATUS_EFFECT_TEST &&
+
+            rangedEquipmentEnabled;
+
+        // NEW: Slow effects can originate from
+        // either melee or ranged weapons.
+        const weaponSlowEnabled =
+            meleeSlowEnabled ||
+
+            rangedStatusEffectsEnabled;
+
+        // Maintain shared slow effect windows.
         maintainMeleeSlowState(
             state.meleeSlow,
 
@@ -875,19 +910,8 @@ export default defineSim({
 
             state.tick,
 
-            meleeSlowEnabled
+            weaponSlowEnabled
         );
-        
-        const weaponPermissions =
-            resolveWeaponPermissions(
-                gameplayRules
-            );
-
-        // NEW: Resolve individual ranged equipment permissions.
-        const rangedEquipmentEnabled =
-            weaponPermissions.rangedEnabled &&
-
-            ENABLE_RANDOMIZED_RANGED_TEST;
 
         // NEW: Synchronize individual ranged equipment before
         // initializing or updating weapon ammunition.
@@ -1023,441 +1047,550 @@ export default defineSim({
             }
         }
 
+
+        // Collect ranged status impacts for this tick.
+        const rangedStatusImpacts: RangedStatusImpact[] = [];
+
         // Development ranged weapon processing.
         if (weaponPermissions.rangedEnabled) {
-            const rangedEnvironmentObjects =
-                createEnvironmentRenderObjects(
-                    state.environment,
-                    world,
-                    SCALE
-                );
 
-            const rangedBlockers =
-                createRangedBlockers(
-                    FORTRESS_COLLISIONS,
-                    rangedEnvironmentObjects
-                );
-
-            processDevelopmentRangedFire({
-                players: state.players,
-
-                world,
-
-                cooldowns:
-                    state.rangedFireCooldowns,
-
-                consumedPresses:
-                    state.rangedConsumedPresses,
-
-                fireMode:
-                    getRangedWeaponDefinition(
-                        DEVELOPMENT_RANGED_WEAPON_ID
-                    ).fireMode,
-
-                weaponId:
-                    DEVELOPMENT_RANGED_WEAPON_ID,
-
-                projectiles:
-                    state.rangedProjectiles,
-
-                ammunition:
-                    state.rangedAmmunition,
-
-                automaticReload: true,
-
-                recoilEnabled: true,
-
-                accuracySpreadEnabled: true,
-
-                tickRate:
-                    TICK_RATE,
-
-                knockbackEffects:
-                    state.knockbackEffects,
-
-                blockers:
-                    rangedBlockers,
-
-                applyDebrisKnockback: (
-                    bodyId,
-                    directionX,
-                    directionY,
-                    impulseStrength,
-                    impactPoint
-                ) => {
-                    applyDebrisKnockback(
-                        world.bodyOf(bodyId),
-
-                        pl,
-
-                        directionX,
-
-                        directionY,
-
-                        impulseStrength,
-
-                        impactPoint
-                            ? {
-                                x: impactPoint.x / SCALE,
-
-                                y: impactPoint.y / SCALE
-                            }
-                            : undefined
+            // Development ranged weapon processing.
+            if (weaponPermissions.rangedEnabled) {
+                const rangedEnvironmentObjects =
+                    createEnvironmentRenderObjects(
+                        state.environment,
+                        world,
+                        SCALE
                     );
-                },
 
-                tick: state.tick,
+                const rangedBlockers =
+                    createRangedBlockers(
+                        FORTRESS_COLLISIONS,
+                        rangedEnvironmentObjects
+                    );
 
-                scale: SCALE,
+                processDevelopmentRangedFire({
+                    players: state.players,
 
-                enabled: true,
+                    world,
 
-                allowKnockback:
-                    gameplayRules.allowWeaponKnockback
-            });
-        }
+                    cooldowns:
+                        state.rangedFireCooldowns,
 
-        const playerIds = Object.keys(
-            state.players
-        ).sort();
+                    consumedPresses:
+                        state.rangedConsumedPresses,
 
-        for (const id of playerIds) {
-            const player = state.players[id];
+                    fireMode:
+                        getRangedWeaponDefinition(
+                            DEVELOPMENT_RANGED_WEAPON_ID
+                        ).fireMode,
 
-            const body = world.bodyOf(
-                player.body
-            );
+                    weaponId:
+                        DEVELOPMENT_RANGED_WEAPON_ID,
 
-            if (!body) {
-                continue;
+                    projectiles:
+                        state.rangedProjectiles,
+
+                    ammunition:
+                        state.rangedAmmunition,
+
+                    getStatusEffects: ownerId => {
+                        if (!rangedStatusEffectsEnabled) {
+                            return undefined;
+                        }
+
+                        const weapon =
+                            getEquippedRangedWeapon(
+                                state.rangedEquipment,
+
+                                ownerId,
+                            );
+
+                        const statistics =
+                            getEquippedRangedStatistics(
+                                state.rangedEquipment,
+
+                                ownerId,
+                            );
+
+                        if (!weapon || !statistics) {
+                            return undefined;
+                        }
+
+                        if (
+                            statistics.stunChancePercent === 0 &&
+
+                            statistics.slowChancePercent === 0
+                        ) {
+                            return undefined;
+                        }
+
+                        return {
+                            instanceId:
+                                weapon.instanceId,
+
+                            seed:
+                                weapon.seed,
+
+                            stunChancePercent:
+                                statistics.stunChancePercent,
+
+                            stunDurationSeconds:
+                                statistics.stunDurationSeconds,
+
+                            slowChancePercent:
+                                statistics.slowChancePercent,
+
+                            slowDurationSeconds:
+                                statistics.slowDurationSeconds,
+                        };
+                    },
+
+                    onStatusImpact: impact => {
+                        if (rangedStatusEffectsEnabled) {
+                            rangedStatusImpacts.push(
+                                impact,
+                            );
+                        }
+                    },
+
+                    automaticReload: true,
+
+                    recoilEnabled: true,
+
+                    accuracySpreadEnabled: true,
+
+                    tickRate:
+                        TICK_RATE,
+
+                    knockbackEffects:
+                        state.knockbackEffects,
+
+                    blockers:
+                        rangedBlockers,
+
+                    applyDebrisKnockback: (
+                        bodyId,
+                        directionX,
+                        directionY,
+                        impulseStrength,
+                        impactPoint
+                    ) => {
+                        applyDebrisKnockback(
+                            world.bodyOf(bodyId),
+
+                            pl,
+
+                            directionX,
+
+                            directionY,
+
+                            impulseStrength,
+
+                            impactPoint
+                                ? {
+                                    x: impactPoint.x / SCALE,
+
+                                    y: impactPoint.y / SCALE
+                                }
+                                : undefined
+                        );
+                    },
+
+                    tick: state.tick,
+
+                    scale: SCALE,
+
+                    enabled: true,
+
+                    allowKnockback:
+                        gameplayRules.allowWeaponKnockback
+                });
             }
 
-            // Synchronize the player's faction-based
-            // collision permissions.
-            synchronizePlayerCollisionFilter(
-                body,
+            const playerIds = Object.keys(
+                state.players
+            ).sort();
 
-                player.faction,
+            for (const id of playerIds) {
+                const player = state.players[id];
 
-                weaponPermissions.meleeEnabled &&
-                    player.alive
-            );
-
-            const meleeStatistics =
-                ENABLE_RANDOMIZED_MELEE_TEST
-                    ? getEquippedMeleeStatistics(
-                        state.meleeEquipment,
-                        id
-                    )
-                    : undefined;
-
-            const meleePhysicsEnabled =
-                meleeEquipmentEnabled &&
-                (
-                    !ENABLE_RANDOMIZED_MELEE_TEST ||
-                    meleeStatistics !== undefined
+                const body = world.bodyOf(
+                    player.body
                 );
 
-            const meleeHeightBonus =
-                ENABLE_RANDOMIZED_MELEE_TEST
-                    ? meleeStatistics?.heightBonus ?? 0
-                    : DEVELOPMENT_MELEE_HEIGHT_BONUS;
+                if (!body) {
+                    continue;
+                }
 
-            // Resolve eligible randomized melee bonuses.
-            const eligibleMeleeStatistics =
-                weaponPermissions.meleeEnabled &&
+                // Synchronize the player's faction-based
+                // collision permissions.
+                synchronizePlayerCollisionFilter(
+                    body,
 
-                meleePhysicsEnabled &&
+                    player.faction,
 
-                ENABLE_RANDOMIZED_MELEE_TEST
-                    ? meleeStatistics
-                    : undefined;
+                    weaponPermissions.meleeEnabled &&
+                        player.alive
+                );
 
-            // Resolve eligible randomized ranged bonuses.
-            const eligibleRangedStatistics =
-                weaponPermissions.rangedEnabled &&
+                const meleeStatistics =
+                    ENABLE_RANDOMIZED_MELEE_TEST
+                        ? getEquippedMeleeStatistics(
+                            state.meleeEquipment,
+                            id
+                        )
+                        : undefined;
 
-                ENABLE_RANDOMIZED_RANGED_TEST
-                    ? getEquippedRangedStatistics(
-                        state.rangedEquipment,
+                const meleePhysicsEnabled =
+                    meleeEquipmentEnabled &&
+                    (
+                        !ENABLE_RANDOMIZED_MELEE_TEST ||
+                        meleeStatistics !== undefined
+                    );
 
-                        id,
-                    )
-                    : undefined;
+                const meleeHeightBonus =
+                    ENABLE_RANDOMIZED_MELEE_TEST
+                        ? meleeStatistics?.heightBonus ?? 0
+                        : DEVELOPMENT_MELEE_HEIGHT_BONUS;
 
-            // Select exactly one equipped weapon's
-            // movement and stamina bonuses.
-            const weaponResourceBonuses =
-                resolveEquippedWeaponResourceBonuses(
+                // Resolve eligible randomized melee bonuses.
+                const eligibleMeleeStatistics =
+                    weaponPermissions.meleeEnabled &&
+
+                    meleePhysicsEnabled &&
+
+                    ENABLE_RANDOMIZED_MELEE_TEST
+                        ? meleeStatistics
+                        : undefined;
+
+                // Resolve eligible randomized ranged bonuses.
+                const eligibleRangedStatistics =
+                    weaponPermissions.rangedEnabled &&
+
+                    ENABLE_RANDOMIZED_RANGED_TEST
+                        ? getEquippedRangedStatistics(
+                            state.rangedEquipment,
+
+                            id,
+                        )
+                        : undefined;
+
+                // Select exactly one equipped weapon's
+                // movement and stamina bonuses.
+                const weaponResourceBonuses =
+                    resolveEquippedWeaponResourceBonuses(
+                        player,
+
+                        eligibleMeleeStatistics,
+
+                        eligibleRangedStatistics,
+                    );
+
+                // Synchronize current stamina with the
+                // player's effective stamina capacity.
+                synchronizePlayerStamina(
                     player,
 
-                    eligibleMeleeStatistics,
-
-                    eligibleRangedStatistics,
+                    weaponResourceBonuses.staminaBonus
                 );
 
-            // Synchronize current stamina with the
-            // player's effective stamina capacity.
-            synchronizePlayerStamina(
-                player,
+                synchronizeMeleePhysics(
+                    body,
 
-                weaponResourceBonuses.staminaBonus
-            );
+                    pl,
 
-            synchronizeMeleePhysics(
-                body,
+                    player,
 
-                pl,
+                    meleePhysicsEnabled,
 
-                player,
+                    DEVELOPMENT_MELEE_WEAPON_ID,
 
-                meleePhysicsEnabled,
+                    meleeHeightBonus,
 
-                DEVELOPMENT_MELEE_WEAPON_ID,
+                    SCALE,
 
-                meleeHeightBonus,
-
-                SCALE,
-
-                TICK_RATE
-            );
-
-            if (!player.alive) {
-                body.setLinearVelocity(
-                    pl.Vec2(0, 0)
+                    TICK_RATE
                 );
 
-                continue;
-            }
+                if (!player.alive) {
+                    body.setLinearVelocity(
+                        pl.Vec2(0, 0)
+                    );
 
-            // Resolve active deterministic stun effects.
-            const stunned =
-                meleeStunEnabled &&
+                    continue;
+                }
 
-                isPlayerStunned(
-                    state.meleeStun,
+                // Resolve active deterministic stun effects.
+                const stunned =
+                    (
+                        meleeStunEnabled ||
 
-                    id,
+                        rangedStatusEffectsEnabled
+                    ) &&
 
-                    state.tick
-                );
-
-            // Slow restricts voluntary movement only.
-            const slowMultiplier =
-                meleeSlowEnabled
-                    ? getSlowMovementMultiplier(
-                        state.meleeSlow,
+                    isPlayerStunned(
+                        state.meleeStun,
 
                         id,
 
                         state.tick
+                    );
+
+                // Slow restricts voluntary movement only.
+                const slowMultiplier =
+                    (
+                        meleeSlowEnabled ||
+
+                        rangedStatusEffectsEnabled
                     )
-                    : 1;
+                        ? getSlowMovementMultiplier(
+                            state.meleeSlow,
 
-            // Stun takes priority over slow.
-            const voluntaryMovementMultiplier =
-                stunned
-                    ? 0
-                    : slowMultiplier;
+                            id,
 
-            // Preserve synchronized input and
-            // external knockback independently.
-            const velocity =
-                calculatePlayerVelocityWithKnockback(
-                    player,
+                            state.tick
+                        )
+                        : 1;
 
-                    SCALE,
+                // Stun takes priority over slow.
+                const voluntaryMovementMultiplier =
+                    stunned
+                        ? 0
+                        : slowMultiplier;
 
-                    state.knockbackEffects,
+                // Preserve synchronized input and
+                // external knockback independently.
+                const velocity =
+                    calculatePlayerVelocityWithKnockback(
+                        player,
 
-                    gameplayRules.allowWeaponKnockback,
+                        SCALE,
 
-                    weaponResourceBonuses.speedBonus,
+                        state.knockbackEffects,
 
-                    voluntaryMovementMultiplier
+                        gameplayRules.allowWeaponKnockback,
+
+                        weaponResourceBonuses.speedBonus,
+
+                        voluntaryMovementMultiplier
+                    );
+
+                body.setLinearVelocity(
+                    pl.Vec2(
+                        velocity.x,
+                        velocity.y
+                    )
                 );
 
-            body.setLinearVelocity(
-                pl.Vec2(
-                    velocity.x,
-                    velocity.y
-                )
+            }
+            
+
+            world.step(
+                1 / TICK_RATE,
+                8,
+                3
             );
 
-        }
-        
-
-        world.step(
-            1 / TICK_RATE,
-            8,
-            3
-        );
-
-        // Decay temporary knockback after applying
-        // the current tick's physical movement.
-        advanceKnockback(
-            state.knockbackEffects
-        );
-
-        // Resolve contact-based infection after physics.
-        if (
-            gameplayRules.allowInfectionContactDetection &&
-            gameplayRules.allowInfection
-        ) {
-            const playerContacts =
-                collectPlayerContacts(
-                    state.players,
-                    world
-                );
-
-            const infectionContacts =
-                collectInfectionContacts(
-                    state.players,
-                    playerContacts,
-                    gameplayRules.allowInfection
-                );
-
-            const infectionResults =
-                applyInfectionContacts(
-                    state.players,
-                    infectionContacts,
-                    state.mapId,
-                    state.tick,
-                    gameplayRules.allowInfection
-                );
-
-            recordInfectionResults(
-                state.infectionHistory,
-                infectionResults
+            // Decay temporary knockback after applying
+            // the current tick's physical movement.
+            advanceKnockback(
+                state.knockbackEffects
             );
 
-            // Remove physical weapons from newly
-            // infected humans.
-            for (const result of infectionResults) {
-                const infectedPlayer =
-                    state.players[result.humanId];
+            // Resolve contact-based infection after physics.
+            if (
+                gameplayRules.allowInfectionContactDetection &&
+                gameplayRules.allowInfection
+            ) {
+                const playerContacts =
+                    collectPlayerContacts(
+                        state.players,
+                        world
+                    );
 
-                if (!infectedPlayer) {
-                    continue;
-                }
+                const infectionContacts =
+                    collectInfectionContacts(
+                        state.players,
+                        playerContacts,
+                        gameplayRules.allowInfection
+                    );
 
-                clearEquippedMeleeWeapon(
-                    state.meleeEquipment,
-                    result.humanId
+                const infectionResults =
+                    applyInfectionContacts(
+                        state.players,
+                        infectionContacts,
+                        state.mapId,
+                        state.tick,
+                        gameplayRules.allowInfection
+                    );
+
+                recordInfectionResults(
+                    state.infectionHistory,
+                    infectionResults
                 );
 
-                clearEquippedRangedWeapon(
-                    state.rangedEquipment,
+                // Remove physical weapons from newly
+                // infected humans.
+                for (const result of infectionResults) {
+                    const infectedPlayer =
+                        state.players[result.humanId];
 
-                    result.humanId
-                );
+                    if (!infectedPlayer) {
+                        continue;
+                    }
 
-                // Remove the previous human weapon stamina bonus
-                // and apply the newly infected character's capacity.
-                synchronizePlayerStamina(
-                    infectedPlayer,
+                    clearEquippedMeleeWeapon(
+                        state.meleeEquipment,
+                        result.humanId
+                    );
 
-                    0
-                );
+                    clearEquippedRangedWeapon(
+                        state.rangedEquipment,
 
-                // Remove ranged weapon firing cooldown.
-                delete state.rangedFireCooldowns[
-                    infectedPlayer.body
-                ];
+                        result.humanId
+                    );
 
-                delete state.rangedConsumedPresses[
-                    infectedPlayer.body
-                ];
+                    // Remove the previous human weapon stamina bonus
+                    // and apply the newly infected character's capacity.
+                    synchronizePlayerStamina(
+                        infectedPlayer,
 
-                // Remove the newly infected player's ammunition.
-                clearPlayerRangedAmmunition(
-                    state.rangedAmmunition,
+                        0
+                    );
 
-                    infectedPlayer.body
-                );
+                    // Remove ranged weapon firing cooldown.
+                    delete state.rangedFireCooldowns[
+                        infectedPlayer.body
+                    ];
 
-                const infectedBody =
-                    world.bodyOf(
+                    delete state.rangedConsumedPresses[
+                        infectedPlayer.body
+                    ];
+
+                    // Remove the newly infected player's ammunition.
+                    clearPlayerRangedAmmunition(
+                        state.rangedAmmunition,
+
                         infectedPlayer.body
                     );
 
-                if (infectedBody) {
-                    removeMeleeFixture(
-                        infectedBody
-                    );
+                    const infectedBody =
+                        world.bodyOf(
+                            infectedPlayer.body
+                        );
 
-                    synchronizePlayerCollisionFilter(
-                        infectedBody,
+                    if (infectedBody) {
+                        removeMeleeFixture(
+                            infectedBody
+                        );
 
-                        infectedPlayer.faction,
+                        synchronizePlayerCollisionFilter(
+                            infectedBody,
 
-                        weaponPermissions.meleeEnabled &&
-                            infectedPlayer.alive
-                    );
+                            infectedPlayer.faction,
+
+                            weaponPermissions.meleeEnabled &&
+                                infectedPlayer.alive
+                        );
+                    }
                 }
             }
-        }
-        
-        // Collect actual physical weapon contacts
-        // once for both temporary combat effects.
-        const meleeEffectContacts =
-            collectMeleeStunContacts(
-                state.players,
+            
+            // Collect actual physical weapon contacts
+            // once for both temporary combat effects.
+            const meleeEffectContacts =
+                collectMeleeStunContacts(
+                    state.players,
 
-                world,
-
-                state.meleeEquipment,
-
-                meleeStunEnabled ||
-                meleeSlowEnabled
-            );
-
-        // Process individual stun effects.
-        processMeleeStunContacts(
-            state.meleeStun,
-
-            meleeEffectContacts,
-
-            state.players,
-
-            state.tick,
-
-            TICK_RATE,
-
-            meleeStunEnabled
-        );
-
-        // Independently process individual slow effects.
-        processMeleeSlowContacts(
-            state.meleeSlow,
-
-            meleeEffectContacts,
-
-            state.players,
-
-            state.tick,
-
-            TICK_RATE,
-
-            meleeSlowEnabled
-        );
-        
-        // NEW: Recalculate hidden item coverage
-        // using the latest authoritative transforms.
-        if (Object.keys(state.hiddenItemSlots).length > 0) {
-            const environmentObjects =
-                createEnvironmentRenderObjects(
-                    state.environment,
                     world,
-                    SCALE
+
+                    state.meleeEquipment,
+
+                    meleeStunEnabled ||
+                    meleeSlowEnabled
                 );
 
-            updateHiddenItemCoverage(
-                state.hiddenItemSlots,
-                environmentObjects
-            );
+                // Process melee stun contacts only when
+                // the melee stun fixture is enabled.
+                if (meleeStunEnabled) {
+                    processMeleeStunContacts(
+                        state.meleeStun,
+
+                        meleeEffectContacts,
+
+                        state.players,
+
+                        state.tick,
+
+                        TICK_RATE,
+
+                        true,
+                    );
+                } else {
+                    // Clear melee contact tracking without
+                    // deleting shared ranged effect windows.
+                    state.meleeStun.activeContacts = [];
+                }
+
+
+                // Process melee slow contacts only when
+                // the melee slow fixture is enabled.
+                if (meleeSlowEnabled) {
+                    processMeleeSlowContacts(
+                        state.meleeSlow,
+
+                        meleeEffectContacts,
+
+                        state.players,
+
+                        state.tick,
+
+                        TICK_RATE,
+
+                        true,
+                    );
+                } else {
+                    state.meleeSlow.activeContacts = [];
+                }
+
+
+                // Process ranged projectile status effects
+                // after physics and infection processing.
+                processRangedStatusImpacts(
+                    state.meleeStun,
+
+                    state.meleeSlow,
+
+                    rangedStatusImpacts,
+
+                    state.players,
+
+                    state.tick,
+
+                    TICK_RATE,
+
+                    rangedStatusEffectsEnabled,
+                );
+
+            
+            // NEW: Recalculate hidden item coverage
+            // using the latest authoritative transforms.
+            if (Object.keys(state.hiddenItemSlots).length > 0) {
+                const environmentObjects =
+                    createEnvironmentRenderObjects(
+                        state.environment,
+                        world,
+                        SCALE
+                    );
+
+                updateHiddenItemCoverage(
+                    state.hiddenItemSlots,
+                    environmentObjects
+                );
+            }
+            state.tick++;
         }
-        state.tick++;
     },
 
     /**
@@ -1500,7 +1633,15 @@ export default defineSim({
             getPlayerRangedAmmunition(
                 state.rangedAmmunition,
 
-                player.body
+                player.body,
+            );
+
+        // NEW: Retrieve individual ranged statistics.
+        const statistics =
+            getEquippedRangedStatistics(
+                state.rangedEquipment,
+
+                id,
             );
 
         return [
@@ -1592,6 +1733,18 @@ export default defineSim({
                         projectile.impact.knockbackSpeed,
 
                         projectile.impact.debrisImpulse,
+
+                        projectile.statusEffects?.instanceId ?? 0,
+
+                        projectile.statusEffects?.seed ?? 0,
+
+                        projectile.statusEffects?.stunChancePercent ?? 0,
+
+                        projectile.statusEffects?.stunDurationSeconds ?? 0,
+
+                        projectile.statusEffects?.slowChancePercent ?? 0,
+
+                        projectile.statusEffects?.slowDurationSeconds ?? 0,
                     ])
             ),
 
@@ -2093,6 +2246,14 @@ export default defineSim({
                                     player.body,
                                 );
 
+                            // NEW: Retrieve individual ranged statistics.
+                            const statistics =
+                                getEquippedRangedStatistics(
+                                    state.rangedEquipment,
+
+                                    id,
+                                );
+
                             return [
                                 id,
 
@@ -2187,6 +2348,26 @@ export default defineSim({
 
                                     recoilSpeed:
                                         ammunition?.instanceRecoilSpeed ?? null,
+
+                                    stunChancePercent:
+                                        statistics?.stunChancePercent ?? 0,
+
+                                    stunDurationSeconds:
+                                        statistics?.stunDurationSeconds ?? 0,
+
+                                    slowChancePercent:
+                                        statistics?.slowChancePercent ?? 0,
+
+                                    slowDurationSeconds:
+                                        statistics?.slowDurationSeconds ?? 0,
+
+                                    stunRecoverySeconds:
+                                        RANGED_STATUS_EFFECT_CONFIG
+                                            .stun.recoverySeconds,
+
+                                    slowRecoverySeconds:
+                                        RANGED_STATUS_EFFECT_CONFIG
+                                            .slow.recoverySeconds,
                                 }
                             ];
                         })

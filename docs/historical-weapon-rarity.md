@@ -1496,3 +1496,71 @@ Weapon generation version: 7
 Simulation version: 48
 Simulation frequency: 20 Hz
 Input packet size: 8 bytes
+
+## Individual ranged status effects
+
+Both melee and ranged weapons are eligible for
+stun chance, stun duration, slow chance, and
+slow duration modifiers.
+
+### Modifier dependencies
+
+- Stun duration requires positive stun chance.
+- Slow duration requires positive slow chance.
+- Positive stun chance without a duration
+  modifier uses a default duration of 0.5 seconds.
+- Positive slow chance without a duration
+  modifier uses a default duration of 1 second.
+- Normal weapons have zero status effect
+  chance and duration statistics.
+
+### Ranged projectile behavior
+
+Each projectile captures the status effect
+statistics of its originating weapon.
+
+Projectile status effects use deterministic
+probability rolls incorporating projectile IDs,
+weapon instance IDs, generation seeds, target
+identifiers, and simulation ticks.
+
+Shotgun pellets receive independent rolls.
+
+Potato Gun status effects are evaluated only
+on the first impact.
+
+Only living zombies are eligible for ranged
+status effects.
+
+### Recovery cooldowns
+
+Ranged stun recovery: 2 seconds.
+Ranged slow recovery: 1 second.
+
+Cooldowns are target-based and begin after
+the active effect expires.
+
+Melee and ranged effects share recovery windows
+for the corresponding effect type.
+
+Stun and slow recovery windows remain independent.
+
+Additional impacts cannot stack or refresh
+an active effect.
+
+### Movement effects
+
+Stun prevents voluntary movement.
+Slow reduces voluntary movement by 50%.
+
+Stun takes priority when both effects are active.
+
+External knockback remains independent of
+voluntary movement restrictions.
+
+### Versions
+
+Weapon generation version: 7
+Simulation version: 49
+Simulation frequency: 20 Hz
+Input packet size: 8 bytes

@@ -881,3 +881,153 @@ test("individual projectile impact survives serialization and replay", () => {
         velocity.x > 0,
     );
 });
+
+test("traveling projectile impacts report individual status effects", () => {
+    const fixture =
+        createFixture(
+            findNormalWeapon("uzi"),
+        );
+
+    const impacts = [];
+
+    const profile = {
+        instanceId: 1,
+
+        seed: 12345,
+
+        stunChancePercent: 5,
+
+        stunDurationSeconds: 1,
+
+        slowChancePercent: 8,
+
+        slowDurationSeconds: 2,
+    };
+
+    fixture.context.getStatusEffects =
+        () => profile;
+
+    fixture.context.onStatusImpact =
+        impact => {
+            impacts.push(impact);
+        };
+
+    const [projectile] =
+        fire(fixture);
+
+    assert.deepEqual(
+        projectile.statusEffects,
+
+        profile,
+    );
+
+    assert.notEqual(
+        projectile.statusEffects,
+
+        profile,
+    );
+
+    // Equip another configuration after firing.
+    fixture.context.getStatusEffects =
+        () => undefined;
+
+    addZombieAt(
+        fixture,
+
+        projectile.x + 50,
+
+        projectile.y,
+    );
+
+    for (let tick = 0; tick < 20; tick++) {
+        if (
+            fixture.context.projectiles
+                .active.length === 0
+        ) {
+            break;
+        }
+
+        advance(fixture);
+    }
+
+    assert.equal(
+        impacts.length,
+
+        1,
+    );
+
+    assert.equal(
+        impacts[0].projectileId,
+
+        projectile.id,
+    );
+
+    assert.equal(
+        impacts[0].targetId,
+
+        "zombie",
+    );
+
+    assert.deepEqual(
+        impacts[0].effects,
+
+        profile,
+    );
+});
+
+
+test("wall impacts do not report ranged status effects", () => {
+    const fixture =
+        createFixture(
+            findNormalWeapon("uzi"),
+        );
+
+    const impacts = [];
+
+    fixture.context.getStatusEffects =
+        () => ({
+            instanceId: 1,
+
+            seed: 12345,
+
+            stunChancePercent: 10,
+
+            stunDurationSeconds: 1,
+
+            slowChancePercent: 10,
+
+            slowDurationSeconds: 2,
+        });
+
+    fixture.context.onStatusImpact =
+        impact => impacts.push(impact);
+
+    const [projectile] =
+        fire(fixture);
+
+    fixture.context.blockers.push({
+        x: projectile.x + 10,
+
+        y: projectile.y,
+
+        width: 4,
+
+        height: 80,
+
+        angle: 0,
+    });
+
+    advance(fixture);
+
+    assert.equal(
+        fixture.context.projectiles.active.length,
+
+        0,
+    );
+
+    assert.equal(
+        impacts.length,
+
+        0,
+    );
+});
