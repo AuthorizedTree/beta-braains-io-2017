@@ -1600,3 +1600,17 @@ Input packet size: 8 bytes
 Complete individual weapon statistics and
 inventory hover tooltips are deferred to
 the subsequent weapon interface milestones.
+
+## Randomized ranged integration checkpoint
+
+The individual ranged weapon integration
+checkpoint is established in Step 7.14.10.16.
+
+See:
+
+- finalized-ranged-weapon-integration.md
+- combined-ranged-verification.md
+
+The next integration milestone focuses on
+displaying complete individual weapon statistics
+for both melee and ranged weapons.
