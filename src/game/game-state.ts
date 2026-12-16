@@ -1,4 +1,10 @@
 import {
+    createShooterRecoilState,
+
+    type ShooterRecoilState,
+} from "../combat/shooter-recoil.ts";
+
+import {
     createRangedEquipmentState,
 
     type RangedEquipmentState,
@@ -74,6 +80,7 @@ export interface GameState {
     hiddenItemSlots: HiddenItemSlots;
     infectionHistory: InfectionHistory;
     knockbackEffects: KnockbackState;
+    shooterRecoil: ShooterRecoilState;
     rangedFireCooldowns: RangedFireState;
     // Last processed mouse-down sequence per player body.
     rangedConsumedPresses: Record<number, number>;
@@ -97,6 +104,7 @@ export function createGameState(
         hiddenItemSlots: {},
         infectionHistory: createInfectionHistory(),
         knockbackEffects: createKnockbackState(),
+        shooterRecoil: createShooterRecoilState(),
         rangedFireCooldowns: createRangedFireState(),
         rangedConsumedPresses: {},
         rangedProjectiles: createRangedProjectileState(),

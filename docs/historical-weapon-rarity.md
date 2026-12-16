@@ -1614,3 +1614,84 @@ See:
 The next integration milestone focuses on
 displaying complete individual weapon statistics
 for both melee and ranged weapons.
+
+
+## Final individual weapon integration checkpoint
+
+### Independent shooter recoil
+
+Shooter recoil is stored independently from ordinary
+external player knockback.
+
+This separation prevents the ordinary zombie knockback
+limit from unnecessarily restricting individual
+weapon recoil modifiers.
+
+Generated recoil bonuses range from +100% to +1000%
+according to rarity.
+
+Effective recoil is calculated as:
+
+baseRecoil * (1 + recoilBonus / 100)
+
+Recoil is applied opposite to the synchronized
+aiming direction once per accepted shot.
+
+Rejected shots, empty magazines and active reloads
+do not generate recoil.
+
+Shooter recoil is combined with ordinary movement
+and external knockback before advancing physics.
+
+Recoil decays after each completed simulation tick.
+
+Residual shooter recoil is cleared when a player:
+
+- Dies.
+- Becomes infected.
+- Disconnects.
+- Loses the required gameplay permissions.
+
+Independent recoil state participates in simulation
+fingerprinting and browser diagnostics.
+
+### Individual weapon presentation
+
+The individual ranged ammunition HUD displays the
+currently equipped weapon's rarity and ammunition.
+
+The weapon inspection panel displays individual
+weapon statistics while the I key is held.
+
+Weapon inspection is a client-only interaction and
+does not modify synchronized input packets.
+
+### Simulation configuration
+
+- Weapon generation version: 8.
+- Simulation version: 52.
+- Simulation frequency: 20 Hz.
+- Input packet size: 8 bytes.
+- Physics scale: 30 world pixels per physics metre.
+
+Physics advances exactly once per simulation tick,
+regardless of the number of connected players.
+
+### Verification
+
+Record actual verification results:
+
+- TypeScript errors:
+- Total unit tests:
+- Passing unit tests:
+- Environment tests:
+- Simulation hash mismatches:
+- Average simulation tick duration:
+
+### Deferred systems
+
+Permanent inventory, weapon pickup, weapon switching
+and persistent equipment are deferred to later phases.
+
+Historical weapon balance may be refined after
+additional original gameplay evidence is recovered.

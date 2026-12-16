@@ -1,3 +1,8 @@
+import {
+    createShooterRecoilState,
+
+    getShooterRecoilVelocity,
+} from "../../src/combat/shooter-recoil.ts";
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -822,4 +827,92 @@ test("individual recoil survives serialization and deterministic replay", () => 
             restored.context.projectiles,
         );
     }
+});
+
+test("independent shooter recoil does not modify ordinary knockback", () => {
+    const weapon =
+        findRecoilWeapon(
+            "legendary",
+        );
+
+    const fixture =
+        createFixture(weapon);
+
+    // NEW: Initialize independent shooter recoil.
+    const shooterRecoilEffects =
+        createShooterRecoilState();
+
+    // Supply the independent recoil state
+    // to the ranged weapon processing context.
+    fixture.context.shooterRecoilEffects =
+        shooterRecoilEffects;
+
+    // Capture ordinary knockback before firing.
+    const knockbackBefore =
+        structuredClone(
+            fixture.context.knockbackEffects,
+        );
+
+    // Fire one accepted shot.
+    assert.equal(
+        fire(fixture),
+
+        1,
+    );
+
+    // Retrieve independent shooter recoil.
+    const recoil =
+        getShooterRecoilVelocity(
+            shooterRecoilEffects,
+
+            fixture.player.body,
+        );
+
+    // Recoil must have a positive magnitude.
+    assert.ok(
+        Math.hypot(
+            recoil.x,
+
+            recoil.y,
+        ) > 0,
+    );
+
+    // The player aims right, so recoil
+    // must move the shooter left.
+    assert.ok(
+        recoil.x < 0,
+    );
+
+    assertClose(
+        recoil.y,
+
+        0,
+    );
+
+    // Ordinary external knockback must
+    // remain completely unchanged.
+    assert.deepEqual(
+        fixture.context.knockbackEffects,
+
+        knockbackBefore,
+    );
+
+    const knockback =
+        getKnockbackVelocity(
+            fixture.context.knockbackEffects,
+
+            fixture.player.body,
+        );
+
+    assertClose(
+        knockback.x,
+
+        0,
+    );
+
+    assertClose(
+        knockback.y,
+
+        0,
+    );
 });

@@ -9,6 +9,16 @@
  */
 
 import {
+    getShooterRecoilVelocity,
+
+    advanceShooterRecoil,
+
+    maintainShooterRecoil,
+
+    clearShooterRecoil,
+} from "./src/combat/shooter-recoil.ts";
+
+import {
     createWeaponInspectionSnapshot,
 } from "./src/weapons/weapon-inspection.ts";
 
@@ -276,23 +286,23 @@ const ENABLE_FACTION_TEST = true;
 const ENABLE_KNOCKBACK_TEST = false;
 
 // Development-only held melee fixture.
-const ENABLE_MELEE_TEST = false;
+const ENABLE_MELEE_TEST = true;
 
-const ENABLE_RANDOMIZED_MELEE_TEST = false;
+const ENABLE_RANDOMIZED_MELEE_TEST = true;
 
-const ENABLE_MELEE_STUN_TEST = false;
+const ENABLE_MELEE_STUN_TEST = true;
 
-const ENABLE_MELEE_SLOW_TEST = false;
+const ENABLE_MELEE_SLOW_TEST = true;
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "katana";
 
 // Development-only ranged weapon testing.
-const ENABLE_RANGED_TEST = true;
+const ENABLE_RANGED_TEST = false;
 
-const ENABLE_RANDOMIZED_RANGED_TEST = true;
+const ENABLE_RANDOMIZED_RANGED_TEST = false;
 
-const ENABLE_RANGED_STATUS_EFFECT_TEST = true;
+const ENABLE_RANGED_STATUS_EFFECT_TEST = false;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
@@ -688,6 +698,12 @@ export default defineSim({
             state.knockbackEffects,
             player.body
         );
+        
+        clearShooterRecoil(
+            state.shooterRecoil,
+
+            player.body,
+        );
 
         delete state.rangedFireCooldowns[player.body];
 
@@ -879,6 +895,16 @@ export default defineSim({
             resolveWeaponPermissions(
                 gameplayRules
             );
+
+        // Maintain independent shooter recoil each tick.
+        maintainShooterRecoil(
+            state.shooterRecoil,
+
+            state.players,
+
+            weaponPermissions.rangedEnabled &&
+                gameplayRules.allowWeaponKnockback,
+        );
 
         // Resolve individual ranged equipment permissions.
         const rangedEquipmentEnabled =
@@ -1177,6 +1203,9 @@ export default defineSim({
                 knockbackEffects:
                     state.knockbackEffects,
 
+                shooterRecoilEffects:
+                    state.shooterRecoil,
+
                 blockers:
                     rangedBlockers,
 
@@ -1325,6 +1354,14 @@ export default defineSim({
             );
 
             if (!player.alive) {
+                // NEW: Remove residual shooter recoil
+                // when the player dies.
+                clearShooterRecoil(
+                    state.shooterRecoil,
+
+                    player.body,
+                );
+
                 body.setLinearVelocity(
                     pl.Vec2(0, 0)
                 );
@@ -1366,8 +1403,8 @@ export default defineSim({
                     ? 0
                     : slowMultiplier;
 
-            // Preserve synchronized input and
-            // external knockback independently.
+            // Calculate ordinary movement, weapon speed
+            // bonuses and external player knockback.
             const velocity =
                 calculatePlayerVelocityWithKnockback(
                     player,
@@ -1380,15 +1417,46 @@ export default defineSim({
 
                     weaponResourceBonuses.speedBonus,
 
-                    voluntaryMovementMultiplier
+                    voluntaryMovementMultiplier,
                 );
 
-            body.setLinearVelocity(
-                    pl.Vec2(
-                        velocity.x,
-                        velocity.y
+
+            // Retrieve independent shooter recoil.
+            const recoil =
+                weaponPermissions.rangedEnabled &&
+
+                gameplayRules.allowWeaponKnockback &&
+
+                player.faction === "human"
+
+                    ? getShooterRecoilVelocity(
+                        state.shooterRecoil,
+
+                        player.body,
                     )
-                );
+
+                    : {
+                        x: 0,
+
+                        y: 0,
+                    };
+
+
+            // Ordinary velocity is already expressed
+            // in physics units per second.
+            //
+            // Recoil is stored in world units per second,
+            // so convert it using the existing scale.
+            body.setLinearVelocity(
+                pl.Vec2(
+                    velocity.x +
+                        recoil.x / SCALE,
+
+                    velocity.y +
+                        recoil.y / SCALE,
+                ),
+            );
+
             }
 
             world.step(
@@ -1402,6 +1470,12 @@ export default defineSim({
             // the current tick's physical movement.
             advanceKnockback(
                 state.knockbackEffects
+            );
+
+            // Decay shooter recoil only after this tick's
+            // physical movement has been applied.
+            advanceShooterRecoil(
+                state.shooterRecoil,
             );
 
             // Resolve contact-based infection after physics.
@@ -1445,6 +1519,12 @@ export default defineSim({
                     if (!infectedPlayer) {
                         continue;
                     }
+
+                    clearShooterRecoil(
+                        state.shooterRecoil,
+
+                        infectedPlayer.body,
+                    );
 
                     clearEquippedMeleeWeapon(
                         state.meleeEquipment,
@@ -1634,6 +1714,14 @@ export default defineSim({
                 player.body
             );
 
+        // NEW: Retrieve independent shooter recoil.
+        const shooterRecoil =
+            getShooterRecoilVelocity(
+                state.shooterRecoil,
+
+                player.body,
+            );
+
         const ammunition =
             getPlayerRangedAmmunition(
                 state.rangedAmmunition,
@@ -1681,7 +1769,12 @@ export default defineSim({
             knockback.x,
             knockback.y,
 
+            // NEW: Independent shooter recoil fingerprint.
+            shooterRecoil.x,
+            shooterRecoil.y,
+
             state.rangedFireCooldowns[player.body] ?? 0,
+
 
             state.rangedConsumedPresses[player.body] ?? 0,
 
@@ -2534,7 +2627,21 @@ export default defineSim({
                 createKnockbackSnapshot(
                     state.knockbackEffects
                 ),
-            
+
+            // NEW: Independent shooter recoil diagnostics.
+            shooterRecoilDebug:
+                Object.fromEntries(
+                    playerIds.map(id => [
+                        id,
+
+                        getShooterRecoilVelocity(
+                            state.shooterRecoil,
+
+                            state.players[id].body,
+                        ),
+                    ]),
+                ),
+
             heldMeleePoses,
 
             playerStamina,

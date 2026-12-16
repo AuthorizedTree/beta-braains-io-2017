@@ -38,10 +38,10 @@ const RECOIL_RANGES = {
 };
 
 
-test("recoil balance changes use generation version seven", () => {
+test("recoil balance changes use generation version eight", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
-        7,
+        8,
     );
 });
 

@@ -1,3 +1,21 @@
+import type {
+    WeaponInspectionSnapshot,
+} from "../src/weapons/weapon-inspection.ts";
+
+import {
+    drawIndividualMeleeHud,
+
+    getIndividualMeleeHudText,
+} from "./rendering/individual-melee-hud.ts";
+
+import {
+    drawWeaponInspectionPanel,
+} from "./rendering/weapon-inspection-renderer.ts";
+
+import {
+    createWeaponInspectionKeyTracker,
+} from "./input/weapon-inspection-key.ts";
+
 import {
     drawPlayerSlowIndicator,
 } from "./rendering/player-slow-renderer.ts";
@@ -12,6 +30,14 @@ import {
     drawRangedAmmunitionHud
 
 } from "./rendering/ranged-ammunition-hud.ts";
+
+import {
+    drawIndividualRangedHud,
+
+    getIndividualRangedHudTitle,
+
+    getIndividualRangedHudAmmoText,
+} from "./rendering/individual-ranged-hud.ts";
 
 import {
     drawRangedReloadIndicator,
@@ -186,6 +212,10 @@ const keyboard = createKeyboardTracker();
 
 // Independent reload key tracker.
 const reloadKey = createReloadKeyTracker();
+
+// Independent client-side weapon inspection.
+const weaponInspectionKey =
+    createWeaponInspectionKeyTracker();
 
 // Independent mouse aiming tracker.
 const mouseTracker = createMouseTracker(canvas);
@@ -992,6 +1022,24 @@ game.onFrame(({ state, self }) => {
                 });
         }
     }
+    
+    // Export individual ranged weapon diagnostics.
+    if (SHOW_RANGED_DEBUG) {
+        canvas.dataset.rangedDebug =
+            JSON.stringify(
+                renderState.rangedDebug ?? {},
+            );
+
+        // NEW: Export independent shooter recoil diagnostics.
+        canvas.dataset.shooterRecoilDebug =
+            JSON.stringify(
+                renderState.shooterRecoilDebug ?? {},
+            );
+    } else {
+        delete canvas.dataset.rangedDebug;
+
+        delete canvas.dataset.shooterRecoilDebug;
+    }
 
     // NEW: Projectile diagnostics.
     if (SHOW_INPUT_DEBUG) {
@@ -1099,44 +1147,245 @@ game.onFrame(({ state, self }) => {
     }
 
     ctx.restore();
+    
+    // Resolve the local player's authoritative
+    // individual ranged weapon HUD.
+    const individualHudMode =
+        renderState.individualRangedHudEnabled ===
+        true;
 
-    // Render the original bottom-right
-    // ammunition HUD in screen space.
+    const rawIndividualHud =
+        renderState.individualRangedHud?.[
+            player
+        ] ?? null;
+
+    // Display ammunition as whole numbers.
+    // Do not modify authoritative simulation state.
+    const individualHud =
+        rawIndividualHud !== null
+            ? {
+                ...rawIndividualHud,
+
+                loadedAmmo:
+                    Math.round(
+                        rawIndividualHud.loadedAmmo,
+                    ),
+
+                reserveAmmo:
+                    Math.round(
+                        rawIndividualHud.reserveAmmo,
+                    ),
+
+                magazineCapacity:
+                    Math.round(
+                        rawIndividualHud.magazineCapacity,
+                    ),
+            }
+            : null;
+
+    // Preserve the original ammunition HUD
+    // for legacy ranged weapon development.
     const ammunitionHudText =
-        getRangedAmmunitionHudText(
-            renderState.players[player],
+        individualHudMode
+            ? null
+            : getRangedAmmunitionHudText(
+                renderState.players[player],
 
-            rangedWeaponId,
+                rangedWeaponId,
 
-            renderState.rangedAmmunition
+                renderState.rangedAmmunition,
+            );
+
+
+    if (individualHudMode) {
+        drawIndividualRangedHud(
+            ctx,
+
+            individualHud,
+
+            view.width,
+
+            view.height,
         );
+    } else {
+        drawRangedAmmunitionHud(
+            ctx,
 
-    drawRangedAmmunitionHud(
+            ammunitionHudText,
+
+            view.width,
+
+            view.height,
+        );
+    }
+    // Inspect only the local player's
+    // currently equipped individual weapon.
+    const localWeaponInspection =
+        renderState.weaponInspection?.[
+            player
+        ] ?? null;
+
+    // Display the equipped individual melee weapon
+    // in the bottom-right HUD.
+    const meleeHudSnapshot =
+        localWeaponInspection?.category === "melee"
+            ? localWeaponInspection
+            : null;
+
+    drawIndividualMeleeHud(
         ctx,
 
-        ammunitionHudText,
+        meleeHudSnapshot,
 
         view.width,
 
-        view.height
+        view.height,
     );
+
+    if (SHOW_INPUT_DEBUG) {
+        canvas.dataset.meleeHudDebug =
+            JSON.stringify({
+                tick:
+                    renderState.tick,
+
+                localId:
+                    player,
+
+                visible:
+                    meleeHudSnapshot !== null,
+
+                text:
+                    getIndividualMeleeHudText(
+                        meleeHudSnapshot,
+                    ),
+
+                weaponId:
+                    meleeHudSnapshot?.weaponId ??
+                    null,
+
+                instanceId:
+                    meleeHudSnapshot?.instanceId ??
+                    null,
+
+                rarity:
+                    meleeHudSnapshot?.rarity ??
+                    null,
+            });
+    }
+
+    const weaponInspectionVisible =
+        weaponInspectionKey.isHeld() &&
+
+        localWeaponInspection !== null;
+
+
+    if (weaponInspectionVisible) {
+        drawWeaponInspectionPanel(
+            ctx,
+
+            localWeaponInspection,
+
+            view.width,
+
+            view.height,
+
+            view.width - 358,
+
+            18,
+        );
+    }
+
+    if (
+        localWeaponInspection !== null &&
+
+        !weaponInspectionVisible
+    ) {
+        ctx.save();
+
+        ctx.font =
+            "12px Arial";
+
+        ctx.textAlign =
+            "right";
+
+        ctx.textBaseline =
+            "top";
+
+        ctx.fillStyle =
+            "#ffffff";
+
+        ctx.fillText(
+            "Hold I to inspect weapon",
+
+            view.width - 18,
+
+            18,
+        );
+
+        ctx.restore();
+    }
+
+    if (SHOW_INPUT_DEBUG) {
+    canvas.dataset.weaponInspectionDebug =
+        JSON.stringify({
+            tick:
+                renderState.tick,
+
+            localId:
+                player,
+
+            held:
+                weaponInspectionKey.isHeld(),
+
+            visible:
+                weaponInspectionVisible,
+
+            snapshot:
+                localWeaponInspection,
+        });
+    }
 
     // Local ammunition HUD diagnostics.
     if (SHOW_INPUT_DEBUG) {
         canvas.dataset.ammunitionHudDebug =
             JSON.stringify({
-                tick: renderState.tick,
+                tick:
+                    renderState.tick,
 
-                localId: player,
+                localId:
+                    player,
+
+                individualHudMode,
 
                 weaponId:
-                    rangedWeaponId ?? null,
+                    individualHudMode
+                        ? individualHud?.weaponId ?? null
+                        : rangedWeaponId ?? null,
 
                 visible:
-                    ammunitionHudText !== null,
+                    individualHudMode
+                        ? individualHud !== null
+                        : ammunitionHudText !== null,
 
                 text:
-                    ammunitionHudText
+                    individualHudMode
+                        ? (
+                            individualHud
+                                ? getIndividualRangedHudAmmoText(
+                                    individualHud,
+                                )
+                                : null
+                        )
+                        : ammunitionHudText,
+
+                title:
+                    individualHud
+                        ? getIndividualRangedHudTitle(
+                            individualHud,
+                        )
+                        : null,
+
+                individualHud,
             });
     }
 

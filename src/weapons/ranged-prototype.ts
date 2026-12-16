@@ -1,3 +1,9 @@
+import {
+    applyShooterRecoil,
+
+    type ShooterRecoilState,
+} from "../combat/shooter-recoil.ts";
+
 import type {
     RangedStatusEffectProfile,
 
@@ -880,6 +886,8 @@ export interface RangedFireContext {
     tickRate?: number;
 
     knockbackEffects: KnockbackState;
+
+    shooterRecoilEffects?: ShooterRecoilState;
 
     blockers: readonly RangedBlocker[];
 
@@ -1857,12 +1865,13 @@ function spawnRangedProjectiles(
  * Apply backward recoil to the shooter
  * after an accepted ranged shot.
  */
+
 function applyRangedShooterRecoil(
     context: RangedFireContext,
 
     player: PlayerState,
 
-    angle: number
+    angle: number,
 
 ): void {
     if (
@@ -1902,8 +1911,26 @@ function applyRangedShooterRecoil(
         return;
     }
 
-    // Apply recoil opposite to the
-    // synchronized aiming direction.
+    // NEW: Use the independent shooter recoil system
+    // whenever authoritative recoil state is supplied.
+    if (context.shooterRecoilEffects !== undefined) {
+        applyShooterRecoil(
+            context.shooterRecoilEffects,
+
+            player,
+
+            angle,
+
+            recoilSpeed,
+
+            context.allowKnockback,
+        );
+
+        return;
+    }
+
+    // Preserve compatibility with older
+    // isolated ranged weapon test fixtures.
     applyZombieKnockback(
         context.knockbackEffects,
 
@@ -1917,9 +1944,10 @@ function applyRangedShooterRecoil(
 
         context.allowKnockback,
 
-        true
+        true,
     );
 }
+
 
 /**
  * Automatically reload empty ranged
