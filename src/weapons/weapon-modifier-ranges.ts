@@ -174,9 +174,9 @@ export const WEAPON_MODIFIER_RANGE_DEFINITIONS:
         ),
 
         recoil: createDefinition(
-            createRange("percent", 1, -8, -3),
-            createRange("percent", 1, -10, -6),
-            createRange("percent", 1, -10, -8),
+            createRange("percent", 1, 100, 300),
+            createRange("percent", 1, 300, 600),
+            createRange("percent", 1, 600, 1000),
         ),
 
         stunChance: createDefinition(

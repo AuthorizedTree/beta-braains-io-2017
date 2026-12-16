@@ -13,10 +13,16 @@ import {
 
     getEquippedRangedWeapon,
 
+    getEquippedRangedStatistics,
+
     clearEquippedRangedWeapon,
 
     createRangedEquipmentSnapshot,
 } from "./src/weapons/ranged-equipment-state.ts";
+
+import {
+    resolveEquippedWeaponResourceBonuses,
+} from "./src/weapons/equipped-weapon-resource-bonuses.ts";
 
 import {
     maintainMeleeStunState,
@@ -345,7 +351,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "47",
+    version: "48",
 
     tickRate: TICK_RATE,
 
@@ -1157,23 +1163,46 @@ export default defineSim({
                     ? meleeStatistics?.heightBonus ?? 0
                     : DEVELOPMENT_MELEE_HEIGHT_BONUS;
 
-            // Resolve the equipped weapon's stamina bonus.
-            const meleeStaminaBonus =
+            // Resolve eligible randomized melee bonuses.
+            const eligibleMeleeStatistics =
+                weaponPermissions.meleeEnabled &&
+
                 meleePhysicsEnabled &&
-                ENABLE_RANDOMIZED_MELEE_TEST &&
-                player.alive &&
-                player.faction === "human"
-                    ? meleeStatistics?.staminaBonus ?? 0
-                    : 0;
+
+                ENABLE_RANDOMIZED_MELEE_TEST
+                    ? meleeStatistics
+                    : undefined;
+
+            // Resolve eligible randomized ranged bonuses.
+            const eligibleRangedStatistics =
+                weaponPermissions.rangedEnabled &&
+
+                ENABLE_RANDOMIZED_RANGED_TEST
+                    ? getEquippedRangedStatistics(
+                        state.rangedEquipment,
+
+                        id,
+                    )
+                    : undefined;
+
+            // Select exactly one equipped weapon's
+            // movement and stamina bonuses.
+            const weaponResourceBonuses =
+                resolveEquippedWeaponResourceBonuses(
+                    player,
+
+                    eligibleMeleeStatistics,
+
+                    eligibleRangedStatistics,
+                );
 
             // Synchronize current stamina with the
             // player's effective stamina capacity.
             synchronizePlayerStamina(
                 player,
 
-                meleeStaminaBonus
+                weaponResourceBonuses.staminaBonus
             );
-
 
             synchronizeMeleePhysics(
                 body,
@@ -1201,15 +1230,6 @@ export default defineSim({
                 continue;
             }
 
-            // Resolve the currently equipped melee movement bonus.
-            const meleeSpeedBonus =
-                meleePhysicsEnabled &&
-                ENABLE_RANDOMIZED_MELEE_TEST &&
-                player.alive &&
-                player.faction === "human"
-                    ? meleeStatistics?.speedBonus ?? 0
-                    : 0;
-        
             // Resolve active deterministic stun effects.
             const stunned =
                 meleeStunEnabled &&
@@ -1252,7 +1272,7 @@ export default defineSim({
 
                     gameplayRules.allowWeaponKnockback,
 
-                    meleeSpeedBonus,
+                    weaponResourceBonuses.speedBonus,
 
                     voluntaryMovementMultiplier
                 );
@@ -1753,18 +1773,38 @@ export default defineSim({
                         const player =
                             state.players[id];
 
-                        const statistics =
+                        const meleeStatistics =
+                            weaponPermissions.meleeEnabled &&
+
                             meleeRenderEnabled &&
+
                             ENABLE_RANDOMIZED_MELEE_TEST
                                 ? getEquippedMeleeStatistics(
                                     state.meleeEquipment,
 
-                                    id
+                                    id,
                                 )
                                 : undefined;
 
-                        const staminaBonus =
-                            statistics?.staminaBonus ?? 0;
+                        const rangedStatistics =
+                            weaponPermissions.rangedEnabled &&
+
+                            ENABLE_RANDOMIZED_RANGED_TEST
+                                ? getEquippedRangedStatistics(
+                                    state.rangedEquipment,
+
+                                    id,
+                                )
+                                : undefined;
+
+                        const bonuses =
+                            resolveEquippedWeaponResourceBonuses(
+                                player,
+
+                                meleeStatistics,
+
+                                rangedStatistics,
+                            );
 
                         return [
                             id,
@@ -1772,11 +1812,12 @@ export default defineSim({
                             createPlayerStaminaSnapshot(
                                 player,
 
-                                staminaBonus
-                            )
+                                bonuses.staminaBonus,
+                            ),
                         ];
-                    })
+                    }),
                 );
+
             
             // Serializable stun information for rendering.
             const playerStun =
@@ -2257,8 +2298,6 @@ export default defineSim({
                                 rarity:
                                     statistics?.rarity ?? null,
 
-                                speedBonus,
-
                                 requestedVelocity,
 
                                 requestedSpeed:
@@ -2282,6 +2321,24 @@ export default defineSim({
 
                                 slowDurationSeconds:
                                     statistics?.slowDurationSeconds ?? 0,
+
+                                speedBonus:
+                                    statistics?.speedBonus ?? 0,
+
+                                staminaBonus:
+                                    statistics?.staminaBonus ?? 0,
+
+                                stamina:
+                                    createPlayerStaminaSnapshot(
+                                        player,
+
+                                        weaponPermissions.rangedEnabled &&
+                                        ENABLE_RANDOMIZED_RANGED_TEST &&
+                                        player.alive &&
+                                        player.faction === "human"
+                                            ? statistics?.staminaBonus ?? 0
+                                            : 0,
+                                    ),
                             }
                         ];
                     })

@@ -1449,3 +1449,50 @@ Weapon generation version: 6
 Simulation version: 47
 Simulation frequency: 20 Hz
 Input packet size: 8 bytes
+
+## Recoil balance adjustment — Generation version 7
+
+Randomized recoil now increases backward shooter
+movement rather than reducing recoil.
+
+### Recoil modifier ranges
+
+- Normal: No modifier.
+- Special: +100% to +300%.
+- Rare: +300% to +600%.
+- Legendary: +600% to +1000%.
+
+The effective recoil is calculated by multiplying
+base recoil by one plus the percentage bonus
+divided by 100.
+
+These values are an intentional gameplay balancing
+change rather than confirmed historical values.
+
+Existing physics movement limits remain in effect.
+
+## Individual ranged speed and stamina
+
+Randomized ranged weapons provide the same shared
+movement and stamina modifiers as melee weapons.
+
+- Maximum speed bonus: 15.
+- Maximum stamina bonus: 30.
+
+Only living humans with eligible equipped weapons
+receive these bonuses.
+
+Melee and ranged bonuses cannot stack.
+
+Stamina modifiers increase maximum capacity without
+automatically replenishing current stamina.
+
+Individual movement bonuses remain independent
+of recoil, external knockback, and status effects.
+
+### Versions
+
+Weapon generation version: 7
+Simulation version: 48
+Simulation frequency: 20 Hz
+Input packet size: 8 bytes

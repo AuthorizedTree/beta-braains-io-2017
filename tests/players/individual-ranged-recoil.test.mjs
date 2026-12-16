@@ -385,7 +385,7 @@ test("individual ammunition stores generated recoil statistics", () => {
         );
 
         assert.ok(
-            statistics.recoilSpeed <
+            statistics.recoilSpeed >
                 getRangedRecoilSpeed(
                     weapon.weaponId,
                 ),

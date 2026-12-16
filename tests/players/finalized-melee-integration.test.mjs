@@ -81,16 +81,16 @@ function forEachGeneratedWeapon(callback) {
 }
 
 
-test("all finalized melee weapons use generation version six", () => {
+test("all finalized melee weapons use generation version seven", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
-        6,
+        7,
     );
 
     forEachGeneratedWeapon(weapon => {
         assert.equal(
             weapon.generationVersion,
-            6,
+            7,
         );
     });
 });

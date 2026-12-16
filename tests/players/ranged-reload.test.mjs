@@ -506,3 +506,257 @@ test("repeated automatic reload checks do not restart an active reload", () => {
 
     assert.equal(ammunition.reloadUntilTick, null);
 });
+
+test("automatic reload uses the individual weapon reload duration", () => {
+    const ammunition = {
+        weaponId: "minigun",
+
+        weaponInstanceId: 1,
+
+        magazineCapacity: 100,
+
+        loadedAmmo: 0,
+
+        reserveAmmo: 300,
+
+        instanceStartingReserveAmmo: 300,
+
+        instanceReloadSeconds: 3.25,
+
+        reloadStartedTick: null,
+
+        reloadUntilTick: null,
+    };
+
+    const started =
+        tryStartAutomaticRangedReload(
+            ammunition,
+
+            100,
+
+            20,
+        );
+
+    assert.equal(
+        started,
+        true,
+    );
+
+    assert.equal(
+        ammunition.reloadStartedTick,
+        100,
+    );
+
+    assert.equal(
+        ammunition.reloadUntilTick,
+        165,
+    );
+
+    // Ammunition must not be transferred
+    // before the reload finishes.
+    assert.equal(
+        completeRangedReload(
+            ammunition,
+            164,
+        ),
+        0,
+    );
+
+    assert.equal(
+        ammunition.loadedAmmo,
+        0,
+    );
+
+    assert.equal(
+        ammunition.reserveAmmo,
+        300,
+    );
+
+    // Complete the reload at its exact deadline.
+    assert.equal(
+        completeRangedReload(
+            ammunition,
+            165,
+        ),
+        100,
+    );
+
+    assert.equal(
+        ammunition.loadedAmmo,
+        100,
+    );
+
+    assert.equal(
+        ammunition.reserveAmmo,
+        200,
+    );
+
+    assert.equal(
+        ammunition.reloadStartedTick,
+        null,
+    );
+
+    assert.equal(
+        ammunition.reloadUntilTick,
+        null,
+    );
+});
+
+test("repeated automatic reload checks preserve the individual reload deadline", () => {
+    const ammunition = {
+        weaponId: "minigun",
+
+        weaponInstanceId: 1,
+
+        magazineCapacity: 100,
+
+        loadedAmmo: 0,
+
+        reserveAmmo: 300,
+
+        instanceStartingReserveAmmo: 300,
+
+        instanceReloadSeconds: 3.25,
+
+        reloadStartedTick: null,
+
+        reloadUntilTick: null,
+    };
+
+    assert.equal(
+        tryStartAutomaticRangedReload(
+            ammunition,
+            100,
+            20,
+        ),
+        true,
+    );
+
+    const original =
+        structuredClone(ammunition);
+
+    // Repeated simulation checks must not
+    // restart or extend an active reload.
+    for (let tick = 101; tick < 165; tick++) {
+        assert.equal(
+            tryStartAutomaticRangedReload(
+                ammunition,
+                tick,
+                20,
+            ),
+            false,
+        );
+
+        assert.deepEqual(
+            ammunition,
+
+            original,
+        );
+    }
+
+    assert.equal(
+        ammunition.reloadStartedTick,
+        100,
+    );
+
+    assert.equal(
+        ammunition.reloadUntilTick,
+        165,
+    );
+});
+
+test("individual automatic reload respects ammunition eligibility restrictions", () => {
+    const ammunition = {
+        weaponId: "minigun",
+
+        weaponInstanceId: 1,
+
+        magazineCapacity: 100,
+
+        loadedAmmo: 1,
+
+        reserveAmmo: 300,
+
+        instanceStartingReserveAmmo: 300,
+
+        instanceReloadSeconds: 3.25,
+
+        reloadStartedTick: null,
+
+        reloadUntilTick: null,
+    };
+
+    // Automatic reload cannot begin while
+    // the magazine still contains ammunition.
+    assert.equal(
+        tryStartAutomaticRangedReload(
+            ammunition,
+            100,
+            20,
+        ),
+        false,
+    );
+
+    assert.equal(
+        ammunition.reloadUntilTick,
+        null,
+    );
+
+    // Automatic reload cannot begin
+    // without reserve ammunition.
+    ammunition.loadedAmmo = 0;
+
+    ammunition.reserveAmmo = 0;
+
+    assert.equal(
+        tryStartAutomaticRangedReload(
+            ammunition,
+            101,
+            20,
+        ),
+        false,
+    );
+
+    assert.equal(
+        ammunition.reloadUntilTick,
+        null,
+    );
+
+    // Automatic reload becomes eligible
+    // once reserve ammunition is available.
+    ammunition.reserveAmmo = 10;
+
+    assert.equal(
+        tryStartAutomaticRangedReload(
+            ammunition,
+            102,
+            20,
+        ),
+        true,
+    );
+
+    assert.equal(
+        ammunition.reloadUntilTick,
+        167,
+    );
+
+    // The individual duration must also
+    // apply when only a partial reload is possible.
+    assert.equal(
+        completeRangedReload(
+            ammunition,
+            167,
+        ),
+        10,
+    );
+
+    assert.equal(
+        ammunition.loadedAmmo,
+        10,
+    );
+
+    assert.equal(
+        ammunition.reserveAmmo,
+        0,
+    );
+});

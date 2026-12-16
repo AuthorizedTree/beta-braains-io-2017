@@ -359,22 +359,94 @@ test("speed modifiers retain decimal precision and maximum bonus", () => {
     );
 });
 
-test("recoil modifier magnitude does not exceed ten", () => {
-    for (const rarity of modifiedRarities) {
-        const range = getWeaponModifierRange(
-            "recoil",
-            rarity,
+
+test("recoil modifiers respect the updated rarity-specific percentage ranges", () => {
+    const expectedRanges = {
+        special: [100, 300],
+
+        rare: [300, 600],
+
+        legendary: [600, 1000],
+    };
+
+    for (const [rarity, bounds] of
+        Object.entries(expectedRanges)
+    ) {
+        const range =
+            getWeaponModifierRange(
+                "recoil",
+
+                rarity,
+            );
+
+        assert.ok(
+            range,
+
+            `Missing recoil range: ${rarity}`,
+        );
+
+        assert.equal(
+            range.unit,
+
+            "percent",
+        );
+
+        assert.equal(
+            range.scale,
+
+            1,
+        );
+
+        assert.equal(
+            range.min,
+
+            bounds[0],
+
+            `Incorrect recoil minimum: ${rarity}`,
+        );
+
+        assert.equal(
+            range.max,
+
+            bounds[1],
+
+            `Incorrect recoil maximum: ${rarity}`,
         );
 
         assert.ok(
-            Math.abs(range.min / range.scale) <= 10,
+            range.min > 0,
         );
 
         assert.ok(
-            Math.abs(range.max / range.scale) <= 10,
+            range.max <= 1000,
+        );
+
+        assert.equal(
+            decodeWeaponModifierValue(
+                "recoil",
+
+                range.min,
+
+                rarity,
+            ),
+
+            bounds[0],
+        );
+
+        assert.equal(
+            decodeWeaponModifierValue(
+                "recoil",
+
+                range.max,
+
+                rarity,
+            ),
+
+            bounds[1],
         );
     }
 });
+
 
 test("effect chance modifiers remain valid percentages", () => {
     for (const modifierId of [

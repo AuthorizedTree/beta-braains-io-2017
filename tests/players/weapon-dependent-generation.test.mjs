@@ -69,11 +69,11 @@ function findModifier(
 }
 
 
-test("dependent generation uses version six", () => {
+test("dependent generation uses version seven", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
 
-        6,
+        7,
     );
 });
 
