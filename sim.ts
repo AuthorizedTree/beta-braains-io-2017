@@ -276,23 +276,23 @@ const ENABLE_FACTION_TEST = true;
 const ENABLE_KNOCKBACK_TEST = false;
 
 // Development-only held melee fixture.
-const ENABLE_MELEE_TEST = true;
+const ENABLE_MELEE_TEST = false;
 
-const ENABLE_RANDOMIZED_MELEE_TEST = true;
+const ENABLE_RANDOMIZED_MELEE_TEST = false;
 
-const ENABLE_MELEE_STUN_TEST = true;
+const ENABLE_MELEE_STUN_TEST = false;
 
-const ENABLE_MELEE_SLOW_TEST = true;
+const ENABLE_MELEE_SLOW_TEST = false;
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "katana";
 
 // Development-only ranged weapon testing.
-const ENABLE_RANGED_TEST = false;
+const ENABLE_RANGED_TEST = true;
 
-const ENABLE_RANDOMIZED_RANGED_TEST = false;
+const ENABLE_RANDOMIZED_RANGED_TEST = true;
 
-const ENABLE_RANGED_STATUS_EFFECT_TEST = false;
+const ENABLE_RANGED_STATUS_EFFECT_TEST = true;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
@@ -369,7 +369,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "51",
+    version: "52",
 
     tickRate: TICK_RATE,
 
@@ -867,17 +867,6 @@ export default defineSim({
 
             meleeEquipmentEnabled;
 
-        // Remove expired, invalid, or prohibited effects
-        // before applying this tick's movement.
-        maintainMeleeStunState(
-            state.meleeStun,
-
-            state.players,
-
-            state.tick,
-
-            meleeStunEnabled
-        );
 
         const meleeSlowEnabled =
             ENABLE_MELEE_SLOW_TEST &&
@@ -903,12 +892,29 @@ export default defineSim({
 
             rangedEquipmentEnabled;
 
+        const weaponStunEnabled =
+            meleeStunEnabled ||
+
+            rangedStatusEffectsEnabled;
+
         // NEW: Slow effects can originate from
         // either melee or ranged weapons.
         const weaponSlowEnabled =
             meleeSlowEnabled ||
 
             rangedStatusEffectsEnabled;
+
+        // Maintain stun windows originating from
+        // either melee or ranged weapons.
+        maintainMeleeStunState(
+            state.meleeStun,
+
+            state.players,
+
+            state.tick,
+
+            weaponStunEnabled,
+        );
 
         // Maintain shared slow effect windows.
         maintainMeleeSlowState(
@@ -1328,18 +1334,14 @@ export default defineSim({
 
             // Resolve active deterministic stun effects.
             const stunned =
-                (
-                    meleeStunEnabled ||
-
-                    rangedStatusEffectsEnabled
-                ) &&
+                weaponStunEnabled &&
 
                 isPlayerStunned(
                     state.meleeStun,
 
                     id,
 
-                    state.tick
+                    state.tick,
                 );
 
             // Slow restricts voluntary movement only.
