@@ -89,3 +89,37 @@ and combined stun and slow effects.
 
 Preserve deterministic effect processing and
 prevent indefinite status effect locking.
+
+## Future arcade-style physics overhaul
+
+Evaluate replacing or substantially refining
+the current Planck-based physics implementation.
+
+Reference:
+https://phaser.io/oss/docs/phaser/concepts/physics/arcade
+
+### Desired melee behavior
+
+- Held melee weapons remain locked to mouse aim.
+- Eliminate unwanted angular resistance and lag.
+- Reduce dependency on weapon mass and density.
+- Allow melee weapons to push debris sideways.
+- Allow melee weapons to physically push humans.
+- Preserve melee pushing against zombies.
+- Preserve individual weapon height modifiers.
+- Prevent wall penetration and collision tunneling.
+- Preserve deterministic multiplayer rollback.
+
+### Candidate implementations
+
+1. Refined Planck physics with aim-controlled
+   melee collision geometry.
+2. Custom deterministic arcade-style physics.
+3. Phaser Arcade Physics with custom rotating
+   melee collision detection.
+
+Phaser Arcade Physics does not provide rotating
+rectangular collision bodies by default.
+
+Evaluate all approaches before committing to
+a complete physics engine replacement.

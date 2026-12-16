@@ -1564,3 +1564,39 @@ Weapon generation version: 7
 Simulation version: 49
 Simulation frequency: 20 Hz
 Input packet size: 8 bytes
+
+## Individual ranged weapon HUD
+
+The individual ranged HUD displays:
+
+- Equipped weapon identity.
+- Weapon rarity.
+- Individual magazine capacity.
+- Loaded ammunition.
+- Remaining reserve ammunition.
+- Reload progress.
+- Remaining reload duration.
+
+HUD information is derived from authoritative
+equipment and ammunition state.
+
+The HUD validates that the ammunition instance
+matches the equipped weapon instance.
+
+Reload progress uses the authoritative reload
+start and completion ticks.
+
+The renderer does not modify gameplay state.
+
+The legacy ranged ammunition HUD remains
+available when randomized ranged equipment
+is disabled.
+
+Weapon generation version: 7
+Simulation version: 50
+Simulation frequency: 20 Hz
+Input packet size: 8 bytes
+
+Complete individual weapon statistics and
+inventory hover tooltips are deferred to
+the subsequent weapon interface milestones.

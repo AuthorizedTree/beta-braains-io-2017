@@ -7,6 +7,11 @@
  * Physics: Planck.js
  * Scale: 30 world pixels per physics metre.
  */
+
+import {
+    createIndividualRangedHudSnapshot,
+} from "./src/weapons/individual-ranged-hud.ts";
+
 import {
     RANGED_STATUS_EFFECT_CONFIG,
 
@@ -283,8 +288,7 @@ const ENABLE_RANGED_TEST = true;
 
 const ENABLE_RANDOMIZED_RANGED_TEST = true;
 
-const ENABLE_RANGED_STATUS_EFFECT_TEST =
-    true;
+const ENABLE_RANGED_STATUS_EFFECT_TEST = true;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
@@ -361,7 +365,7 @@ const SPAWN_SLOTS = buildFortressSpawnSlots(
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "49",
+    version: "50",
 
     tickRate: TICK_RATE,
 
@@ -2158,6 +2162,54 @@ export default defineSim({
                 })
             : [];
 
+            const individualRangedHudEnabled =
+                ENABLE_RANDOMIZED_RANGED_TEST &&
+                weaponPermissions.rangedEnabled;
+
+
+            const individualRangedHud =
+                Object.fromEntries(
+                    playerIds.map(id => {
+                        const player =
+                            state.players[id];
+
+                        const weapon =
+                            getEquippedRangedWeapon(
+                                state.rangedEquipment,
+
+                                id,
+                            );
+
+                        const ammunition =
+                            getPlayerRangedAmmunition(
+                                state.rangedAmmunition,
+
+                                player.body,
+                            );
+
+                        const snapshot =
+                            createIndividualRangedHudSnapshot(
+                                player,
+
+                                weapon,
+
+                                ammunition,
+
+                                state.tick,
+
+                                TICK_RATE,
+
+                                individualRangedHudEnabled,
+                            );
+
+                        return [
+                            id,
+
+                            snapshot,
+                        ] as const;
+                    }),
+                );
+
         return {
             rangedAmmunition:
                 createRangedAmmunitionSnapshot(
@@ -2168,6 +2220,11 @@ export default defineSim({
                 createRangedEquipmentSnapshot(
                     state.rangedEquipment
                 ),
+            
+            individualRangedHud,
+
+            individualRangedHudEnabled:
+                ENABLE_RANDOMIZED_RANGED_TEST,
 
             rangedDebug: {
                 enabled: ENABLE_RANGED_TEST,
