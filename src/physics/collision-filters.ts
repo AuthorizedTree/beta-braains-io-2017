@@ -28,12 +28,12 @@ export function getPlayerCollisionFilter(
             (isZombie
                 ? COLLISION_BITS.ZOMBIE
                 : 0),
-
+                
         filterMaskBits:
             COLLISION_BITS.WALL |
             COLLISION_BITS.PLAYER |
             COLLISION_BITS.ENVIRONMENT_OBJECT |
-            (isZombie && meleeEnabled
+            (meleeEnabled
                 ? COLLISION_BITS.MELEE_WEAPON
                 : 0)
     };

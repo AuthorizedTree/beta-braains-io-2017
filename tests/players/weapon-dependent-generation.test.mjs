@@ -19,8 +19,14 @@ import {
 } from "../../src/weapons/weapon-modifier-eligibility.ts";
 
 import {
+    canSelectWeaponModifier,
+
     validateWeaponModifierDependencies,
 } from "../../src/weapons/weapon-modifier-dependencies.ts";
+
+import {
+    isWeaponModifierValueInRange,
+} from "../../src/weapons/weapon-modifier-ranges.ts";
 
 import {
     createWeaponInstance,
@@ -69,8 +75,11 @@ function findModifier(
 }
 
 
-test("dependent generation uses version eight", () => {
-    assert.equal(WEAPON_GENERATION_VERSION, 8);
+test("dependent generation uses version nine", () => {
+    assert.equal(
+        WEAPON_GENERATION_VERSION,
+        9,
+    );
 });
 
 
@@ -211,53 +220,51 @@ test("all generated durations require matching positive chances", () => {
 });
 
 
-test("zero Rare slow chance never unlocks slow duration", () => {
-    let zeroChanceCount = 0;
+test("zero slow chance never unlocks slow duration", () => {
+    const modifiers = [
+        {
+            modifierId: "slowChance",
 
-    for (
-        let seed = 0;
-        seed < 10000;
-        seed++
-    ) {
-        const modifiers =
-            generateWeaponModifiers(
-                "katana",
+            scaledValue: 0,
+        },
+    ];
 
-                "rare",
+    assert.equal(
+        canSelectWeaponModifier(
+            "slowDuration",
 
-                seed,
-            );
+            modifiers,
+        ),
 
-        const chance =
-            findModifier(
-                modifiers,
+        false,
+    );
 
-                "slowChance",
-            );
+    assert.equal(
+        isWeaponModifierValueInRange(
+            "slowChance",
 
-        if (
-            chance !== undefined &&
+            "rare",
 
-            chance.scaledValue === 0
-        ) {
-            zeroChanceCount++;
+            0,
+        ),
 
-            assert.equal(
-                findModifier(
-                    modifiers,
+        false,
+    );
 
-                    "slowDuration",
-                ),
+    assert.throws(
+        () =>
+            validateWeaponModifierDependencies([
+                ...modifiers,
 
-                undefined,
-            );
-        }
-    }
+                {
+                    modifierId:
+                        "slowDuration",
 
-    // Confirm that this test actually
-    // encountered zero-chance weapons.
-    assert.ok(
-        zeroChanceCount > 0,
+                    scaledValue: 1500,
+                },
+            ]),
+
+        /Unsatisfied weapon modifier dependency: slowDuration/,
     );
 });
 
@@ -321,39 +328,62 @@ test("duration modifiers are selected after their chances", () => {
 });
 
 
-test("Legendary melee weapons can generate six modifiers", () => {
-    let sixModifierCount = 0;
+test("Legendary melee weapons can generate three through six modifiers", () => {
+    const weaponIds = [
+        "stick",
+        "drumstick",
+        "crowbar",
+        "bat",
+        "katana",
+        "swordfish",
+    ];
 
-    for (
-        let seed = 0;
-        seed < 1000;
-        seed++
-    ) {
-        const modifiers =
-            generateWeaponModifiers(
-                "katana",
+    for (const weaponId of weaponIds) {
+        const observedCounts =
+            new Set();
 
-                "legendary",
+        for (
+            let seed = 0;
 
-                seed,
+            seed < 1000;
+
+            seed++
+        ) {
+            const modifiers =
+                generateWeaponModifiers(
+                    weaponId,
+
+                    "legendary",
+
+                    seed,
+                );
+
+            assert.ok(
+                isWeaponModifierCountValid(
+                    "legendary",
+
+                    modifiers.length,
+
+                    weaponId,
+                ),
             );
 
-        if (modifiers.length === 6) {
-            sixModifierCount++;
+            observedCounts.add(
+                modifiers.length,
+            );
         }
 
-        assert.ok(
-            modifiers.length === 5 ||
+        assert.deepEqual(
+            [...observedCounts].sort(
+                (a, b) => a - b,
+            ),
 
-            modifiers.length === 6,
+            [3, 4, 5, 6],
+
+            `${weaponId} did not generate every supported Legendary modifier count`,
         );
     }
-
-    assert.ok(
-        sixModifierCount > 0,
-    );
 });
-
 
 test("conditional weapon generation is deterministic", () => {
     for (const weaponId of WEAPON_IDS) {
@@ -617,6 +647,6 @@ test("effective statistics reject slow duration with zero slow chance", () => {
                 invalidWeapon,
             ),
 
-        /Unsatisfied weapon modifier dependency: slowDuration/,
+        /Weapon modifier value out of range: slowChance/,
     );
 });

@@ -8,6 +8,7 @@
  * Scale: 30 world pixels per physics metre.
  */
 
+
 import {
     getShooterRecoilVelocity,
 
@@ -219,6 +220,12 @@ import {
 } from "./src/environment/object-physics-diagnostics.ts";
 
 import {
+    createEnvironmentInteractionDiagnostics,
+
+    createHiddenLootCoverageDiagnostics,
+} from "./src/environment/environment-interaction-diagnostics.ts";
+
+import {
     createSyncTestEnvironment,
     getSyncTestDefinition
 } from "./src/environment/environment-sync-fixture.ts";
@@ -231,9 +238,6 @@ import {
     createEnvironmentBodies
 } from "./src/physics/object-physics.ts";
 
-import {
-    FORTRESS_COLLISIONS
-} from "./src/world/generated/fortress-collisions";
 
 import {
     createHiddenItemSlots,
@@ -253,8 +257,8 @@ import {
 } from "./src/game/game-state";
 
 import {
-    FORTRESS_LAYOUT
-} from "./src/world/fortress-layout";
+    getFortressSpatialLayout,
+} from "./src/world/fortress-layout-selector.ts";
 
 import {
     createCharacterPlayerState,
@@ -270,17 +274,19 @@ import {
 } from "./src/players/character-type.ts";
 
 import {
-    buildFortressSpawnSlots,
-    findFreeSpawnSlot
+    findFreeSpawnSlot,
 } from "./src/players/spawn-slots";
 
 // Development-only multiplayer physics fixture.
 // Keep disabled during normal Fortress gameplay.
-const ENABLE_ENVIRONMENT_SYNC_TEST = true;
+const ENABLE_ENVIRONMENT_SYNC_TEST = false;
+
+// Development-only environmental interaction diagnostics.
+const ENABLE_ENVIRONMENT_INTERACTION_DIAGNOSTICS = false;
 
 // Development-only human and zombie testing.
 // Keep disabled during ordinary Fortress gameplay.
-const ENABLE_FACTION_TEST = true;
+const ENABLE_FACTION_TEST = false;
 
 // Temporary development-only knockback control.
 const ENABLE_KNOCKBACK_TEST = false;
@@ -288,11 +294,13 @@ const ENABLE_KNOCKBACK_TEST = false;
 // Development-only held melee fixture.
 const ENABLE_MELEE_TEST = true;
 
-const ENABLE_RANDOMIZED_MELEE_TEST = true;
+const ENABLE_RANDOMIZED_MELEE_TEST = false;
 
-const ENABLE_MELEE_STUN_TEST = true;
+const ENABLE_MELEE_STUN_TEST = false;
 
-const ENABLE_MELEE_SLOW_TEST = true;
+const ENABLE_MELEE_SLOW_TEST = false;
+
+const DEVELOPMENT_MELEE_HEIGHT_BONUS = 30;
 
 const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "katana";
@@ -306,8 +314,6 @@ const ENABLE_RANGED_STATUS_EFFECT_TEST = false;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
-
-const DEVELOPMENT_MELEE_HEIGHT_BONUS = 30;
 
 /**
  * Resolve weapon permissions using
@@ -330,7 +336,14 @@ function resolveWeaponPermissions(
     );
 }
 
+const ACTIVE_FORTRESS_LAYOUT =
+    getFortressSpatialLayout(
+        GAME_CONFIG.world.initialMapId,
+    );
 
+
+const FORTRESS_COLLISIONS =
+    ACTIVE_FORTRESS_LAYOUT.collisions;
 
 const SCALE = GAME_CONFIG.world.physicsScale;
 
@@ -343,10 +356,10 @@ const MELEE_TEST_SETTINGS = {
     scale: SCALE,
 
     worldWidth:
-        FORTRESS_LAYOUT.world.width,
+        ACTIVE_FORTRESS_LAYOUT.world.width,
 
     worldHeight:
-        FORTRESS_LAYOUT.world.height,
+        ACTIVE_FORTRESS_LAYOUT.world.height,
 
     walls:
         FORTRESS_COLLISIONS,
@@ -361,25 +374,24 @@ const MAX_PLAYERS =
     GAME_CONFIG.simulation.maxPlayers;
 
 const WORLD_WIDTH =
-    FORTRESS_LAYOUT.world.width / SCALE;
+    ACTIVE_FORTRESS_LAYOUT.world.width / SCALE;
+
 
 const WORLD_HEIGHT =
-    FORTRESS_LAYOUT.world.height / SCALE;
+    ACTIVE_FORTRESS_LAYOUT.world.height / SCALE;
 
     /*
 const PLAYER_SPEED =
     GAME_CONFIG.player.movementSpeed / SCALE;
 */
 
-const SPAWN_SLOTS = buildFortressSpawnSlots(
-    FORTRESS_LAYOUT.playerSpawns,
-    FORTRESS_LAYOUT.world.tileSize
-);
+const SPAWN_SLOTS =
+    ACTIVE_FORTRESS_LAYOUT.spawnSlots;
 
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "52",
+    version: "57",
 
     tickRate: TICK_RATE,
 
@@ -1974,6 +1986,34 @@ export default defineSim({
             ENABLE_FACTION_TEST
         );
 
+        const environmentInteractionDiagnosticsEnabled =
+            ENABLE_ENVIRONMENT_INTERACTION_DIAGNOSTICS &&
+
+            ENABLE_ENVIRONMENT_SYNC_TEST &&
+
+            gameplayRules.mode ===
+                "development-test";
+
+        const environmentInteractionDiagnostics =
+            environmentInteractionDiagnosticsEnabled
+                ? createEnvironmentInteractionDiagnostics(
+                    environmentObjects,
+
+                    world,
+
+                    SCALE,
+                )
+                : [];
+
+        const hiddenLootCoverageDiagnostics =
+            environmentInteractionDiagnosticsEnabled
+                ? createHiddenLootCoverageDiagnostics(
+                    state.hiddenItemSlots,
+
+                    environmentObjects,
+                )
+                : [];
+
         const weaponPermissions =
             resolveWeaponPermissions(
                 gameplayRules
@@ -2611,6 +2651,10 @@ export default defineSim({
             environmentObjects,
 
             environmentPhysicsDiagnostics,
+
+            environmentInteractionDiagnostics,
+
+            hiddenLootCoverageDiagnostics,
 
             gameplayMode: gameplayRules.mode,
 

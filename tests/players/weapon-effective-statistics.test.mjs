@@ -1,3 +1,6 @@
+import {
+    calculateIndividualRecoilSpeed,
+} from "../../src/weapons/individual-recoil-statistics.ts";
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -704,17 +707,53 @@ test("range knockback and recoil adjustments are applied correctly", () => {
             for (const [field, modifierId] of [
                 ["range", "range"],
                 ["knockbackSpeed", "bulletForce"],
-                ["recoilSpeed", "recoil"],
             ]) {
                 assertApproximatelyEqual(
                     effective[field],
+
                     expectedAdjustment(
                         base[field],
+
                         instance,
+
                         modifierId,
                     ),
                 );
             }
+
+            // Recoil uses its dedicated individual
+            // statistic calculation.
+            const recoilModifier =
+                instance.modifiers.find(
+                    modifier =>
+                        modifier.modifierId ===
+                        "recoil",
+                );
+
+            const recoilBonusPercent =
+                recoilModifier
+                    ? decodeWeaponModifierValue(
+                        "recoil",
+
+                        recoilModifier.scaledValue,
+
+                        instance.rarity,
+                    )
+                    : 0;
+
+            const expectedRecoil =
+                calculateIndividualRecoilSpeed(
+                    base.recoilSpeed,
+
+                    recoilBonusPercent,
+                );
+
+            assertApproximatelyEqual(
+                effective.recoilSpeed,
+
+                expectedRecoil,
+            );
+
 
             assert.equal(
                 effective.debrisImpulse,

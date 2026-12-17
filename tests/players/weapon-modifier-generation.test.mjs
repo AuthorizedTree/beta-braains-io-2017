@@ -83,7 +83,7 @@ test("normal weapons never receive randomized modifiers", () => {
 test("fixed seed produces the expected reference weapon", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
-        8,
+        9,
     );
 
     const result = generateWeaponRoll(
@@ -92,7 +92,7 @@ test("fixed seed produces the expected reference weapon", () => {
     );
 
     assert.deepEqual(result, {
-        generationVersion: 8,
+        generationVersion: 9,
         weaponId: "katana",
         rarity: "normal",
         seed: 0,
@@ -668,99 +668,139 @@ test("a Rare Uzi can receive four modifiers", () => {
     );
 });
 
-test("Legendary count ranges respect weapon eligibility capacity", () => {
-    for (const weaponId of weaponIds) {
-        const eligibleCount =
-            getEligibleWeaponModifiers(
-                weaponId,
-            ).length;
+test("Legendary count ranges respect weapon-specific modifier policies", () => {
+    const meleeWeaponIds = [
+        "stick",
+        "drumstick",
+        "crowbar",
+        "bat",
+        "katana",
+        "swordfish",
+    ];
 
-        const range =
+    const rangedWeaponIds = [
+        "glock",
+        "shotgun",
+        "ak47",
+        "uzi",
+        "minigun",
+        "sniper",
+        "potato-gun",
+    ];
+
+    for (
+        const weaponId of
+            meleeWeaponIds
+    ) {
+        assert.deepEqual(
             getWeaponModifierCountRangeForWeapon(
                 weaponId,
+
                 "legendary",
-            );
-
-        assert.deepEqual(range, {
-            min: Math.min(5, eligibleCount),
-            max: Math.min(6, eligibleCount),
-        });
-
-        assert.ok(Object.isFrozen(range));
-
-        assert.equal(
-            isWeaponModifierCountValid(
-                "legendary",
-                range.max + 1,
-                weaponId,
             ),
-            false,
+
+            {
+                min: 3,
+
+                max: 6,
+            },
+        );
+    }
+
+    for (
+        const weaponId of
+            rangedWeaponIds
+    ) {
+        assert.deepEqual(
+            getWeaponModifierCountRangeForWeapon(
+                weaponId,
+
+                "legendary",
+            ),
+
+            {
+                min: 5,
+
+                max: 6,
+            },
         );
     }
 });
 
-test("Legendary weapons with sufficient eligibility can receive five or six modifiers", () => {
-    const supportedWeapons =
-        weaponIds.filter(
-            weaponId =>
-                getEligibleWeaponModifiers(
-                    weaponId,
-                ).length >= 6,
-        );
+test("Legendary weapons generate all supported weapon-specific modifier counts", () => {
+    const meleeWeaponIds = [
+        "stick",
+        "drumstick",
+        "crowbar",
+        "bat",
+        "katana",
+        "swordfish",
+    ];
 
-    assert.ok(
-        supportedWeapons.length > 0,
-        "At least one weapon must support six modifiers",
-    );
+    const rangedWeaponIds = [
+        "glock",
+        "shotgun",
+        "ak47",
+        "uzi",
+        "minigun",
+        "sniper",
+        "potato-gun",
+    ];
 
-    for (const weaponId of supportedWeapons) {
-        const observedCounts = new Set();
+    const weaponIds = [
+        ...meleeWeaponIds,
 
-        for (let seed = 0; seed < 128; seed++) {
+        ...rangedWeaponIds,
+    ];
+
+    for (const weaponId of weaponIds) {
+        const observedCounts =
+            new Set();
+
+        for (
+            let seed = 0;
+
+            seed < 1000;
+
+            seed++
+        ) {
             const modifiers =
                 generateWeaponModifiers(
                     weaponId,
+
                     "legendary",
+
                     seed,
                 );
+
+            assert.ok(
+                isWeaponModifierCountValid(
+                    "legendary",
+
+                    modifiers.length,
+
+                    weaponId,
+                ),
+            );
 
             observedCounts.add(
                 modifiers.length,
             );
-
-            assert.equal(
-                new Set(
-                    modifiers.map(
-                        modifier =>
-                            modifier.modifierId,
-                    ),
-                ).size,
-                modifiers.length,
-            );
-
-            for (const modifier of modifiers) {
-                assert.equal(
-                    isWeaponModifierEligible(
-                        weaponId,
-                        modifier.modifierId,
-                    ),
-                    true,
-                );
-
-                assert.equal(
-                    isWeaponModifierValueInRange(
-                        modifier.modifierId,
-                        "legendary",
-                        modifier.scaledValue,
-                    ),
-                    true,
-                );
-            }
         }
 
+        const expectedCounts =
+            meleeWeaponIds.includes(weaponId)
+                ? [3, 4, 5, 6]
+                : [5, 6];
+
         assert.deepEqual(
-            [...observedCounts].sort(),
-            [5, 6],
+            [...observedCounts].sort(
+                (a, b) => a - b,
+            ),
+
+            expectedCounts,
+
+            `Incorrect Legendary modifier counts for ${weaponId}`,
         );
     }
 });

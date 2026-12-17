@@ -53,16 +53,24 @@ export const MAP_REGISTRY = [
     },
     {
         id: "fortress-v2",
+
         name: "Fortress V2",
-        role: "archive",
+
+        role: "lobby",
+
         source: "Fortess_mapver2.json",
+
         output: "fortress-v2.json",
-        status: "missing-assets",
-        tilesets: ["fortress.png"]
-    }
+
+        status: "provisional",
+
+        tilesets: [
+            "fortress-v2/tilesheet.png",
+        ],
+    },
 ];
 
-export const DEFAULT_LOBBY_ID = "fortress-v1";
+export const DEFAULT_LOBBY_ID = "fortress-v2";
 
 export function getMapDefinition(id) {
     return MAP_REGISTRY.find(map => map.id === id);

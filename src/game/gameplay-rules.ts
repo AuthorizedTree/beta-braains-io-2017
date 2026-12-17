@@ -1,7 +1,7 @@
-
 import {
-    GAME_CONFIG
-} from "../config/game-config.ts";
+    isFortressMap,
+} from "../world/fortress-layout-selector.ts";
+
 
 /**
  * Supported gameplay environments.
@@ -10,6 +10,7 @@ export type GameplayMode =
     | "safe-lobby"
     | "development-test"
     | "inactive";
+
 
 /**
  * Centralized gameplay permissions.
@@ -26,8 +27,11 @@ export interface GameplayRules {
     readonly allowWeaponKnockback: boolean;
 }
 
+
 /**
  * Ordinary Fortress lobby gameplay.
+ *
+ * Applies to both Fortress V1 and Fortress V2.
  */
 export const SAFE_LOBBY_RULES: GameplayRules =
     Object.freeze({
@@ -39,8 +43,9 @@ export const SAFE_LOBBY_RULES: GameplayRules =
 
         allowInfection: false,
 
-        allowWeaponKnockback: false
+        allowWeaponKnockback: false,
     });
+
 
 /**
  * Controlled human and zombie development testing.
@@ -55,8 +60,9 @@ export const DEVELOPMENT_TEST_RULES: GameplayRules =
 
         allowInfection: true,
 
-        allowWeaponKnockback: true
+        allowWeaponKnockback: true,
     });
+
 
 /**
  * Maps without an active gameplay implementation.
@@ -71,19 +77,22 @@ export const INACTIVE_RULES: GameplayRules =
 
         allowInfection: false,
 
-        allowWeaponKnockback: false
+        allowWeaponKnockback: false,
     });
+
 
 /**
  * Resolve gameplay permissions for the current map.
+ *
+ * Both Fortress versions share the same protected
+ * lobby and development-testing permissions.
  */
 export function getGameplayRules(
     mapId: string,
-    enableDevelopmentTest: boolean = false
+
+    enableDevelopmentTest: boolean = false,
 ): GameplayRules {
-    if (
-        mapId === GAME_CONFIG.world.initialMapId
-    ) {
+    if (isFortressMap(mapId)) {
         return enableDevelopmentTest === true
             ? DEVELOPMENT_TEST_RULES
             : SAFE_LOBBY_RULES;
@@ -91,5 +100,6 @@ export function getGameplayRules(
 
     // Destination match permissions will be
     // introduced with the round system.
+
     return INACTIVE_RULES;
 }

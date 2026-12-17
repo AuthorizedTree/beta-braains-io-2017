@@ -1,8 +1,14 @@
 import {
     createShooterRecoilState,
 
+    applyShooterRecoil,
+
     getShooterRecoilVelocity,
 } from "../../src/combat/shooter-recoil.ts";
+
+import {
+    decodeWeaponModifierValue,
+} from "../../src/weapons/weapon-modifier-ranges.ts";
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -914,5 +920,212 @@ test("independent shooter recoil does not modify ordinary knockback", () => {
         knockback.y,
 
         0,
+    );
+});
+test("zero-base Normal ranged weapons do not produce shooter recoil", () => {
+    let tested = 0;
+
+    for (const weaponId of RANGED_WEAPON_IDS) {
+        if (getRangedRecoilSpeed(weaponId) !== 0) {
+            continue;
+        }
+
+        const weapon =
+            findNormalWeapon(
+                weaponId,
+            );
+
+        const fixture =
+            createFixture(
+                weapon,
+            );
+
+        const shooterRecoilEffects =
+            createShooterRecoilState();
+
+        fixture.context.shooterRecoilEffects =
+            shooterRecoilEffects;
+
+        assert.equal(
+            getAmmo(fixture).instanceRecoilSpeed,
+
+            0,
+        );
+
+        assert.equal(
+            fire(fixture),
+
+            1,
+
+            `Expected accepted shot: ${weaponId}`,
+        );
+
+        const velocity =
+            getShooterRecoilVelocity(
+                shooterRecoilEffects,
+
+                fixture.player.body,
+            );
+
+        assertClose(velocity.x, 0);
+        assertClose(velocity.y, 0);
+
+        tested++;
+    }
+
+    assert.ok(tested > 0);
+});
+
+
+test("zero-base modified ranged weapons apply their additive shooter recoil", () => {
+    let tested = 0;
+
+    for (const weaponId of RANGED_WEAPON_IDS) {
+        if (getRangedRecoilSpeed(weaponId) !== 0) {
+            continue;
+        }
+
+        for (const rarity of [
+            "special",
+            "rare",
+            "legendary",
+        ]) {
+            const weapon =
+                findRecoilWeapon(
+                    rarity,
+
+                    weaponId,
+                );
+
+            const modifier =
+                weapon.modifiers.find(
+                    candidate =>
+                        candidate.modifierId ===
+                        "recoil",
+                );
+
+            assert.ok(modifier);
+
+            const bonus =
+                decodeWeaponModifierValue(
+                    "recoil",
+
+                    modifier.scaledValue,
+
+                    weapon.rarity,
+                );
+
+            const expectedRecoilSpeed =
+                bonus / 10;
+
+            const fixture =
+                createFixture(
+                    weapon,
+                );
+
+            const shooterRecoilEffects =
+                createShooterRecoilState();
+
+            fixture.context.shooterRecoilEffects =
+                shooterRecoilEffects;
+
+            assertClose(
+                getAmmo(fixture).instanceRecoilSpeed,
+
+                expectedRecoilSpeed,
+            );
+
+            assert.ok(
+                expectedRecoilSpeed > 0 &&
+                expectedRecoilSpeed <= 100,
+            );
+
+            // Calculate the expected movement using
+            // the independent shooter recoil system.
+            const expectedEffects =
+                createShooterRecoilState();
+
+            applyShooterRecoil(
+                expectedEffects,
+
+                fixture.player,
+
+                0,
+
+                expectedRecoilSpeed,
+
+                true,
+            );
+
+            const expectedVelocity =
+                getShooterRecoilVelocity(
+                    expectedEffects,
+
+                    fixture.player.body,
+                );
+
+            const knockbackBefore =
+                structuredClone(
+                    fixture.context.knockbackEffects,
+                );
+
+            assert.equal(
+                fire(fixture),
+
+                1,
+
+                `Expected accepted shot: ${weaponId}`,
+            );
+
+            const actualVelocity =
+                getShooterRecoilVelocity(
+                    shooterRecoilEffects,
+
+                    fixture.player.body,
+                );
+
+            assertClose(
+                actualVelocity.x,
+
+                expectedVelocity.x,
+            );
+
+            assertClose(
+                actualVelocity.y,
+
+                expectedVelocity.y,
+            );
+
+            assert.ok(
+                actualVelocity.x < 0,
+
+                `${weaponId}: recoil must oppose aim`,
+            );
+
+            assert.deepEqual(
+                fixture.context.knockbackEffects,
+
+                knockbackBefore,
+            );
+
+            tested++;
+        }
+    }
+
+    assert.ok(tested > 0);
+});
+
+
+test("original shotgun and minigun recoil statistics remain unchanged", () => {
+    assert.equal(
+        getRangedRecoilSpeed("shotgun"),
+
+        30,
+    );
+
+    assert.equal(
+        getRangedRecoilSpeed("minigun"),
+
+        8,
     );
 });

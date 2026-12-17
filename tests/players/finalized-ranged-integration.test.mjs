@@ -1,3 +1,7 @@
+import {
+    calculateIndividualRecoilSpeed,
+} from "../../src/weapons/individual-recoil-statistics.ts";
+
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -670,10 +674,10 @@ test("positive ranged recoil modifiers preserve the expanded recoil range", () =
             );
 
             const expected =
-                base.recoilSpeed *
-                (
-                    1 +
-                    recoil.scaledValue / 100
+                calculateIndividualRecoilSpeed(
+                    base.recoilSpeed,
+
+                    recoil.scaledValue,
                 );
 
             assert.ok(

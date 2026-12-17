@@ -1,3 +1,6 @@
+import {
+    isFortressMap,
+} from "../world/fortress-layout-selector.ts";
 
 import {
     getObjectDefinition
@@ -15,24 +18,34 @@ import type {
     EnvironmentalObjectDefinition
 } from "./object-definition.ts";
 
+// Original Fortress V1 development fixture.
+// Retained for historical physics regression tests.
 export const SYNC_TEST_CRATE = {
     mapId: "fortress-v1",
 
     historicalId: 900001,
-
     gid: 129,
 
     x: 1568,
-
     y: 1760,
 
     width: 64,
-
     height: 64,
 
     collisionWidth: 54,
-
     collisionHeight: 54,
+} as const;
+
+
+// Fortress V2 development fixture.
+
+export const SYNC_TEST_CRATE_V2 = {
+    ...SYNC_TEST_CRATE,
+
+    mapId: "fortress-v2",
+
+    x: 1760,
+    y: 2080,
 } as const;
 
 interface StaticRectangle {
@@ -54,7 +67,7 @@ export function getSyncTestDefinition(
     gid: number
 ): EnvironmentalObjectDefinition | undefined {
     if (
-        mapId !== SYNC_TEST_CRATE.mapId ||
+        !isFortressMap(mapId) ||
         gid !== SYNC_TEST_CRATE.gid
     ) {
         return undefined;
@@ -76,7 +89,7 @@ export function getSyncTestDefinition(
 
         id: "dev-fortress-crate-129",
 
-        mapId: SYNC_TEST_CRATE.mapId,
+        mapId,
 
         name: "Development synchronization crate",
 
@@ -99,13 +112,16 @@ export function createSyncTestEnvironment(
 
     staticRectangles: readonly StaticRectangle[]
 ) {
-    const crate = SYNC_TEST_CRATE;
-
-    if (mapId !== crate.mapId) {
+    if (!isFortressMap(mapId)) {
         throw new Error(
             "Synchronization fixture requires Fortress"
         );
     }
+
+    const crate =
+        mapId === "fortress-v2"
+            ? SYNC_TEST_CRATE_V2
+            : SYNC_TEST_CRATE;
 
     const halfWidth = crate.width / 2;
 
@@ -135,7 +151,7 @@ export function createSyncTestEnvironment(
     }
 
     const definition = getSyncTestDefinition(
-        crate.mapId,
+        mapId,
         crate.gid
     );
 

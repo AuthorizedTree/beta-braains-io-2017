@@ -38,10 +38,11 @@ const RECOIL_RANGES = {
 };
 
 
-test("recoil balance changes use generation version eight", () => {
+test("recoil balance remains supported in generation version nine", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
-        8,
+
+        9,
     );
 });
 
@@ -207,8 +208,8 @@ test("positive recoil modifiers increase effective recoil", () => {
                 );
 
             const expected =
-                base.recoilSpeed *
-                (1 + bonus / 100);
+                base.recoilSpeed +
+                bonus / 10;
 
             assert.ok(
                 Math.abs(
@@ -217,14 +218,14 @@ test("positive recoil modifiers increase effective recoil", () => {
                 ) <= 1e-7,
             );
 
-            if (base.recoilSpeed > 0) {
-                assert.ok(
-                    statistics.recoilSpeed >
+            assert.ok(
+                statistics.recoilSpeed >
                     base.recoilSpeed,
-                );
 
-                tested++;
-            }
+                `${weaponId}: positive recoil modifier must increase recoil`,
+            );
+
+            tested++;
         }
     }
 
@@ -270,4 +271,189 @@ test("Normal weapons preserve their base recoil", () => {
 
         assert.ok(normalFound);
     }
+});
+test("generated recoil bonuses never exceed 100 additional recoil speed", () => {
+    let tested = 0;
+
+    for (const weaponId of RANGED_WEAPON_IDS) {
+        const base =
+            getNormalWeaponStatistics(
+                weaponId,
+            );
+
+        for (let seed = 0; seed < 1000; seed++) {
+            const weapon =
+                createWeaponInstance(
+                    1,
+                    weaponId,
+                    seed,
+                );
+
+            const statistics =
+                calculateEffectiveWeaponStatistics(
+                    weapon,
+                );
+
+            const additionalRecoil =
+                statistics.recoilSpeed -
+                base.recoilSpeed;
+
+            assert.ok(
+                additionalRecoil >= -1e-7 &&
+                additionalRecoil <= 100 + 1e-7,
+
+                `${weaponId}: additional recoil ` +
+                `${additionalRecoil} exceeds bounds`,
+            );
+
+            tested++;
+        }
+    }
+
+    assert.ok(tested > 0);
+});
+
+
+test("zero-base ranged weapons can receive generated recoil bonuses", () => {
+    let zeroBaseWeapons = 0;
+
+    for (const weaponId of RANGED_WEAPON_IDS) {
+        const base =
+            getNormalWeaponStatistics(
+                weaponId,
+            );
+
+        if (base.recoilSpeed !== 0) {
+            continue;
+        }
+
+        zeroBaseWeapons++;
+
+        const observedRarities =
+            new Set();
+
+        for (let seed = 0; seed < 10000; seed++) {
+            const weapon =
+                createWeaponInstance(
+                    1,
+                    weaponId,
+                    seed,
+                );
+
+            const modifier =
+                weapon.modifiers.find(
+                    candidate =>
+                        candidate.modifierId ===
+                        "recoil",
+                );
+
+            if (!modifier) {
+                continue;
+            }
+
+            const bonus =
+                decodeWeaponModifierValue(
+                    "recoil",
+
+                    modifier.scaledValue,
+
+                    weapon.rarity,
+                );
+
+            const statistics =
+                calculateEffectiveWeaponStatistics(
+                    weapon,
+                );
+
+            const expected =
+                bonus / 10;
+
+            assert.ok(
+                Math.abs(
+                    statistics.recoilSpeed -
+                    expected
+                ) <= 1e-7,
+
+                `Incorrect zero-base recoil: ${weaponId}`,
+            );
+
+            assert.ok(
+                statistics.recoilSpeed > 0,
+            );
+
+            observedRarities.add(
+                weapon.rarity,
+            );
+
+            if (observedRarities.size === 3) {
+                break;
+            }
+        }
+
+        assert.deepEqual(
+            observedRarities,
+
+            new Set([
+                "special",
+                "rare",
+                "legendary",
+            ]),
+
+            `Missing recoil rarity: ${weaponId}`,
+        );
+    }
+
+    assert.ok(
+        zeroBaseWeapons > 0,
+    );
+});
+
+
+test("weapons without recoil modifiers preserve their original recoil regardless of rarity", () => {
+    let tested = 0;
+
+    for (const weaponId of RANGED_WEAPON_IDS) {
+        const base =
+            getNormalWeaponStatistics(
+                weaponId,
+            );
+
+        for (let seed = 0; seed < 1000; seed++) {
+            const weapon =
+                createWeaponInstance(
+                    1,
+                    weaponId,
+                    seed,
+                );
+
+            const hasRecoilModifier =
+                weapon.modifiers.some(
+                    modifier =>
+                        modifier.modifierId ===
+                        "recoil",
+                );
+
+            if (hasRecoilModifier) {
+                continue;
+            }
+
+            const statistics =
+                calculateEffectiveWeaponStatistics(
+                    weapon,
+                );
+
+            assert.equal(
+                statistics.recoilSpeed,
+
+                base.recoilSpeed,
+
+                `Unexpected recoil change: ${weaponId}, ` +
+                `rarity=${weapon.rarity}`,
+            );
+
+            tested++;
+        }
+    }
+
+    assert.ok(tested > 0);
 });

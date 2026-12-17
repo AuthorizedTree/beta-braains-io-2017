@@ -34,6 +34,11 @@ import {
     circleIntersectsRectangle
 } from "../../src/physics/collision-grid.ts";
 
+// Historical Fortress V1 map.
+//
+// These geometry regression tests intentionally
+// preserve the original V1 collision system.
+
 const map = JSON.parse(
     fs.readFileSync(
         new URL(
@@ -61,14 +66,14 @@ test("initializes an empty Fortress game state", () => {
         {}
     );
     assert.deepEqual(state.environment, {});
-    assert.equal(state.mapId, "fortress-v1");
+    assert.equal(state.mapId, "fortress-v2");
     assert.equal(state.tick, 0);
     assert.deepEqual(state.players, {});
 });
 
 test("keeps separate game states independent", () => {
-    const first = createGameState("fortress-v1");
-    const second = createGameState("fortress-v1");
+    const first = createGameState("fortress-v2");
+    const second = createGameState("fortress-v2");
     assert.notStrictEqual(
         first.hiddenItemSlots,
         second.hiddenItemSlots

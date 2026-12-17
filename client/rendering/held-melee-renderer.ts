@@ -62,8 +62,6 @@ export async function preloadMeleeSprites(
  * Draw a held melee weapon using the same
  * geometry as authoritative interaction.
  */
-
-
 export function drawHeldMelee(
     ctx: CanvasRenderingContext2D,
 
@@ -102,6 +100,7 @@ export function drawHeldMelee(
             ctx.save();
 
             try {
+
                 const rotation =
                     layout.rotationDegrees *
                     Math.PI / 180;
@@ -143,7 +142,8 @@ export function drawHeldMelee(
             }
 
         } else {
-            // Development fallback.
+            // Development fallback retains the
+            // authoritative collision geometry.
             ctx.fillStyle = "#aeb8bf";
 
             ctx.fillRect(
@@ -155,8 +155,7 @@ export function drawHeldMelee(
             );
         }
 
-        // The collision outline uses the same
-        // dimensions and physical transform.
+        // Preserve the actual physical collision outline.
         if (showDebug) {
             ctx.strokeStyle = "#facc15";
 
@@ -177,3 +176,4 @@ export function drawHeldMelee(
         ctx.restore();
     }
 }
+

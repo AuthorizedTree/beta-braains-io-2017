@@ -1,4 +1,8 @@
 import {
+    calculateIndividualRecoilSpeed,
+} from "./individual-recoil-statistics.ts";
+
+import {
     validateWeaponModifierDependencies,
 } from "./weapon-modifier-dependencies.ts";
 
@@ -753,13 +757,23 @@ function calculateRangedStatistics(
             "Projectile knockback",
         );
 
+    const recoilBonusPercent =
+        getModifierValue(
+            modifiers,
+
+            "recoil",
+
+            "percent",
+        );
+
     const recoilSpeed =
         requireNonnegative(
-            adjustStatistic(
+            calculateIndividualRecoilSpeed(
                 base.recoilSpeed,
-                modifiers,
-                "recoil",
+
+                recoilBonusPercent,
             ),
+
             "Recoil speed",
         );
 

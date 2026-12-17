@@ -1,3 +1,12 @@
+import {
+    GAME_CONFIG,
+} from "../../src/config/game-config.ts";
+
+import {
+    SYNC_TEST_CRATE,
+
+    SYNC_TEST_CRATE_V2,
+} from "../../src/environment/environment-sync-fixture.ts";
 
 import assert from "node:assert/strict";
 
@@ -11,7 +20,20 @@ const GAME_URL =
     "&physicsDebug=1" +
     "&inputDebug=1";
 
-const OBJECT_ID = "fortress-v1:900001";
+const ACTIVE_MAP_ID =
+    GAME_CONFIG.world.initialMapId;
+
+
+const ACTIVE_SYNC_CRATE =
+    ACTIVE_MAP_ID === "fortress-v2"
+        ? SYNC_TEST_CRATE_V2
+        : SYNC_TEST_CRATE;
+
+
+const SYNC_CRATE_ID =
+    `${ACTIVE_MAP_ID}:${ACTIVE_SYNC_CRATE.historicalId}`;
+
+const OBJECT_ID = SYNC_CRATE_ID;
 
 const DEFINITION_ID = "dev-fortress-crate-129";
 
@@ -153,9 +175,20 @@ async function createClient(name) {
 
             return (
                 snapshot?.object &&
+                snapshot?.diagnostic &&
                 snapshot?.position &&
-                snapshot?.environment.mapId ===
-                    "fortress-v1"
+
+                snapshot?.environment?.mapId ===
+                    ACTIVE_MAP_ID &&
+
+                snapshot?.physics?.mapId ===
+                    ACTIVE_MAP_ID &&
+
+                snapshot.object.id ===
+                    OBJECT_ID &&
+
+                snapshot.diagnostic.id ===
+                    OBJECT_ID
             );
         }
     );
@@ -495,14 +528,92 @@ async function alignPlayerX(
     );
 }
 
+async function alignPlayerY(
+    client,
+
+    targetY
+) {
+    await client.page.bringToFront();
+
+    await waitUntil(
+        `${client.name} aligns vertically with crate`,
+
+        async () => {
+            const snapshot =
+                await readClient(client);
+
+            if (!snapshot?.position) {
+                return false;
+            }
+
+            const difference =
+                targetY - snapshot.position.y;
+
+            if (Math.abs(difference) <= 8) {
+                return true;
+            }
+
+            const key =
+                difference > 0
+                    ? "s"
+                    : "w";
+
+            const duration = Math.min(
+                200,
+
+                Math.max(
+                    60,
+
+                    Math.abs(difference) /
+                        180 * 1000
+                )
+            );
+
+            await holdKey(
+                client,
+
+                key,
+
+                duration
+            );
+
+            await delay(150);
+
+            return false;
+        },
+
+        15000
+    );
+}
+
 async function pushCrate(
     client,
 
     reference
 ) {
-    // Approach slightly left of the
-    // crate's center to encourage rotation.
-    const targetX = reference.x - 24;
+    const isFortressV2 =
+        ACTIVE_MAP_ID === "fortress-v2";
+
+    // Approach slightly left of the crate
+    // center to encourage physical rotation.
+
+    const targetX =
+        reference.x - 24;
+
+    // Fortress V2 players spawn north of
+    // the crate. Move away from the spawn
+    // region before aligning horizontally.
+
+    if (isFortressV2) {
+        const targetY =
+            reference.y - 128;
+
+        await alignPlayerY(
+            client,
+
+            targetY
+        );
+    }
 
     await alignPlayerX(
         client,
@@ -514,18 +625,52 @@ async function pushCrate(
         await readClient(client);
 
     assert.ok(
-        aligned.position.y >
-            reference.y + 60,
+        aligned?.position,
 
-        "Player must begin south of the crate"
+        "Missing aligned player position"
     );
+
+    // Fortress V2 pushes south.
+    // Fortress V1 pushes north.
+
+    const pushKey =
+        isFortressV2
+            ? "s"
+            : "w";
+
+    if (isFortressV2) {
+        assert.ok(
+            aligned.position.y <
+                reference.y - 60,
+
+            "Fortress V2 player must begin north of the crate"
+        );
+    } else {
+        assert.ok(
+            aligned.position.y >
+                reference.y + 60,
+
+            "Fortress V1 player must begin south of the crate"
+        );
+    }
 
     console.log(
         "Player aligned for off-center pushing:",
-        aligned.position
+
+        {
+            mapId: ACTIVE_MAP_ID,
+
+            position: aligned.position,
+
+            targetX,
+
+            pushKey,
+        }
     );
 
-    await client.page.keyboard.down("w");
+    await client.page.keyboard.down(
+        pushKey
+    );
 
     try {
         await waitUntil(
@@ -565,7 +710,9 @@ async function pushCrate(
             12000
         );
     } finally {
-        await client.page.keyboard.up("w");
+        await client.page.keyboard.up(
+            pushKey
+        );
     }
 }
 
@@ -671,7 +818,11 @@ async function run() {
         positionDifference(
             reference,
 
-            { x: 1568, y: 1760 }
+            {
+                x: ACTIVE_SYNC_CRATE.x,
+
+                y: ACTIVE_SYNC_CRATE.y,
+            }
         ) <= POSITION_TOLERANCE,
 
         "Crate is not at its initial position. " +

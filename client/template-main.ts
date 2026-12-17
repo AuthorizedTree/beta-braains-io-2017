@@ -1,4 +1,9 @@
 import type {
+    EnvironmentInteractionDiagnostic,
+    HiddenLootCoverageDiagnostic,
+} from "../src/environment/environment-interaction-diagnostics.ts";
+
+import type {
     WeaponInspectionSnapshot,
 } from "../src/weapons/weapon-inspection.ts";
 
@@ -160,8 +165,8 @@ import {
 } from "../src/config/game-config";
 
 import {
-    FORTRESS_LAYOUT
-} from "../src/world/fortress-layout";
+    getFortressSpatialLayout,
+} from "../src/world/fortress-layout-selector.ts";
 
 import {
     loadGameplayMap,
@@ -227,10 +232,22 @@ const mouseButtons =
 // Latest encoded local aiming direction.
 let localAim = 0;
 
-const SCALE = GAME_CONFIG.world.physicsScale;
+const ACTIVE_FORTRESS_LAYOUT =
+    getFortressSpatialLayout(
+        GAME_CONFIG.world.initialMapId,
+    );
 
-const WORLD_WIDTH = FORTRESS_LAYOUT.world.width;
-const WORLD_HEIGHT = FORTRESS_LAYOUT.world.height;
+
+const SCALE =
+    GAME_CONFIG.world.physicsScale;
+
+
+const WORLD_WIDTH =
+    ACTIVE_FORTRESS_LAYOUT.world.width;
+
+
+const WORLD_HEIGHT =
+    ACTIVE_FORTRESS_LAYOUT.world.height;
 
 const PLAYER_RADIUS = GAME_CONFIG.player.radius;
 
@@ -283,6 +300,13 @@ const SHOW_PHYSICS_DEBUG =
         window.location.search
     ).get("physicsDebug") === "1";
 
+const SHOW_ENVIRONMENT_INTERACTION_DEBUG =
+    SHOW_ENVIRONMENT_DEBUG &&
+
+    new URLSearchParams(
+        window.location.search,
+    ).get("interactionDebug") === "1";
+
 // Load Fortress before joining the room.
 hud.textContent = "Loading Fortress...";
 
@@ -295,9 +319,30 @@ if (
     gameplayMap.map.pixelHeight !== WORLD_HEIGHT
 ) {
     throw new Error(
-        "Gameplay map dimensions do not match simulation"
+        "Gameplay map dimensions do not match simulation",
     );
 }
+
+console.log(
+    "[Fortress] Active lobby loaded",
+
+    {
+        mapId:
+            gameplayMap.map.definition.id,
+
+        worldWidth:
+            gameplayMap.map.pixelWidth,
+
+        worldHeight:
+            gameplayMap.map.pixelHeight,
+
+        collisionRectangles:
+            ACTIVE_FORTRESS_LAYOUT.collisions.length,
+
+        spawnSlots:
+            ACTIVE_FORTRESS_LAYOUT.spawnSlots.length,
+    },
+);
 
 hud.textContent = "Loading game sprites...";
 
@@ -1403,6 +1448,81 @@ game.onFrame(({ state, self }) => {
             objects:
                 environmentPhysicsDiagnostics
         });
+    }
+
+    if (SHOW_ENVIRONMENT_INTERACTION_DEBUG) {
+        const interactionObjects: EnvironmentInteractionDiagnostic[] =
+            renderState.environmentInteractionDiagnostics ?? [];
+
+        const lootSlots: HiddenLootCoverageDiagnostic[] =
+            renderState.hiddenLootCoverageDiagnostics ?? [];
+
+        canvas.dataset.environmentInteractionDebug =
+            JSON.stringify({
+                localId: player,
+
+                renderTick: renderState.tick,
+
+                mapId: renderState.mapId,
+
+                objectCount:
+                    interactionObjects.length,
+
+                movingObjectCount:
+                    interactionObjects.filter(
+                        object =>
+                            object.moving === true,
+                    ).length,
+
+                rotatingObjectCount:
+                    interactionObjects.filter(
+                        object =>
+                            object.rotating === true,
+                    ).length,
+
+                missingBodyCount:
+                    interactionObjects.filter(
+                        object =>
+                            object.missingBody,
+                    ).length,
+
+                objects:
+                    interactionObjects,
+            });
+
+        canvas.dataset.hiddenLootDebug =
+            JSON.stringify({
+                renderTick: renderState.tick,
+
+                mapId: renderState.mapId,
+
+                totalSlots:
+                    lootSlots.length,
+
+                coveredSlots:
+                    lootSlots.filter(
+                        slot => slot.covered,
+                    ).length,
+
+                exposedSlots:
+                    lootSlots.filter(
+                        slot => !slot.covered,
+                    ).length,
+
+                inconsistentSlots:
+                    lootSlots.filter(
+                        slot =>
+                            !slot.coverageConsistent,
+                    ).length,
+
+                slots: lootSlots,
+            });
+    } else {
+        delete canvas.dataset
+            .environmentInteractionDebug;
+
+        delete canvas.dataset
+            .hiddenLootDebug;
     }
 
     // Development-only depth sorting inspection.

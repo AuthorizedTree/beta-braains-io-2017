@@ -11,7 +11,7 @@ export const GAME_CONFIG = {
     },
 
     world: {
-        initialMapId: "fortress-v1",
+        initialMapId: "fortress-v2",
         physicsScale: 30
     },
 

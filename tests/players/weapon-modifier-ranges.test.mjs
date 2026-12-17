@@ -245,7 +245,7 @@ test("historical Rare Uzi modifier values are supported", () => {
     }
 });
 
-test("historical Legendary six-modifier values are representable", () => {
+test("historical Legendary six-modifier values are preserved under the updated generation policy", () => {
     const historicalModifiers = [
         ["bulletForce", 7],
         ["reload", -7],
@@ -259,18 +259,38 @@ test("historical Legendary six-modifier values are representable", () => {
         const [modifierId, scaledValue]
         of historicalModifiers
     ) {
+        // Historical stun chance is preserved,
+        // but is below the current generation minimum.
+        const expectedInRange =
+            modifierId !== "stunChance";
+
         assert.equal(
             isWeaponModifierValueInRange(
                 modifierId,
+
                 "legendary",
+
                 scaledValue,
             ),
-            true,
+
+            expectedInRange,
+
+            `Unexpected historical range validation: ${modifierId} = ${scaledValue}`,
         );
     }
+
+    assert.equal(
+        getWeaponModifierRange(
+            "stunChance",
+
+            "legendary",
+        ).min,
+
+        9,
+    );
 });
 
-test("historical Legendary Sniper values remain supported", () => {
+test("historical Legendary Sniper values are preserved under the updated generation policy", () => {
     const historicalModifiers = [
         ["bulletForce", 13],
         ["reload", -14],
@@ -283,15 +303,35 @@ test("historical Legendary Sniper values remain supported", () => {
         const [modifierId, scaledValue]
         of historicalModifiers
     ) {
+        // Historical slow chance is preserved,
+        // but is below the current generation minimum.
+        const expectedInRange =
+            modifierId !== "slowChance";
+
         assert.equal(
             isWeaponModifierValueInRange(
                 modifierId,
+
                 "legendary",
+
                 scaledValue,
             ),
-            true,
+
+            expectedInRange,
+
+            `Unexpected historical range validation: ${modifierId} = ${scaledValue}`,
         );
     }
+
+    assert.equal(
+        getWeaponModifierRange(
+            "slowChance",
+
+            "legendary",
+        ).min,
+
+        12,
+    );
 });
 
 test("Legendary ammunition can receive negative or positive modifiers", () => {
@@ -475,14 +515,98 @@ test("effect chance modifiers remain valid percentages", () => {
     }
 });
 
-test("Rare slow chance can provisionally receive zero", () => {
+test("Rare slow chance must be positive when generated", () => {
+    const range =
+        getWeaponModifierRange(
+            "slowChance",
+
+            "rare",
+        );
+
+    assert.ok(range);
+
+    assert.equal(
+        range.unit,
+
+        "chancePercent",
+    );
+
+    assert.equal(
+        range.scale,
+
+        1,
+    );
+
+    assert.equal(
+        range.min,
+
+        6,
+    );
+
+    assert.equal(
+        range.max,
+
+        18,
+    );
+
     assert.equal(
         isWeaponModifierValueInRange(
             "slowChance",
+
             "rare",
+
             0,
         ),
+
+        false,
+    );
+
+    assert.equal(
+        isWeaponModifierValueInRange(
+            "slowChance",
+
+            "rare",
+
+            5,
+        ),
+
+        false,
+    );
+
+    assert.equal(
+        isWeaponModifierValueInRange(
+            "slowChance",
+
+            "rare",
+
+            6,
+        ),
+
         true,
+    );
+
+    assert.equal(
+        isWeaponModifierValueInRange(
+            "slowChance",
+
+            "rare",
+
+            18,
+        ),
+
+        true,
+    );
+
+    assert.equal(
+        isWeaponModifierValueInRange(
+            "slowChance",
+
+            "rare",
+
+            19,
+        ),
+
+        false,
     );
 });
 

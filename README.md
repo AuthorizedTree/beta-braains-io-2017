@@ -1,10 +1,55 @@
-## Current Development Status
+## Development Status
 
-Development version: v0.5.0
+The Beta Braains.io 2017 restoration project currently includes the foundational multiplayer simulation, historical map restoration, environmental physics, weapon systems and deterministic regression infrastructure.
 
-Phase 5 — Advanced Player Controls
+### Implemented Systems
 
-The project currently contains a functional multiplayer Fortress lobby with historical map rendering, deterministic physics, player-following cameras, independent keyboard movement and mouse-controlled avatar orientation.
+- Historical map processing and runtime loading.
+- Fortress V2 default multiplayer lobby.
+- Fortress V1 historical compatibility.
+- Player movement and mouse aiming.
+- Human and zombie character systems.
+- Infection and character transformation.
+- Static collision geometry.
+- Movable environmental physics.
+- Physical barricade interactions.
+- Melee and ranged weapon systems.
+- Weapon rarity and modifier generation.
+- Ammunition and reloading.
+- Stun, slow, knockback and recoil.
+- Hidden loot exposure and re-covering.
+- Multiplayer synchronization and rollback verification infrastructure.
+
+### Current Milestone
+
+Milestone 7.15 — Environmental Physics, Barricades and Multiplayer Regression.
+
+### Architecture Documentation
+
+- [Physics System Integration](docs/physics-system-integration.md)
+- [Fortress V2 Integration](docs/fortress-v2-integration.md)
+- [Physics Known Limitations](docs/physics-known-limitations.md)
+- [Final Physics Regression Report](reports/physics/7.15.14-final-regression.md)
+
+### Local Development
+
+```powershell
+npm install
+npm run dev
+```
+
+### Verification
+
+```powershell
+npm run prepare:game
+npm run typecheck
+npm run test:unit
+npm run test:simulation
+```
+
+Fortress is a protected lobby with combat, infection, movable debris and hidden loot disabled by default.
+
+Development fixtures may be explicitly enabled for physics and multiplayer testing.
 
 ### Implemented Features
 
@@ -51,12 +96,6 @@ Run multiplayer input testing while the development server is active:
 - 10 passing multiplayer browser checks
 - Zero TypeScript errors
 - Zero deterministic simulation mismatches
-
-### Upcoming Development
-
-Phase 6 — Precise Physics and Movable Debris
-
-The next development phase will improve environmental collision geometry and introduce movable furniture and debris as the foundation for hidden loot mechanics.
 
 ### Historical Assets
 

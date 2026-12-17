@@ -19,8 +19,10 @@ const meleeFilter = {
 
     filterMaskBits:
         COLLISION_BITS.ENVIRONMENT_OBJECT |
+        COLLISION_BITS.PLAYER |
         COLLISION_BITS.ZOMBIE
 };
+
 
 function canCollide(first, second) {
     return (
@@ -64,7 +66,7 @@ test("melee collision filters permit zombie contact", () => {
 });
 
 // 3
-test("melee collision filters reject friendly human contact", () => {
+test("melee collision filters permit friendly human contact", () => {
     const human =
         getPlayerCollisionFilter(
             "human",
@@ -73,7 +75,7 @@ test("melee collision filters reject friendly human contact", () => {
 
     assert.equal(
         canCollide(meleeFilter, human),
-        false
+        true
     );
 });
 

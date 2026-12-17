@@ -1,3 +1,7 @@
+import {
+    calculateIndividualRecoilSpeed,
+} from "../../src/weapons/individual-recoil-statistics.ts";
+
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -29,6 +33,7 @@ import {
 import {
     WEAPON_GENERATION_VERSION,
     generateWeaponModifiers,
+    isWeaponModifierCountValid,
 } from "../../src/weapons/weapon-modifier-generation.ts";
 
 const SAMPLES_PER_WEAPON = 10000;
@@ -62,18 +67,6 @@ const EXPECTED_RARITIES = {
 
     legendary: 0.10,
 };
-
-
-const EXPECTED_MODIFIER_COUNTS = {
-    normal: [0, 0],
-
-    special: [1, 2],
-
-    rare: [3, 4],
-
-    legendary: [5, 6],
-};
-
 
 const RECOIL_RANGES = {
     special: [100, 300],
@@ -144,7 +137,11 @@ function assertEffectDependency(
 
 
     assert.ok(
-        chance >= 0 && chance <= 10,
+        Number.isFinite(chance) &&
+
+        chance >= 0 &&
+
+        chance <= 30,
 
         `${context}: invalid ${effect} chance`,
     );
@@ -237,16 +234,14 @@ function assertWeaponInvariants(
     );
 
 
-    const [minimum, maximum] =
-        EXPECTED_MODIFIER_COUNTS[
-            weapon.rarity
-        ];
-
-
     assert.ok(
-        weapon.modifiers.length >= minimum &&
+        isWeaponModifierCountValid(
+            weapon.rarity,
 
-        weapon.modifiers.length <= maximum,
+            weapon.modifiers.length,
+
+            weapon.weaponId,
+        ),
 
         `${context}: invalid modifier count`,
     );
@@ -604,9 +599,10 @@ function assertRangedStatistics(
 
 
         const expectedRecoil =
-            base.recoilSpeed *
-            (
-                1 + percentage / 100
+            calculateIndividualRecoilSpeed(
+                base.recoilSpeed,
+
+                percentage,
             );
 
 

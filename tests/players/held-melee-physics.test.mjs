@@ -439,9 +439,16 @@ test("does not treat weapon-only zombie contact as direct player contact", () =>
 
     const ZOMBIE_RADIUS = 20;
 
+    // Account for the new six-pixel
+    // rear weapon attachment inset.
+    const adjustedNormalReach =
+        NORMAL_REACH - 6;
+
+    // Position the zombie so its circle
+    // overlaps the weapon tip by two pixels.
     const zombieX =
         100 +
-        NORMAL_REACH +
+        adjustedNormalReach +
         ZOMBIE_RADIUS -
         2;
 

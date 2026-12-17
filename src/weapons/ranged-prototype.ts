@@ -1,4 +1,8 @@
 import {
+    calculateWeaponTipDistance,
+} from "./weapon-attachment.ts";
+
+import {
     applyShooterRecoil,
 
     type ShooterRecoilState,
@@ -311,7 +315,7 @@ export const POTATO_PROJECTILE_CONFIG =
 
         visualDiameter: 18,
 
-        muzzleHoldGap: 2
+        muzzleHoldGap: 0
     });
 
 export const POTATO_BOUNCE_CONFIG =
@@ -1635,9 +1639,12 @@ function spawnRangedProjectiles(
         ).collisionRadius;
 
     const muzzleDistance =
-        radius +
-        POTATO_PROJECTILE_CONFIG.muzzleHoldGap +
-        definition.visualLength;
+        calculateWeaponTipDistance(
+            radius,
+
+            definition.visualLength,
+        );
+
 
     const eligibleTargets =
         getEligibleRangedTargets(

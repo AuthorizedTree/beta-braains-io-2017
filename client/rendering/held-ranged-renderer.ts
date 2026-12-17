@@ -1,4 +1,8 @@
 import {
+    calculateWeaponCenterDistance,
+} from "../../src/weapons/weapon-attachment.ts";
+
+import {
     RANGED_WEAPON_IDS,
 
     getRangedWeaponDefinition,
@@ -23,14 +27,14 @@ export interface HeldRangedPose {
     readonly muzzleFlash?: boolean;
 }
 
+
 export const RANGED_RENDER_CONFIG =
     Object.freeze({
-        holdGap: 2,
-
         muzzleFlashLength: 32,
 
         muzzleFlashThickness: 16
     });
+
 
 /**
  * Load all available ranged weapon sprites.
@@ -221,6 +225,7 @@ export function drawRangedMuzzleFlash(
  * current aiming direction.
  */
 export function drawHeldRanged(
+
     ctx: CanvasRenderingContext2D,
 
     pose: HeldRangedPose,
@@ -259,12 +264,16 @@ export function drawHeldRanged(
                 definition.fallbackThickness
         };
 
+        
     const distance =
-        pose.ownerRadius +
-        RANGED_RENDER_CONFIG.holdGap +
-        size.length / 2;
+        calculateWeaponCenterDistance(
+            pose.ownerRadius,
 
-    ctx.save();
+            size.length,
+        );
+
+
+        ctx.save();
 
     try {
         // Anchor the weapon to the player.

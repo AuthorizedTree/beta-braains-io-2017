@@ -633,17 +633,15 @@ test("modified weapons without effect chances have zero durations", () => {
     );
 });
 
-test("zero percent slow chance has no effective duration", () => {
+test("missing slow chance modifier produces zero effective chance and duration", () => {
     const weapon =
         findWeapon(
             weapon =>
                 weapon.rarity === "rare" &&
 
-                weapon.modifiers.some(
+                !weapon.modifiers.some(
                     modifier =>
-                        modifier.modifierId === "slowChance" &&
-
-                        modifier.scaledValue === 0,
+                        modifier.modifierId === "slowChance",
                 ),
         );
 

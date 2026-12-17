@@ -254,28 +254,36 @@ test("rejects invalid melee dimensions and bonuses", () => {
 
 // 5
 test("holds weapons parallel to all four cardinal aiming directions", () => {
+    const expectedHoldDistance =
+        Math.max(
+            0,
+            PLAYER_RADIUS - 6
+        ) +
+        CROWBAR_LENGTH / 2;
+
     const directions = [
         {
             aim: 0,
-            x: 100 + HOLD_DISTANCE,
+            x: 100 + expectedHoldDistance,
             y: 100
         },
         {
             aim: 16384,
             x: 100,
-            y: 100 + HOLD_DISTANCE
+            y: 100 + expectedHoldDistance
         },
         {
             aim: 32768,
-            x: 100 - HOLD_DISTANCE,
+            x: 100 - expectedHoldDistance,
             y: 100
         },
         {
             aim: 49152,
             x: 100,
-            y: 100 - HOLD_DISTANCE
+            y: 100 - expectedHoldDistance
         }
     ];
+
 
     for (const direction of directions) {
         const player = createHuman();
@@ -346,15 +354,28 @@ test("increases forward reach while preserving weapon thickness and holding gap"
     );
 
     // Both weapons must retain the same
-    // rear position and holding gap.
+    // rear attachment position regardless
+    // of their effective weapon length.
     approximatelyEqual(
         normal.x - normal.width / 2,
         modified.x - modified.width / 2
     );
 
+    const expectedRearPosition =
+        100 +
+        Math.max(
+            0,
+            PLAYER_RADIUS - 6
+        );
+
     approximatelyEqual(
         normal.x - normal.width / 2,
-        100 + PLAYER_RADIUS + HOLD_GAP
+        expectedRearPosition
+    );
+
+    approximatelyEqual(
+        modified.x - modified.width / 2,
+        expectedRearPosition
     );
 
     approximatelyEqual(

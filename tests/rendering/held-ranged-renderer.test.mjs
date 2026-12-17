@@ -286,7 +286,7 @@ test("positions ranged sprites in front of the player", () => {
 
     assert.deepEqual(
         operations[3],
-        ["translate", 34, 0]
+        ["translate", 26, 0]
     );
 
     const drawOperation =
@@ -437,8 +437,10 @@ test("renders all seven ranged weapons with consistent aiming transforms and muz
             );
 
             const expectedDistance =
-                20 +
-                2 +
+                Math.max(
+                    0,
+                    20 - 6
+                ) +
                 definition.visualLength / 2;
 
             assert.deepEqual(

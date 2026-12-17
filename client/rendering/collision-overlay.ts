@@ -1,7 +1,20 @@
 
 import {
-    FORTRESS_COLLISIONS
-} from "../../src/world/generated/fortress-collisions";
+    GAME_CONFIG,
+} from "../../src/config/game-config.ts";
+
+import {
+    getFortressSpatialLayout,
+} from "../../src/world/fortress-layout-selector.ts";
+
+const ACTIVE_FORTRESS_LAYOUT =
+    getFortressSpatialLayout(
+        GAME_CONFIG.world.initialMapId,
+    );
+
+
+const FORTRESS_COLLISIONS =
+    ACTIVE_FORTRESS_LAYOUT.collisions;
 
 export function drawCollisionOverlay(
     ctx: CanvasRenderingContext2D

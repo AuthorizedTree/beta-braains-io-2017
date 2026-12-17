@@ -1,4 +1,3 @@
-
 import type {
     WeaponRarityId,
 } from "./weapon-rarity.ts";
@@ -179,16 +178,32 @@ export const WEAPON_MODIFIER_RANGE_DEFINITIONS:
             createRange("percent", 1, 600, 1000),
         ),
 
+        // UPDATED: Individual stun activation chance.
+        //
+        // Special:   3–9%
+        // Rare:      6–18%
+        // Legendary: 9–30%
+        //
+        // Weapons without this modifier have
+        // zero effective stun chance.
         stunChance: createDefinition(
-            createRange("chancePercent", 1, 1, 3),
-            createRange("chancePercent", 1, 2, 6),
-            createRange("chancePercent", 1, 3, 10),
+            createRange("chancePercent", 1, 3, 9),
+            createRange("chancePercent", 1, 6, 18),
+            createRange("chancePercent", 1, 9, 30),
         ),
 
+        // UPDATED: Individual slow activation chance.
+        //
+        // Special:   3–9%
+        // Rare:      6–18%
+        // Legendary: 12–30%
+        //
+        // Weapons without this modifier have
+        // zero effective slow chance.
         slowChance: createDefinition(
-            createRange("chancePercent", 1, 1, 3),
-            createRange("chancePercent", 1, 0, 6),
-            createRange("chancePercent", 1, 4, 10),
+            createRange("chancePercent", 1, 3, 9),
+            createRange("chancePercent", 1, 6, 18),
+            createRange("chancePercent", 1, 12, 30),
         ),
 
         speed: createDefinition(
@@ -202,6 +217,7 @@ export const WEAPON_MODIFIER_RANGE_DEFINITIONS:
             createRange("flat", 1, 6, 16),
             createRange("flat", 1, 10, 30),
         ),
+
         // Individual stun duration in milliseconds.
         stunDuration: createDefinition(
             createRange(
@@ -249,7 +265,6 @@ export const WEAPON_MODIFIER_RANGE_DEFINITIONS:
                 3000,
             ),
         ),
-
     });
 
 /**

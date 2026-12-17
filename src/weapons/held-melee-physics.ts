@@ -1,4 +1,8 @@
 import {
+    calculateWeaponCenterDistance,
+} from "./weapon-attachment.ts";
+
+import {
     COLLISION_BITS
 } from "../physics/collision-filters.ts";
 
@@ -45,12 +49,10 @@ export const MELEE_PHYSICS_CONFIG =
         density: 0
     });
 
+
 /**
- * Find the rectangular weapon fixture.
- *
- * Currently, player bodies contain one circular
- * character fixture and at most one polygon
- * weapon fixture.
+ * Find the attached melee weapon fixture
+ * using its dedicated collision category.
  */
 export function findMeleeFixture(
     body: PhysicsBody
@@ -59,8 +61,10 @@ export function findMeleeFixture(
 
     while (fixture) {
         if (
-            fixture.getShape().getType() ===
-            "polygon"
+            (
+                fixture.getFilterCategoryBits() &
+                COLLISION_BITS.MELEE_WEAPON
+            ) !== 0
         ) {
             return fixture;
         }
@@ -71,9 +75,162 @@ export function findMeleeFixture(
     return null;
 }
 
+
+type PhysicsFixture =
+    NonNullable<
+        ReturnType<PhysicsBody["getFixtureList"]>
+    >;
+
+
+type PolygonVertex = {
+    x: number;
+
+    y: number;
+};
+
+
+type ReadablePolygonShape = {
+    m_vertices?: readonly PolygonVertex[];
+
+    m_count?: number;
+
+    getVertexCount?: () => number;
+
+    getVertex?: (
+        index: number,
+    ) => PolygonVertex;
+};
+
+
 /**
- * Attach a solid rectangular melee weapon
- * to the existing player physics body.
+ * Determine whether an existing weapon fixture
+ * matches the currently required geometry.
+ *
+ * All dimensions are converted into physics
+ * units before comparison.
+ */
+function meleeFixtureMatchesGeometry(
+    fixture: PhysicsFixture,
+
+    length: number,
+
+    width: number,
+
+    distance: number,
+
+    scale: number,
+): boolean {
+    const shape =
+        fixture.getShape();
+
+    if (shape.getType() !== "polygon") {
+        return false;
+    }
+
+    const polygon =
+        shape as unknown as ReadablePolygonShape;
+
+    let vertices: readonly PolygonVertex[];
+
+    if (Array.isArray(polygon.m_vertices)) {
+        vertices =
+            polygon.m_vertices.slice(
+                0,
+
+                polygon.m_count ??
+                    polygon.m_vertices.length,
+            );
+    } else if (
+        typeof polygon.getVertexCount ===
+            "function" &&
+
+        typeof polygon.getVertex ===
+            "function"
+    ) {
+        const count =
+            polygon.getVertexCount();
+
+        const collected: PolygonVertex[] = [];
+
+        for (
+            let index = 0;
+
+            index < count;
+
+            index++
+        ) {
+            collected.push(
+                polygon.getVertex(index),
+            );
+        }
+
+        vertices = collected;
+    } else {
+        throw new Error(
+            "Unable to inspect melee fixture geometry",
+        );
+    }
+
+    if (vertices.length !== 4) {
+        return false;
+    }
+
+    const halfLength =
+        length / 2 / scale;
+
+    const halfWidth =
+        width / 2 / scale;
+
+    const centerX =
+        distance / scale;
+
+    const minimumX =
+        centerX - halfLength;
+
+    const maximumX =
+        centerX + halfLength;
+
+    const expectedVertices = [
+        {
+            x: minimumX,
+            y: -halfWidth,
+        },
+        {
+            x: maximumX,
+            y: -halfWidth,
+        },
+        {
+            x: maximumX,
+            y: halfWidth,
+        },
+        {
+            x: minimumX,
+            y: halfWidth,
+        },
+    ];
+
+    const epsilon = 1e-8;
+
+    return expectedVertices.every(
+        expected =>
+            vertices.some(
+                actual =>
+                    Math.abs(
+                        actual.x - expected.x,
+                    ) <= epsilon &&
+
+                    Math.abs(
+                        actual.y - expected.y,
+                    ) <= epsilon,
+            ),
+    );
+}
+
+
+
+/**
+ * Attach or update a solid rectangular melee
+ * weapon on the existing player physics body.
  */
 export function attachMeleeFixture(
     body: PhysicsBody,
@@ -84,7 +241,7 @@ export function attachMeleeFixture(
 
     heightBonus: number,
 
-    scale: number
+    scale: number,
 
 ): void {
     if (
@@ -96,18 +253,14 @@ export function attachMeleeFixture(
         );
     }
 
-    // Prevent duplicate weapon fixtures.
-    if (findMeleeFixture(body)) {
-        return;
-    }
-
     const definition =
         getMeleeWeaponDefinition(weaponId);
 
     const length =
         calculateMeleeLength(
             definition.length,
-            heightBonus
+
+            heightBonus,
         );
 
     const radius =
@@ -115,10 +268,38 @@ export function attachMeleeFixture(
             .collisionRadius;
 
     const distance =
-        radius +
-        MELEE_PUSH_CONFIG.holdGap +
-        length / 2;
+        calculateWeaponCenterDistance(
+            radius,
 
+            length,
+        );
+
+    // Determine whether an existing weapon
+    // fixture can be safely reused.
+    const existingFixture =
+        findMeleeFixture(body);
+
+    if (
+        existingFixture &&
+
+        meleeFixtureMatchesGeometry(
+            existingFixture,
+
+            length,
+
+            definition.width,
+
+            distance,
+
+            scale,
+        )
+    ) {
+        // Existing geometry is still correct.
+        // Do not recreate the fixture.
+        return;
+    }
+
+    // Prepare the required weapon geometry.
     const shape = geometry.Box(
         length / 2 / scale,
 
@@ -126,14 +307,25 @@ export function attachMeleeFixture(
 
         geometry.Vec2(
             distance / scale,
-            0
+
+            0,
         ),
 
-        0
+        0,
     );
 
+    // Remove outdated weapon geometry without
+    // removing or resetting the player body.
+    if (existingFixture) {
+        body.destroyFixture(
+            existingFixture,
+        );
+    }
+
+    // Attach the new or updated weapon fixture.
     body.createFixture(
         shape,
+
         {
             density:
                 MELEE_PHYSICS_CONFIG.density,
@@ -151,8 +343,10 @@ export function attachMeleeFixture(
 
             filterMaskBits:
                 COLLISION_BITS.ENVIRONMENT_OBJECT |
-                COLLISION_BITS.ZOMBIE
-        }
+                COLLISION_BITS.ZOMBIE |
+                COLLISION_BITS.PLAYER |
+                COLLISION_BITS.MELEE_WEAPON,
+        },
     );
 
     // Allow physical rotation of the weapon.

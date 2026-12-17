@@ -2442,12 +2442,17 @@ test("off-center impacts from every ranged weapon rotate movable debris", () => 
 
         context.tickRate = 20;
 
+        // Disable random accuracy spread so that
+        // this test isolates physical impact geometry.
+        context.accuracySpreadEnabled = false;
+
         context.players.human.fireHeld = false;
 
         context.players.human.firePress = 1;
 
         context.players.human.aim = 0;
 
+        // Fire exactly one accepted shot.
         assert.equal(
             processDevelopmentRangedFire(
                 context
@@ -2455,8 +2460,65 @@ test("off-center impacts from every ranged weapon rotate movable debris", () => 
             1
         );
 
+        // NEW: Allow traveling projectiles to reach
+        // their targets before measuring rotation.
+        for (
+            let tick = 0;
+
+            tick < 200;
+
+            tick++
+        ) {
+            const hasTravelingProjectiles =
+                context.projectiles.active.some(
+                    projectile =>
+                        projectile.bounceUntilTick ===
+                            undefined
+                );
+
+            if (!hasTravelingProjectiles) {
+                break;
+            }
+
+            context.tick += 1;
+
+            // Advance existing projectiles without
+            // accepting another firing request.
+            assert.equal(
+                processDevelopmentRangedFire(
+                    context
+                ),
+                0,
+
+                `${weaponId}: unexpected additional shot`
+            );
+        }
+
+        // Ensure every projectile has either impacted,
+        // expired, or entered its post-impact bounce.
+        assert.equal(
+            context.projectiles.active.some(
+                projectile =>
+                    projectile.bounceUntilTick ===
+                        undefined
+            ),
+
+            false,
+
+            `${weaponId}: projectile did not finish traveling`
+        );
+
+        // Verify that the debris actually received
+        // a physical impulse.
+        assert.ok(
+            lab.crate.getLinearVelocity().x > 0,
+
+            `${weaponId}: projectile did not displace debris`
+        );
+
         return lab.crate.getAngularVelocity();
     }
+
 
     for (const weaponId of weapons) {
         const centerRotation =

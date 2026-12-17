@@ -1,3 +1,6 @@
+import {
+    isWeaponModifierCountValid,
+} from "../../src/weapons/weapon-modifier-generation.ts";
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -81,16 +84,16 @@ function forEachGeneratedWeapon(callback) {
 }
 
 
-test("all finalized melee weapons use generation version eight", () => {
+test("all finalized melee weapons use generation version nine", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
-        8,
+        9,
     );
 
     forEachGeneratedWeapon(weapon => {
         assert.equal(
             weapon.generationVersion,
-            8,
+            9,
         );
     });
 });
@@ -104,11 +107,15 @@ test("all finalized melee weapons respect rarity modifier counts", () => {
         ] = RARITY_COUNTS[weapon.rarity];
 
         assert.ok(
-            weapon.modifiers.length >= minimum,
-        );
+            isWeaponModifierCountValid(
+                weapon.rarity,
 
-        assert.ok(
-            weapon.modifiers.length <= maximum,
+                weapon.modifiers.length,
+
+                weapon.weaponId,
+            ),
+
+            `Invalid modifier count for ${weapon.weaponId} ${weapon.rarity}`,
         );
     });
 });
@@ -172,12 +179,12 @@ test("all finalized melee statistics remain within global limits", () => {
 
             assert.ok(
                 statistics.stunChancePercent >= 0 &&
-                statistics.stunChancePercent <= 10,
+                statistics.stunChancePercent <= 30,
             );
 
             assert.ok(
                 statistics.slowChancePercent >= 0 &&
-                statistics.slowChancePercent <= 10,
+                statistics.slowChancePercent <= 30,
             );
 
             assert.ok(

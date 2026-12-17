@@ -30,7 +30,7 @@ import {
  * Changing the algorithm, draw order, or generation
  * policy may change the results produced by old seeds.
  */
-export const WEAPON_GENERATION_VERSION = 8;
+export const WEAPON_GENERATION_VERSION = 9;
 
 /**
  * Number of modifiers assigned to each rarity.
@@ -284,6 +284,7 @@ export function getWeaponModifierCountRange(
  */
 export function getWeaponModifierCountRangeForWeapon(
     weaponId: WeaponId,
+
     rarity: WeaponRarityId,
 ): WeaponModifierCountRange {
     validateWeaponId(weaponId);
@@ -295,10 +296,13 @@ export function getWeaponModifierCountRangeForWeapon(
         return rarityRange;
     }
 
-    const eligibleCount =
+    const eligibleModifiers =
         getEligibleWeaponModifiers(
             weaponId,
-        ).length;
+        );
+
+    const eligibleCount =
+        eligibleModifiers.length;
 
     if (eligibleCount === 0) {
         throw new Error(
@@ -306,23 +310,46 @@ export function getWeaponModifierCountRangeForWeapon(
         );
     }
 
-    // Provisional exception for Legendary weapons
-    // with insufficient eligible modifier types.
-    if (rarity === "legendary") {
+    // Melee weapons support the height modifier.
+    const isMeleeWeapon =
+        eligibleModifiers.includes(
+            "height",
+        );
+
+    // Legendary melee weapons must be able to
+    // generate without stun and slow modifiers.
+    if (
+        rarity === "legendary" &&
+        isMeleeWeapon
+    ) {
         return Object.freeze({
-            min: Math.min(
-                rarityRange.min,
-                eligibleCount,
-            ),
+            min: 3,
 
             max: Math.min(
-                rarityRange.max,
+                6,
+
                 eligibleCount,
             ),
         });
     }
 
-    // Preserve the full Special and Rare count ranges.
+    // Preserve existing Legendary ranged policy.
+    if (rarity === "legendary") {
+        return Object.freeze({
+            min: Math.min(
+                rarityRange.min,
+
+                eligibleCount,
+            ),
+
+            max: Math.min(
+                rarityRange.max,
+
+                eligibleCount,
+            ),
+        });
+    }
+
     if (eligibleCount < rarityRange.max) {
         throw new Error(
             `Not enough eligible modifiers for ${weaponId} at ${rarity} rarity`,

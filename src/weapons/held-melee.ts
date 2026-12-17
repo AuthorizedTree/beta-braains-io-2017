@@ -1,5 +1,9 @@
 
 import {
+    calculateWeaponAttachmentDistance,
+} from "./weapon-attachment.ts";
+
+import {
     calculateMeleeLength,
     getMeleeWeaponDefinition,
     type MeleeWeaponId
@@ -19,7 +23,7 @@ import type {
 
 export const MELEE_PUSH_CONFIG = Object.freeze({
     // Gap between player and held weapon.
-    holdGap: 2,
+    holdGap: 0,
 
     // Maximum additional speed per tick.
     maximumVelocityChange: 45
@@ -277,8 +281,7 @@ export function createHeldMeleePoses(
             .collisionRadius;
 
     const distance =
-        radius +
-        MELEE_PUSH_CONFIG.holdGap +
+        calculateWeaponAttachmentDistance(radius) +
         length / 2;
 
     const poses: HeldMeleePose[] = [];
