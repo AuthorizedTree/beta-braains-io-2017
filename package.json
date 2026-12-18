@@ -44,7 +44,8 @@
     "validate:hidden-items": "node scripts/validate-hidden-item-slots.mjs",
     "test:multiplayer-environment": "node tests/browser/multiplayer-environment.test.mjs",
     "benchmark:environment": "node scripts/benchmark-environment.mjs",
-    "benchmark:environment:quick": "node scripts/benchmark-environment.mjs --quick"
+    "benchmark:environment:quick": "node scripts/benchmark-environment.mjs --quick",
+    "test:multiplayer-lifecycle": "node tests/browser/multiplayer-lifecycle.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

@@ -1,4 +1,9 @@
 import {
+    createDeathHistory,
+    type DeathHistory
+} from "../players/death-history.ts";
+
+import {
     createShooterRecoilState,
 
     type ShooterRecoilState,
@@ -76,6 +81,7 @@ export interface GameState {
     mapId: string;
     tick: number;
     players: Record<string, PlayerState>;
+    deathHistory: DeathHistory;
     environment: EnvironmentState;
     hiddenItemSlots: HiddenItemSlots;
     infectionHistory: InfectionHistory;
@@ -100,6 +106,7 @@ export function createGameState(
         mapId,
         tick: 0,
         players: {},
+        deathHistory: createDeathHistory(),
         environment: createEnvironmentState(mapId),
         hiddenItemSlots: {},
         infectionHistory: createInfectionHistory(),

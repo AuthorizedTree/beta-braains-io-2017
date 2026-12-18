@@ -626,6 +626,11 @@ game.onFrame(({ state, self }) => {
 
     const rangedRenderPoses: HeldRangedPose[] = [];
 
+    const visiblePlayerBodyIds =
+        new Set<number>(
+            renderState.visiblePlayerBodyIds ?? []
+        );
+
     const rangedWeaponId =
         renderState.developmentRangedWeaponId;
 
@@ -661,6 +666,19 @@ game.onFrame(({ state, self }) => {
     const playerEntries = Object.entries(
         renderState.players
     ) as [string, PlayerState][];
+
+    // Export development-only lifecycle diagnostics
+    // for browser multiplayer regression testing.
+    if (renderState.lifecycleDiagnostics) {
+        canvas.dataset.lifecycleDebug =
+            JSON.stringify({
+                localId: player,
+
+                ...renderState.lifecycleDiagnostics
+            });
+    } else {
+        delete canvas.dataset.lifecycleDebug;
+    }
 
     const heldMeleePoses = (
         renderState.heldMeleePoses ?? []
@@ -733,7 +751,12 @@ game.onFrame(({ state, self }) => {
 
         const isLocal = id === player;
 
-        if (!playerState.alive) {
+        // Only register living players that are
+        // eligible for synchronized rendering.
+        if (
+            !playerState.alive ||
+            !visiblePlayerBodyIds.has(body.id)
+        ) {
             continue;
         }
 
@@ -869,21 +892,6 @@ game.onFrame(({ state, self }) => {
                     );
                 }
 
-                // Draw the synchronized temporary slow indicator.
-                if (
-                    renderState.playerSlow?.[id]?.slowed
-                ) {
-                    drawPlayerSlowIndicator(
-                        ctx,
-
-                        visualX,
-
-                        visualY,
-
-                        PLAYER_RADIUS
-                    );
-                }
-
             }
         });
     }
@@ -932,7 +940,8 @@ game.onFrame(({ state, self }) => {
         if (
             !owner ||
             !owner.alive ||
-            owner.faction !== "human"
+            owner.faction !== "human" ||
+            !visiblePlayerBodyIds.has(owner.body)
         ) {
             continue;
         }

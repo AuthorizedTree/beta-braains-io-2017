@@ -8,6 +8,35 @@
  * Scale: 30 world pixels per physics metre.
  */
 
+import {
+    createPlayerLifecycleFingerprint
+} from "./src/players/player-lifecycle-fingerprint.ts";
+
+import {
+    recordPlayerDeath
+} from "./src/players/player-death.ts";
+
+import {
+    disconnectPlayer
+} from "./src/players/player-disconnection.ts";
+
+import {
+    createVisiblePlayerBodyIds
+} from "./src/players/player-render-lifecycle.ts";
+
+import {
+    getLivingInfectionPlayers
+} from "./src/players/player-lifecycle.ts";
+
+import {
+    clearDeadPlayerCombatEffects
+} from "./src/combat/combat-death-cleanup.ts";
+
+import {
+    synchronizePlayerCollisionBodies,
+
+    getPlayerCollisionBodyEnabled
+} from "./src/physics/player-collision-lifecycle.ts";
 
 import {
     getShooterRecoilVelocity,
@@ -36,8 +65,6 @@ import {
 } from "./src/combat/ranged-status-effects.ts";
 
 import {
-    synchronizeAllDevelopmentRangedEquipment,
-
     getEquippedRangedWeapon,
 
     getEquippedRangedStatistics,
@@ -46,6 +73,10 @@ import {
 
     createRangedEquipmentSnapshot,
 } from "./src/weapons/ranged-equipment-state.ts";
+
+import {
+    synchronizeLivingDevelopmentRangedEquipment
+} from "./src/weapons/ranged-death-cleanup.ts";
 
 import {
     resolveEquippedWeaponResourceBonuses,
@@ -100,11 +131,16 @@ import {
 } from "./src/players/player-stamina.ts";
 
 import {
-    synchronizeAllDevelopmentMeleeEquipment,
     getEquippedMeleeWeapon,
     getEquippedMeleeStatistics,
     clearEquippedMeleeWeapon,
 } from "./src/weapons/melee-equipment-state.ts";
+
+import {
+    getLivingMeleePlayers,
+
+    synchronizeLivingDevelopmentMeleeEquipment,
+} from "./src/weapons/melee-death-cleanup.ts";
 
 import {
     getDevelopmentWeaponPermissions
@@ -277,6 +313,12 @@ import {
     findFreeSpawnSlot,
 } from "./src/players/spawn-slots";
 
+// Development-only controlled player death.
+//
+// Keep disabled during ordinary gameplay
+// and all publicly accessible sessions.
+const ENABLE_LIFECYCLE_DEATH_TEST = false;
+
 // Development-only multiplayer physics fixture.
 // Keep disabled during normal Fortress gameplay.
 const ENABLE_ENVIRONMENT_SYNC_TEST = false;
@@ -292,7 +334,7 @@ const ENABLE_FACTION_TEST = false;
 const ENABLE_KNOCKBACK_TEST = false;
 
 // Development-only held melee fixture.
-const ENABLE_MELEE_TEST = true;
+const ENABLE_MELEE_TEST = false;
 
 const ENABLE_RANDOMIZED_MELEE_TEST = false;
 
@@ -306,11 +348,11 @@ const DEVELOPMENT_MELEE_WEAPON_ID:
     MeleeWeaponId = "katana";
 
 // Development-only ranged weapon testing.
-const ENABLE_RANGED_TEST = false;
+const ENABLE_RANGED_TEST = true;
 
-const ENABLE_RANDOMIZED_RANGED_TEST = false;
+const ENABLE_RANDOMIZED_RANGED_TEST = true;
 
-const ENABLE_RANGED_STATUS_EFFECT_TEST = false;
+const ENABLE_RANGED_STATUS_EFFECT_TEST = true;
 
 const DEVELOPMENT_RANGED_WEAPON_ID:
     RangedWeaponId = "minigun";
@@ -391,7 +433,7 @@ const SPAWN_SLOTS =
 export default defineSim({
     name: GAME_CONFIG.identity.name,
 
-    version: "57",
+    version: "64",
 
     tickRate: TICK_RATE,
 
@@ -695,69 +737,38 @@ export default defineSim({
      * Clean up disconnected players.
      */
     leave(state, id, ctx) {
-        const player = state.players[id];
+        const world =
+            ctx.physics;
 
-        if (!player) {
-            return;
-        }
+        disconnectPlayer(
+            state,
 
-        const world = ctx.physics;
+            id,
 
-        const body = world.bodyOf(player.body);
+            bodyId => {
+                const body =
+                    world.bodyOf(bodyId);
 
-        // Remove temporary physical effects.
-        clearPlayerKnockback(
-            state.knockbackEffects,
-            player.body
+                // Tolerate a body that has
+                // already been removed.
+                if (!body) {
+                    return;
+                }
+
+                // Remove any remaining held
+                // melee weapon fixture.
+                removeMeleeFixture(
+                    body
+                );
+
+                // Destroy the player's physical
+                // body, whether enabled or disabled.
+                world.destroyBody(
+                    body
+                );
+            }
         );
-        
-        clearShooterRecoil(
-            state.shooterRecoil,
-
-            player.body,
-        );
-
-        delete state.rangedFireCooldowns[player.body];
-
-        delete state.rangedConsumedPresses[player.body];
-
-        delete state.rangedReloadPresses[player.body];
-
-        clearPlayerRangedAmmunition(
-            state.rangedAmmunition,
-
-            player.body
-        );
-
-        if (body) {
-            world.destroyBody(body);
-        }
-
-        clearEquippedMeleeWeapon(
-            state.meleeEquipment,
-            id
-        );
-
-        clearEquippedRangedWeapon(
-            state.rangedEquipment,
-
-            id
-        );
-
-        clearMeleeStunPlayer(
-            state.meleeStun,
-
-            id
-        );
-
-        clearMeleeSlowPlayer(
-            state.meleeSlow,
-
-            id
-        );
-
-        delete state.players[id];
-            },
+    },
 
     /**
      * Process synchronized player input.
@@ -765,7 +776,7 @@ export default defineSim({
     onInput(state, id, input) {
         const player = state.players[id];
 
-        if (!player) {
+        if (!player || !player.alive) {
             return;
         }
 
@@ -778,6 +789,31 @@ export default defineSim({
             player,
             input
         );
+
+        // Development-only controlled self-death.
+        //
+        // Reuses the synchronized secondary mouse
+        // press sequence without introducing new
+        // multiplayer input fields.
+        if (
+            ENABLE_LIFECYCLE_DEATH_TEST &&
+
+            getGameplayRules(
+                state.mapId,
+                ENABLE_FACTION_TEST
+            ).mode === "development-test" &&
+
+            player.secondaryPress !==
+                previousSecondaryPress
+        ) {
+            recordPlayerDeath(
+                state,
+
+                id
+            );
+
+            return;
+        }
 
         // Resolve permissions for manual reloading.
         const reloadGameplayRules =
@@ -866,6 +902,20 @@ export default defineSim({
     step(state, ctx) {
         const world = ctx.physics;
 
+        // Synchronize physical collision participation
+        // before processing gameplay or physics.
+        synchronizePlayerCollisionBodies(
+            state.players,
+
+            bodyId => world.bodyOf(bodyId)
+        );
+
+        // Remove temporary combat effects from
+        // players who are no longer alive.
+        clearDeadPlayerCombatEffects(
+            state
+        );
+
         const gameplayRules = getGameplayRules(
             state.mapId,
             ENABLE_FACTION_TEST
@@ -876,7 +926,7 @@ export default defineSim({
             gameplayRules.mode === "development-test" &&
             gameplayRules.allowWeaponKnockback;
 
-        synchronizeAllDevelopmentMeleeEquipment(
+        synchronizeLivingDevelopmentMeleeEquipment(
             state.meleeEquipment,
 
             state.players,
@@ -967,12 +1017,8 @@ export default defineSim({
 
         // NEW: Synchronize individual ranged equipment before
         // initializing or updating weapon ammunition.
-        synchronizeAllDevelopmentRangedEquipment(
-            state.rangedEquipment,
-
-            state.meleeEquipment,
-
-            state.players,
+        synchronizeLivingDevelopmentRangedEquipment(
+            state,
 
             rangedEquipmentEnabled,
 
@@ -991,6 +1037,12 @@ export default defineSim({
         ) {
             const player =
                 state.players[id];
+
+            // Dead players must not receive new
+            // ammunition or complete pending reloads.
+            if (!player.alive) {
+                continue;
+            }
 
             // Capture the previous ammunition configuration
             // before synchronizing the equipped weapon.
@@ -1275,6 +1327,22 @@ export default defineSim({
                 continue;
             }
 
+            // Dead players cannot retain active
+            // melee fixtures or perform movement.
+            if (!player.alive) {
+                removeMeleeFixture(
+                    body
+                );
+
+                body.setLinearVelocity(
+                    pl.Vec2(0, 0)
+                );
+
+                body.setAngularVelocity(0);
+
+                continue;
+            }
+
             // Synchronize the player's faction-based
             // collision permissions.
             synchronizePlayerCollisionFilter(
@@ -1365,21 +1433,6 @@ export default defineSim({
                 TICK_RATE
             );
 
-            if (!player.alive) {
-                // NEW: Remove residual shooter recoil
-                // when the player dies.
-                clearShooterRecoil(
-                    state.shooterRecoil,
-
-                    player.body,
-                );
-
-                body.setLinearVelocity(
-                    pl.Vec2(0, 0)
-                );
-
-                continue;
-            }
 
             // Resolve active deterministic stun effects.
             const stunned =
@@ -1495,16 +1548,26 @@ export default defineSim({
                 gameplayRules.allowInfectionContactDetection &&
                 gameplayRules.allowInfection
             ) {
+                // Dead players cannot participate
+                // in infection contact processing.
+                const livingInfectionPlayers =
+                    getLivingInfectionPlayers(
+                        state.players
+                    );
+
                 const playerContacts =
                     collectPlayerContacts(
-                        state.players,
+                        livingInfectionPlayers,
+
                         world
                     );
 
                 const infectionContacts =
                     collectInfectionContacts(
-                        state.players,
+                        livingInfectionPlayers,
+
                         playerContacts,
+
                         gameplayRules.allowInfection
                     );
 
@@ -1528,7 +1591,10 @@ export default defineSim({
                     const infectedPlayer =
                         state.players[result.humanId];
 
-                    if (!infectedPlayer) {
+                    if (
+                        !infectedPlayer ||
+                        !infectedPlayer.alive
+                    ) {
                         continue;
                     }
 
@@ -1671,6 +1737,12 @@ export default defineSim({
                     rangedStatusEffectsEnabled,
                 );
 
+                // Ensure dead players cannot retain
+                // effects generated during this tick.
+                clearDeadPlayerCombatEffects(
+                    state
+                );
+
             
             // NEW: Recalculate hidden item coverage
             // using the latest authoritative transforms.
@@ -1703,6 +1775,15 @@ export default defineSim({
         if (!body) {
             return "none";
         }
+
+        const lifecycleFingerprint =
+            createPlayerLifecycleFingerprint(
+                state,
+
+                id,
+
+                getPlayerCollisionBodyEnabled(body)
+            );
 
         const equippedMelee =
             getEquippedMeleeWeapon(
@@ -1777,6 +1858,9 @@ export default defineSim({
             player.health,
             player.stamina,
             Number(player.alive),
+
+            // Deterministic player lifecycle state.
+            lifecycleFingerprint,
 
             knockback.x,
             knockback.y,
@@ -1957,6 +2041,166 @@ export default defineSim({
             });
         }
 
+        // Resolve which player bodies should display
+        // ordinary character visuals.
+        const visiblePlayerBodyIds =
+            createVisiblePlayerBodyIds(
+                state.players,
+
+                bodies
+            );
+
+        // Development-only synchronized lifecycle
+        // diagnostics for multiplayer verification.
+        const lifecycleDiagnostics =
+            ENABLE_LIFECYCLE_DEATH_TEST
+
+                ? {
+                    tick: state.tick,
+
+                    deathHistory:
+                        state.deathHistory.map(
+                            event => ({ ...event })
+                        ),
+
+                    deathBodyPresence: state.deathHistory.map(
+                        event => ({
+                            playerId: event.playerId,
+
+                            bodyId: event.bodyId,
+
+                            bodyPresent:
+                                world.bodyOf(event.bodyId) != null
+                        })
+                    ),
+
+                    visiblePlayerBodyIds:
+                        [...visiblePlayerBodyIds],
+
+                    players: Object.fromEntries(
+                        playerIds.map(id => {
+                            const player =
+                                state.players[id];
+
+                            const body =
+                                world.bodyOf(
+                                    player.body
+                                );
+
+                            const position =
+                                body?.getPosition();
+
+                            return [
+                                id,
+
+                                {
+                                    bodyId:
+                                        player.body,
+
+                                    spawnSlot:
+                                        player.spawnSlot,
+
+                                    faction:
+                                        player.faction,
+
+                                    characterType:
+                                        player.characterType,
+
+                                    alive:
+                                        player.alive,
+
+                                    health:
+                                        player.health,
+
+                                    stamina:
+                                        player.stamina,
+
+                                    bodyPresent:
+                                        body !== undefined &&
+                                        body !== null,
+
+                                    bodyEnabled:
+                                        getPlayerCollisionBodyEnabled(
+                                            body
+                                        ),
+
+                                    position:
+                                        position
+                                            ? {
+                                                x:
+                                                    position.x * SCALE,
+
+                                                y:
+                                                    position.y * SCALE
+                                            }
+                                            : null,
+
+                                    move:
+                                        [...player.move],
+
+                                    fireHeld:
+                                        player.fireHeld,
+
+                                    secondaryHeld:
+                                        player.secondaryHeld,
+
+                                    meleeEquipped:
+                                        Boolean(
+                                            getEquippedMeleeWeapon(
+                                                state.meleeEquipment,
+                                                id
+                                            )
+                                        ),
+
+                                    rangedEquipped:
+                                        Boolean(
+                                            getEquippedRangedWeapon(
+                                                state.rangedEquipment,
+                                                id
+                                            )
+                                        ),
+
+                                    ammunitionPresent:
+                                        Boolean(
+                                            getPlayerRangedAmmunition(
+                                                state.rangedAmmunition,
+                                                player.body
+                                            )
+                                        ),
+
+                                    knockback:
+                                        getKnockbackVelocity(
+                                            state.knockbackEffects,
+                                            player.body
+                                        ),
+
+                                    shooterRecoil:
+                                        getShooterRecoilVelocity(
+                                            state.shooterRecoil,
+                                            player.body
+                                        ),
+
+                                    stunned:
+                                        isPlayerStunned(
+                                            state.meleeStun,
+                                            id,
+                                            state.tick
+                                        ),
+
+                                    slowed:
+                                        isPlayerSlowed(
+                                            state.meleeSlow,
+                                            id,
+                                            state.tick
+                                        )
+                                }
+                            ] as const;
+                        })
+                    )
+                }
+
+                : null;
+
         const environmentObjects =
             createEnvironmentRenderObjects(
                 state.environment,
@@ -2019,17 +2263,22 @@ export default defineSim({
                 gameplayRules
             );
 
+        const livingInfectionPlayers =
+            getLivingInfectionPlayers(
+                state.players
+            );
+
         const playerContacts =
             gameplayRules.allowInfectionContactDetection
                 ? collectPlayerContacts(
-                    state.players,
+                    livingInfectionPlayers,
                     world
                 )
                 : [];
 
         const infectionContacts =
             collectInfectionContacts(
-                state.players,
+                livingInfectionPlayers,
                 playerContacts,
                 gameplayRules.allowInfectionContactDetection
             );
@@ -2041,7 +2290,9 @@ export default defineSim({
 
             const heldMeleePoses =
                 createEquippedMeleePoses(
-                    state.players,
+                    getLivingMeleePlayers(
+                        state.players
+                    ),
 
                     world,
 
@@ -2647,6 +2898,10 @@ export default defineSim({
             players: state.players,
 
             bodies,
+
+            visiblePlayerBodyIds,
+
+            lifecycleDiagnostics,
 
             environmentObjects,
 
