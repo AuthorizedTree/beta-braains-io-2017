@@ -1,3 +1,20 @@
+import {
+    createPlayerLifecycleDiagnosticSection
+
+} from "./debugging/player-lifecycle-diagnostics.ts";
+
+import {
+    createPlayerStateDiagnosticSection
+} from "./debugging/player-state-diagnostics.ts";
+
+import {
+    createGameplayDebugSnapshot
+} from "./debugging/gameplay-debug-snapshot.ts";
+
+import {
+    resolveGameplayDebugConfig
+} from "./debugging/gameplay-debug-config.ts";
+
 import type {
     EnvironmentInteractionDiagnostic,
     HiddenLootCoverageDiagnostic,
@@ -251,61 +268,46 @@ const WORLD_HEIGHT =
 
 const PLAYER_RADIUS = GAME_CONFIG.player.radius;
 
+/**
+ * Resolve centralized gameplay debugging
+ * configuration once during browser initialization.
+ */
+const GAMEPLAY_DEBUG_CONFIG =
+    resolveGameplayDebugConfig(
+        window.location.hostname,
+
+        window.location.search
+    );
+
+
+// Preserve existing renderer debug flag names.
 const SHOW_COLLISIONS =
-    new URLSearchParams(
-        window.location.search
-    ).get("collisions") === "1";
+    GAMEPLAY_DEBUG_CONFIG.showCollisions;
 
-
-// Enable input inspection only during local development.
 const SHOW_INPUT_DEBUG =
-    (
-        window.location.hostname === "127.0.0.1" ||
-        window.location.hostname === "localhost"
-    ) &&
-    new URLSearchParams(
-        window.location.search
-    ).get("inputDebug") === "1";
+    GAMEPLAY_DEBUG_CONFIG.showInputDebug;
+
+const SHOW_LIFECYCLE_DEBUG =
+    GAMEPLAY_DEBUG_CONFIG.showLifecycleDebug;
 
 const SHOW_CONTACT_DEBUG =
-    SHOW_INPUT_DEBUG &&
-    new URLSearchParams(
-        window.location.search
-    ).get("contactDebug") === "1";
+    GAMEPLAY_DEBUG_CONFIG.showContactDebug;
 
 const SHOW_MELEE_DEBUG =
-    SHOW_INPUT_DEBUG &&
-    new URLSearchParams(
-        window.location.search
-    ).get("meleeDebug") === "1";
+    GAMEPLAY_DEBUG_CONFIG.showMeleeDebug;
 
 const SHOW_RANGED_DEBUG =
-    SHOW_INPUT_DEBUG &&
-    new URLSearchParams(
-        window.location.search
-    ).get("rangedDebug") === "1";
+    GAMEPLAY_DEBUG_CONFIG.showRangedDebug;
 
 const SHOW_ENVIRONMENT_DEBUG =
-    (
-        window.location.hostname === "localhost" ||
-        window.location.hostname === "127.0.0.1"
-    ) &&
-    new URLSearchParams(
-        window.location.search
-    ).get("environmentDebug") === "1";
+    GAMEPLAY_DEBUG_CONFIG.showEnvironmentDebug;
 
 const SHOW_PHYSICS_DEBUG =
-    SHOW_ENVIRONMENT_DEBUG &&
-    new URLSearchParams(
-        window.location.search
-    ).get("physicsDebug") === "1";
+    GAMEPLAY_DEBUG_CONFIG.showPhysicsDebug;
 
 const SHOW_ENVIRONMENT_INTERACTION_DEBUG =
-    SHOW_ENVIRONMENT_DEBUG &&
-
-    new URLSearchParams(
-        window.location.search,
-    ).get("interactionDebug") === "1";
+    GAMEPLAY_DEBUG_CONFIG
+        .showEnvironmentInteractionDebug;
 
 // Load Fortress before joining the room.
 hud.textContent = "Loading Fortress...";
@@ -482,6 +484,12 @@ const remoteAimAngles = new Map<string, number>();
 
 // Previous rendering timestamp.
 let previousFrameTime = performance.now();
+
+// Standardized gameplay diagnostics are sampled
+// independently of the browser rendering rate.
+const GAMEPLAY_DEBUG_CAPTURE_INTERVAL_MS = 200;
+
+let lastGameplayDebugCaptureTime = -Infinity;
 
 game.onFrame(({ state, self }) => {
     // Measure elapsed rendering time.
@@ -667,9 +675,69 @@ game.onFrame(({ state, self }) => {
         renderState.players
     ) as [string, PlayerState][];
 
+    // Collect standardized gameplay diagnostics.
+    if (SHOW_INPUT_DEBUG) {
+        if (
+            currentFrameTime -
+                lastGameplayDebugCaptureTime >=
+
+            GAMEPLAY_DEBUG_CAPTURE_INTERVAL_MS
+        ) {
+            const snapshot =
+                createGameplayDebugSnapshot(
+                    {
+                        mapId:
+                            renderState.mapId,
+
+                        observedTick:
+                            renderState.tick,
+
+                        localFrame:
+                            game.frame,
+
+                        localPlayerId:
+                            player
+                    },
+
+                    {
+                        player:
+                            createPlayerStateDiagnosticSection(
+                                renderState.players,
+
+                                player,
+
+                                true
+                            ),
+
+                        lifecycle:
+                            createPlayerLifecycleDiagnosticSection(
+                                renderState.lifecycleDiagnostics,
+
+                                player,
+
+                                SHOW_LIFECYCLE_DEBUG
+                            )
+                    }
+                );
+
+            canvas.dataset.gameplayDebugSnapshot =
+                JSON.stringify(snapshot);
+
+            lastGameplayDebugCaptureTime =
+                currentFrameTime;
+        }
+    } else {
+        delete canvas.dataset.gameplayDebugSnapshot;
+    }
+
     // Export development-only lifecycle diagnostics
     // for browser multiplayer regression testing.
-    if (renderState.lifecycleDiagnostics) {
+    // Preserve legacy lifecycle diagnostic compatibility.
+    if (
+        GAMEPLAY_DEBUG_CONFIG.localDevelopment &&
+
+        renderState.lifecycleDiagnostics
+    ) {
         canvas.dataset.lifecycleDebug =
             JSON.stringify({
                 localId: player,

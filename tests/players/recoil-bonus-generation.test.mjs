@@ -42,7 +42,7 @@ test("recoil balance remains supported in generation version nine", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
 
-        9,
+        10,
     );
 });
 

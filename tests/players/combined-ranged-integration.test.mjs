@@ -1138,7 +1138,7 @@ test("individual ranged resource bonuses remain consistent during prolonged comb
         );
 
         assert.ok(
-            bonuses.speedBonus <= 15,
+            bonuses.speedBonus <= 30,
         );
 
         assert.ok(

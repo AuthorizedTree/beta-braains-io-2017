@@ -71,7 +71,7 @@ export function resolveEquippedWeaponResourceBonuses(
 
         speedBonus < 0 ||
 
-        speedBonus > 15
+        speedBonus > 30
     ) {
         throw new RangeError(
             "Invalid equipped weapon speed bonus",

@@ -356,48 +356,131 @@ test("Legendary ammunition can receive negative or positive modifiers", () => {
     }
 });
 
-test("speed modifiers retain decimal precision and maximum bonus", () => {
-    for (const rarity of modifiedRarities) {
-        const range = getWeaponModifierRange(
-            "speed",
-            rarity,
-        );
+test(
+    "speed modifiers retain decimal precision and maximum bonus",
 
-        assert.equal(range.unit, "flat");
-        assert.equal(range.scale, 10);
+    () => {
+        const expectedRanges = {
+            special: {
+                min: 20,
+                max: 140
+            },
 
-        assert.ok(
-            range.max / range.scale <= 15,
+            rare: {
+                min: 80,
+                max: 240
+            },
+
+            legendary: {
+                min: 120,
+                max: 300
+            }
+        };
+
+        for (
+            const [rarity, expected] of
+            Object.entries(expectedRanges)
+        ) {
+            const range =
+                getWeaponModifierRange(
+                    "speed",
+
+                    rarity
+                );
+
+            assert.ok(range);
+
+            assert.equal(
+                range.unit,
+                "flat"
+            );
+
+            assert.equal(
+                range.scale,
+                10
+            );
+
+            assert.equal(
+                range.min,
+                expected.min
+            );
+
+            assert.equal(
+                range.max,
+                expected.max
+            );
+
+            // Both inclusive boundaries are valid.
+            assert.equal(
+                isWeaponModifierValueInRange(
+                    "speed",
+                    rarity,
+                    expected.min
+                ),
+
+                true
+            );
+
+            assert.equal(
+                isWeaponModifierValueInRange(
+                    "speed",
+                    rarity,
+                    expected.max
+                ),
+
+                true
+            );
+
+            // Values outside the range are invalid.
+            assert.equal(
+                isWeaponModifierValueInRange(
+                    "speed",
+                    rarity,
+                    expected.min - 1
+                ),
+
+                false
+            );
+
+            assert.equal(
+                isWeaponModifierValueInRange(
+                    "speed",
+                    rarity,
+                    expected.max + 1
+                ),
+
+                false
+            );
+
+            // Preserve one decimal place of precision.
+            assert.equal(
+                decodeWeaponModifierValue(
+                    "speed",
+
+                    expected.min + 1,
+
+                    rarity
+                ),
+
+                (expected.min + 1) / 10
+            );
+        }
+
+        // Legendary weapons can provide a maximum
+        // additive movement speed bonus of 30.
+        assert.equal(
+            decodeWeaponModifierValue(
+                "speed",
+
+                300,
+
+                "legendary"
+            ),
+
+            30
         );
     }
-
-    assert.equal(
-        decodeWeaponModifierValue(
-            "speed",
-            66,
-            "special",
-        ),
-        6.6,
-    );
-
-    assert.equal(
-        decodeWeaponModifierValue(
-            "speed",
-            105,
-            "rare",
-        ),
-        10.5,
-    );
-
-    assert.equal(
-        decodeWeaponModifierValue(
-            "speed",
-            150,
-            "legendary",
-        ),
-        15,
-    );
-});
+);
 
 
 test("recoil modifiers respect the updated rarity-specific percentage ranges", () => {

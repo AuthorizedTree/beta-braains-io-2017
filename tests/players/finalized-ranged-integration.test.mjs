@@ -410,7 +410,7 @@ test("individual ranged resource bonuses disappear when the owner becomes inelig
     );
 
     assert.ok(
-        activeBonuses.speedBonus <= 15,
+        activeBonuses.speedBonus <= 30,
     );
 
     assert.ok(

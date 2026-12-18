@@ -78,7 +78,7 @@ function findModifier(
 test("dependent generation uses version nine", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
-        9,
+        10,
     );
 });
 
@@ -328,7 +328,7 @@ test("duration modifiers are selected after their chances", () => {
 });
 
 
-test("Legendary melee weapons can generate three through six modifiers", () => {
+test("Legendary melee weapons can generate three through seven modifiers", () => {
     const weaponIds = [
         "stick",
         "drumstick",
@@ -378,7 +378,7 @@ test("Legendary melee weapons can generate three through six modifiers", () => {
                 (a, b) => a - b,
             ),
 
-            [3, 4, 5, 6],
+            [3, 4, 5, 6, 7],
 
             `${weaponId} did not generate every supported Legendary modifier count`,
         );
@@ -586,7 +586,7 @@ test("effective statistics reject an orphan duration modifier", () => {
             {
                 modifierId: "speed",
 
-                scaledValue: 50,
+                scaledValue: 120,
             },
 
             {

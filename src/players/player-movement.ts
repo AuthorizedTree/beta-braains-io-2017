@@ -15,7 +15,7 @@ import type {
 /**
  * Maximum supported flat weapon movement speed bonus.
  */
-export const MAX_WEAPON_SPEED_BONUS = 15;
+export const MAX_WEAPON_SPEED_BONUS = 30;
 
 /**
  * Validates and bounds a weapon movement speed bonus.

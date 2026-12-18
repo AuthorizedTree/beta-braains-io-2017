@@ -225,7 +225,7 @@ test("invalid speed and stamina bonuses are rejected", () => {
 
     for (const speedBonus of [
         -1,
-        15.1,
+        30.1,
         NaN,
         Infinity,
     ]) {
@@ -307,7 +307,7 @@ test("generated ranged speed modifiers produce effective movement bonuses", () =
     );
 
     assert.ok(
-        bonuses.speedBonus <= 15,
+        bonuses.speedBonus <= 30,
     );
 });
 

@@ -87,13 +87,13 @@ function forEachGeneratedWeapon(callback) {
 test("all finalized melee weapons use generation version nine", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
-        9,
+        10,
     );
 
     forEachGeneratedWeapon(weapon => {
         assert.equal(
             weapon.generationVersion,
-            9,
+            10,
         );
     });
 });
@@ -169,7 +169,7 @@ test("all finalized melee statistics remain within global limits", () => {
 
             assert.ok(
                 statistics.speedBonus >= 0 &&
-                statistics.speedBonus <= 15,
+                statistics.speedBonus <= 30,
             );
 
             assert.ok(

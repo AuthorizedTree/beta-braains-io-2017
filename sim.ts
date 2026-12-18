@@ -7,6 +7,9 @@
  * Physics: Planck.js
  * Scale: 30 world pixels per physics metre.
  */
+import {
+    canPlayerRespawn
+} from "./src/players/player-respawn.ts";
 
 import {
     createPlayerLifecycleFingerprint
@@ -319,16 +322,23 @@ import {
 // and all publicly accessible sessions.
 const ENABLE_LIFECYCLE_DEATH_TEST = false;
 
+/**
+ * Development-only read-only lifecycle diagnostics.
+ *
+ * Independent of the controlled death-testing fixture.
+ */
+const ENABLE_LIFECYCLE_DIAGNOSTICS = false;
+
 // Development-only multiplayer physics fixture.
 // Keep disabled during normal Fortress gameplay.
-const ENABLE_ENVIRONMENT_SYNC_TEST = false;
+const ENABLE_ENVIRONMENT_SYNC_TEST = true;
 
 // Development-only environmental interaction diagnostics.
-const ENABLE_ENVIRONMENT_INTERACTION_DIAGNOSTICS = false;
+const ENABLE_ENVIRONMENT_INTERACTION_DIAGNOSTICS = true;
 
 // Development-only human and zombie testing.
 // Keep disabled during ordinary Fortress gameplay.
-const ENABLE_FACTION_TEST = false;
+const ENABLE_FACTION_TEST = true;
 
 // Temporary development-only knockback control.
 const ENABLE_KNOCKBACK_TEST = false;
@@ -336,11 +346,11 @@ const ENABLE_KNOCKBACK_TEST = false;
 // Development-only held melee fixture.
 const ENABLE_MELEE_TEST = false;
 
-const ENABLE_RANDOMIZED_MELEE_TEST = false;
+const ENABLE_RANDOMIZED_MELEE_TEST = true;
 
-const ENABLE_MELEE_STUN_TEST = false;
+const ENABLE_MELEE_STUN_TEST = true;
 
-const ENABLE_MELEE_SLOW_TEST = false;
+const ENABLE_MELEE_SLOW_TEST = true;
 
 const DEVELOPMENT_MELEE_HEIGHT_BONUS = 30;
 
@@ -2050,13 +2060,22 @@ export default defineSim({
                 bodies
             );
 
+        // Automatic respawning has not yet been integrated.
+        const respawnAllowed = false;
+
         // Development-only synchronized lifecycle
         // diagnostics for multiplayer verification.
         const lifecycleDiagnostics =
-            ENABLE_LIFECYCLE_DEATH_TEST
+            (
+                ENABLE_LIFECYCLE_DIAGNOSTICS ||
+
+                ENABLE_LIFECYCLE_DEATH_TEST
+            )
 
                 ? {
                     tick: state.tick,
+
+                    respawnAllowed,
 
                     deathHistory:
                         state.deathHistory.map(
@@ -2108,6 +2127,13 @@ export default defineSim({
 
                                     alive:
                                         player.alive,
+
+                                    respawnEligible:
+                                        canPlayerRespawn(
+                                            player,
+
+                                            respawnAllowed
+                                        ),
 
                                     health:
                                         player.health,

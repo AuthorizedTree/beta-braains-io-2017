@@ -40,7 +40,7 @@ test("defines modifier count ranges for every weapon rarity", () => {
             normal: { min: 0, max: 0 },
             special: { min: 1, max: 2 },
             rare: { min: 3, max: 4 },
-            legendary: { min: 5, max: 6 },
+            legendary: { min: 5, max: 7 },
         },
     );
 
@@ -83,7 +83,7 @@ test("normal weapons never receive randomized modifiers", () => {
 test("fixed seed produces the expected reference weapon", () => {
     assert.equal(
         WEAPON_GENERATION_VERSION,
-        9,
+        10,
     );
 
     const result = generateWeaponRoll(
@@ -92,7 +92,7 @@ test("fixed seed produces the expected reference weapon", () => {
     );
 
     assert.deepEqual(result, {
-        generationVersion: 9,
+        generationVersion: 10,
         weaponId: "katana",
         rarity: "normal",
         seed: 0,
@@ -702,7 +702,7 @@ test("Legendary count ranges respect weapon-specific modifier policies", () => {
             {
                 min: 3,
 
-                max: 6,
+                max: 7,
             },
         );
     }
@@ -721,7 +721,7 @@ test("Legendary count ranges respect weapon-specific modifier policies", () => {
             {
                 min: 5,
 
-                max: 6,
+                max: 7,
             },
         );
     }
@@ -790,8 +790,8 @@ test("Legendary weapons generate all supported weapon-specific modifier counts",
 
         const expectedCounts =
             meleeWeaponIds.includes(weaponId)
-                ? [3, 4, 5, 6]
-                : [5, 6];
+                ? [3, 4, 5, 6, 7]
+                : [5, 6, 7];
 
         assert.deepEqual(
             [...observedCounts].sort(

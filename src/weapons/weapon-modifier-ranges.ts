@@ -206,10 +206,17 @@ export const WEAPON_MODIFIER_RANGE_DEFINITIONS:
             createRange("chancePercent", 1, 12, 30),
         ),
 
+        // Individual movement speed bonus.
+        //
+        // Special:   +2.0 to +14.0
+        // Rare:      +8.0 to +24.0
+        // Legendary: +12.0 to +30.0
+        //
+        // Preserve one decimal place of precision.
         speed: createDefinition(
-            createRange("flat", 10, 10, 70),
-            createRange("flat", 10, 40, 120),
-            createRange("flat", 10, 60, 150),
+            createRange("flat", 10, 20, 140),
+            createRange("flat", 10, 80, 240),
+            createRange("flat", 10, 120, 300),
         ),
 
         stamina: createDefinition(

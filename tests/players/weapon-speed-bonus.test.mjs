@@ -57,10 +57,10 @@ function assertApproximatelyEqual(
     );
 }
 
-test("maximum weapon speed bonus is fifteen", () => {
+test("maximum weapon speed bonus is thirty", () => {
     assert.equal(
         MAX_WEAPON_SPEED_BONUS,
-        15,
+        30,
     );
 });
 
@@ -86,13 +86,13 @@ test("weapon speed bonuses remain within supported bounds", () => {
     );
 
     assert.equal(
-        clampWeaponSpeedBonus(20),
-        15,
+        clampWeaponSpeedBonus(30),
+        30,
     );
 
     assert.equal(
         clampWeaponSpeedBonus(1000),
-        15,
+        30,
     );
 });
 
@@ -144,7 +144,7 @@ test("effective movement speed respects the weapon bonus limit", () => {
             180,
             50,
         ),
-        195,
+        210,
     );
 });
 

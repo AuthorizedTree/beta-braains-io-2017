@@ -307,7 +307,7 @@ function assertWeaponInvariants(
     assert.ok(
         statistics.speedBonus >= 0 &&
 
-        statistics.speedBonus <= 15,
+        statistics.speedBonus <= 30,
 
         `${context}: invalid speed bonus`,
     );

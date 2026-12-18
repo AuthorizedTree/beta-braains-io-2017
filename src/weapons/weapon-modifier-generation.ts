@@ -30,7 +30,7 @@ import {
  * Changing the algorithm, draw order, or generation
  * policy may change the results produced by old seeds.
  */
-export const WEAPON_GENERATION_VERSION = 9;
+export const WEAPON_GENERATION_VERSION = 10;
 
 /**
  * Number of modifiers assigned to each rarity.
@@ -69,7 +69,7 @@ export const WEAPON_MODIFIER_COUNT_RANGES: Readonly<
 
     legendary: Object.freeze({
         min: 5,
-        max: 6,
+        max: 7,
     }),
 });
 
@@ -326,7 +326,7 @@ export function getWeaponModifierCountRangeForWeapon(
             min: 3,
 
             max: Math.min(
-                6,
+                7,
 
                 eligibleCount,
             ),
